@@ -16,4 +16,3 @@ Route | Flows
 /verify/[id] | Public certificate lookup, failure for ineligible student
 /admin/scan | Attendance role, camera scanning, event, daily records, date range export
 /admin/super | Analytics, directory and detail, problems and contests, attendance and super administrators, events and registrations, leaderboard, email, feedback, SIH teams, PS, marks, rooms, judging and shortlist exports
-

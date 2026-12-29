@@ -1,0 +1,8 @@
+# Review before release
+
+- Treat account recovery as a release blocker. The current verification flow does not establish ownership of the supplied email before allowing reset. A safe fix needs an agreed delivery channel, expiry and one-time use. Review with maintainers privately before exposure. Existing authentication and recovery contracts are unchanged.
+- Review historical defaults, seeded admin access, outbound webhook fallback settings, database URL logging and server CORS with maintainers. Keep staging isolated. No production credentials, signing keys or infrastructure were changed.
+- Chrome and SQLite coverage does not establish parity on Safari, Firefox, physical cameras, screen readers, PostgreSQL or Linux containers. Test physical camera start, stop, permission denial and multiple scanners. Check live mail delivery only with authorized staging recipients.
+- Event dates, eligibility and closed 2026 selection windows are unchanged. Full team registration, PS changes, voting or judging writes, broadcasts, role management mutations, deletion and live recovery were not exercised. Survey writes, CodeChef participation, profile saves and all external destinations still need staging review.
+- The build still skips its internal lint and type gates. Run both separately. Existing dependency deprecation notices remain. Verify Sharp in the target Alpine container and review framework support before deployment.
+- The supplied organization fork denied the signed-in account push access. No authorized personal fork was found. GitHub CLI was unavailable. There is no linked isolated hosting project or staging API. No remote branch, draft PR, merge, or preview was created.

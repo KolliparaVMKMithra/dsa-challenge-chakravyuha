@@ -4,7 +4,7 @@ Baseline 38d702d · 79 operations. Static extraction from backend/main.py and ro
 
 Operation | Source | Dependency | Input | Response model or inferred keys | Model references
 ---|---|---|---|---|---
-GET /api/health | main.py:397 health_check | handler | — | status, time | 
+GET /api/health | main.py:397 health_check | handler | — | status, time | —
 POST /api/admin/scan | admin.py:24 scan_qr | get_current_attendance_admin | payload: Dict[str, Any] | success, student_name, name, roll_number, branch, year, session, time | Student, Attendance, Event, EventRegistration
 GET /api/admin/attendance/today | admin.py:121 get_today_attendance | get_current_attendance_admin | session: str='forenoon', event_id: Optional[str]=None | [{'timestamp': r[0], 'marked_by': r[1], 'full / result | Student, Attendance, Event, EventRegistration
 GET /api/admin/attendance/export | admin.py:189 export_attendance | get_current_attendance_admin | start_date: Optional[str]=Query(None), end_date: Optional[str]=Query(None) | StreamingResponse(stream, media_type='applica | Student, Attendance
