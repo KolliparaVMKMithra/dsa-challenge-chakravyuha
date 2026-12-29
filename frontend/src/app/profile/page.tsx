@@ -162,21 +162,21 @@ export default function Profile() {
   return (
     <div className="min-h-screen bg-black text-white py-12 px-4 sm:px-6 lg:px-8 relative">
       {/* Background glow */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-amber-500/5 rounded-full blur-[140px] pointer-events-none"></div>
+
 
       <div className="max-w-4xl mx-auto space-y-8 relative z-10">
         
         {/* Banner Card */}
-        <div className="relative rounded-2xl border border-[#8c7030]/25 bg-gradient-to-r from-zinc-950 via-zinc-950 to-[#8c7030]/10 p-8 overflow-hidden shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="relative rounded-xl border border-[#8c7030]/25 bg-gradient-to-r from-zinc-950 via-zinc-950 to-[#8c7030]/10 p-8 overflow-hidden shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex flex-col md:flex-row items-center gap-6 text-center md:text-left">
             <div className="h-20 w-20 rounded-full border-2 border-[#d4af37] bg-zinc-900 flex items-center justify-center shadow-lg gold-border-glow flex-shrink-0">
               <User className="h-10 w-10 text-[#d4af37]" />
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center justify-center md:justify-start gap-2.5">
-                <h2 className="text-2xl font-bold font-serif tracking-wide text-white">
+                <h1 className="text-2xl font-bold font-serif tracking-wide text-white">
                   {profile.name}
-                </h2>
+                </h1>
                 {profile.streak !== undefined && profile.streak > 0 && (
                   <span className="flex items-center gap-1 bg-amber-950/40 text-[#d4af37] px-2.5 py-0.5 rounded-full text-xs font-bold border border-[#d4af37]/35">
                     <Sparkles className="h-3 w-3" />
@@ -191,28 +191,28 @@ export default function Profile() {
           </div>
           
           <div className="bg-zinc-950/80 border border-zinc-800 rounded-xl px-6 py-4 text-center shadow-md min-w-[150px]">
-            <span className="block text-2xl font-black text-[#d4af37]">
+            <span className="block text-2xl font-bold text-[#d4af37]">
               {profile.is_admin ? '∞' : profile.registered_events.length}
             </span>
-            <span className="text-[10px] uppercase tracking-widest font-bold text-zinc-500">
+            <span className="text-xs uppercase tracking-widest font-bold text-zinc-500">
               Events Registered
             </span>
           </div>
         </div>
 
         {/* Profile Details & Registered Events Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Left: General Stats / Profile Info (5 Cols) */}
-          <div className="md:col-span-5 rounded-2xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-xl backdrop-blur-sm space-y-6">
-            <div className="flex items-center justify-between border-b border-zinc-900 pb-3">
-              <h3 className="text-sm font-extrabold uppercase tracking-widest text-[#c5a059] flex items-center gap-2">
+          <div className="min-w-0 lg:col-span-5 rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-none  space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-y-2 border-b border-zinc-900 pb-3">
+              <h2 className="text-sm font-extrabold uppercase tracking-widest text-[#c5a059] flex items-center gap-2">
                 <User className="h-4 w-4 text-[#d4af37]" /> Profile Credentials
-              </h3>
+              </h2>
               {!profile.is_admin && (
                 <button
                   onClick={handleOpenEdit}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#8c7030]/30 bg-zinc-900 hover:bg-[#8c7030]/20 text-[#d4af37] font-bold text-[10px] uppercase tracking-wider transition"
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#8c7030]/30 bg-zinc-900 hover:bg-[#8c7030]/20 text-[#d4af37] font-bold text-xs uppercase tracking-wider transition"
                 >
                   <Pencil className="h-3 w-3" /> Edit
                 </button>
@@ -221,14 +221,14 @@ export default function Profile() {
             
             <div className="space-y-4">
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">College / Personal Email</span>
-                <span className="text-sm text-zinc-300 font-medium flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+                <span className="text-xs uppercase font-bold text-zinc-500 tracking-wider block">College / Personal Email</span>
+                <span className="text-sm text-zinc-300 font-medium flex items-center gap-2 break-all">
                   <Mail className="h-4 w-4 text-[#d4af37] flex-shrink-0" /> {profile.email}
                 </span>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">Roll Number</span>
+                <span className="text-xs uppercase font-bold text-zinc-500 tracking-wider block">Roll Number</span>
                 <span className="text-sm text-zinc-300 font-medium flex items-center gap-2">
                   <Award className="h-4 w-4 text-[#d4af37]" /> {profile.roll_number || 'N/A (Personal Registration)'}
                 </span>
@@ -238,14 +238,14 @@ export default function Profile() {
                 <>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">Branch</span>
+                      <span className="text-xs uppercase font-bold text-zinc-500 tracking-wider block">Branch</span>
                       <span className="text-sm text-zinc-300 font-medium flex items-center gap-2">
                         <BookOpen className="h-4 w-4 text-[#d4af37]" /> {profile.branch}
                       </span>
                     </div>
 
                     <div className="space-y-1">
-                      <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">Year</span>
+                      <span className="text-xs uppercase font-bold text-zinc-500 tracking-wider block">Year</span>
                       <span className="text-sm text-zinc-300 font-medium flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-[#d4af37]" /> Year {profile.year}
                       </span>
@@ -253,7 +253,7 @@ export default function Profile() {
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">Phone Number</span>
+                    <span className="text-xs uppercase font-bold text-zinc-500 tracking-wider block">Phone Number</span>
                     <span className="text-sm text-zinc-300 font-medium flex items-center gap-2">
                       <Phone className="h-4 w-4 text-[#d4af37]" /> {profile.phone}
                     </span>
@@ -264,10 +264,10 @@ export default function Profile() {
           </div>
 
           {/* Right: Registered Events List (7 Cols) */}
-          <div className="md:col-span-7 rounded-2xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-xl backdrop-blur-sm space-y-6">
-            <h3 className="text-sm font-extrabold uppercase tracking-widest text-[#c5a059] border-b border-zinc-900 pb-3 flex items-center gap-2">
+          <div className="min-w-0 lg:col-span-7 rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-none  space-y-6">
+            <h2 className="text-sm font-extrabold uppercase tracking-widest text-[#c5a059] border-b border-zinc-900 pb-3 flex items-center gap-2">
               <Trophy className="h-4 w-4 text-[#d4af37]" /> Registered Events
-            </h3>
+            </h2>
 
             {profile.is_admin ? (
               <p className="text-sm text-zinc-500 font-medium text-center py-8">
@@ -289,19 +289,19 @@ export default function Profile() {
                 {profile.registered_events.map((event) => (
                   <div 
                     key={event.id}
-                    className="p-4 rounded-xl border border-zinc-800 bg-zinc-950/90 shadow-md flex items-center justify-between hover:border-[#8c7030]/40 transition"
+                    className="p-4 rounded-xl border border-zinc-800 bg-zinc-950/90 shadow-md flex flex-wrap items-center justify-between gap-y-2 hover:border-[#8c7030]/40 transition"
                   >
                     <div className="space-y-1">
-                      <h4 className="text-sm font-bold text-white tracking-wide">
+                      <h3 className="text-sm font-bold text-white tracking-wide">
                         {event.name}
-                      </h4>
-                      <p className="text-[10px] text-zinc-500 font-medium">
+                      </h3>
+                      <p className="text-xs text-zinc-500 font-medium">
                         Registered on: {new Date(event.registered_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-4">
-                      <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${event.status === 'active' ? 'bg-emerald-950/30 text-emerald-400 border-emerald-500/20' : 'bg-amber-950/30 text-[#d4af37] border-[#d4af37]/20'}`}>
+                      <span className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-full border ${event.status === 'active' ? 'bg-emerald-950/30 text-emerald-400 border-emerald-500/20' : 'bg-amber-950/30 text-[#d4af37] border-[#d4af37]/20'}`}>
                         {event.status}
                       </span>
                       {event.status === 'active' && (
@@ -313,7 +313,7 @@ export default function Profile() {
                               router.push('/dashboard');
                             }
                           }}
-                          className="px-3 py-1 bg-[#d4af37] hover:bg-[#f6e05e] text-black font-extrabold text-[10px] uppercase rounded tracking-wider transition"
+                          className="px-3 py-1 bg-[#d4af37] hover:bg-[#f6e05e] text-black font-extrabold text-xs uppercase rounded tracking-wider transition"
                         >
                           Enter
                         </button>
@@ -330,8 +330,8 @@ export default function Profile() {
       </div>
       {/* Edit modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md border border-[#8c7030]/30 bg-zinc-950 p-6 rounded-2xl shadow-2xl glass-panel relative animate-fade-in text-xs text-left">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75  p-4">
+          <div className="w-full max-w-md border border-[#8c7030]/30 bg-zinc-950 p-6 rounded-xl shadow-2xl glass-panel relative animate-fade-in text-xs text-left">
             <button 
               onClick={() => setShowEditModal(false)}
               className="absolute top-4 right-4 text-zinc-500 hover:text-white"
@@ -339,9 +339,9 @@ export default function Profile() {
               <X className="h-5 w-5" />
             </button>
 
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#c5a059] mb-4 pb-2 border-b border-zinc-900 flex items-center gap-1.5">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[#c5a059] mb-4 pb-2 border-b border-zinc-900 flex items-center gap-1.5">
               <Pencil className="h-4 w-4" /> Edit Profile Credentials
-            </h3>
+            </h2>
 
             {editError && (
               <div className="mb-4 p-3 rounded border border-rose-950 bg-rose-950/20 text-rose-300 font-semibold">
@@ -356,7 +356,7 @@ export default function Profile() {
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
+                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
                 <input
                   type="text"
                   required
@@ -367,7 +367,7 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">College or Personal Email</label>
+                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">College or Personal Email</label>
                 <input
                   type="email"
                   required
@@ -378,7 +378,7 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Roll Number (Starts with AV)</label>
+                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Roll Number (Starts with AV)</label>
                 <input
                   type="text"
                   value={editForm.roll_number}
@@ -389,7 +389,7 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
+                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
                 <input
                   type="text"
                   required
@@ -401,7 +401,7 @@ export default function Profile() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Branch</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Branch</label>
                   <select
                     value={editForm.branch}
                     onChange={(e) => setEditForm({ ...editForm, branch: e.target.value })}
@@ -417,7 +417,7 @@ export default function Profile() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Year</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Year</label>
                   <select
                     value={editForm.year}
                     onChange={(e) => setEditForm({ ...editForm, year: parseInt(e.target.value, 10) })}

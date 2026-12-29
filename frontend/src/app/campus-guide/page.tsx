@@ -77,7 +77,7 @@ export default function CampusGuide() {
           </Link>
 
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950 text-xs font-extrabold text-[#d4af37] uppercase tracking-wider">
               <Compass className="h-3.5 w-3.5 text-[#d4af37] animate-spin-slow" /> Campus Compass Event
             </div>
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold font-serif text-white tracking-wide leading-tight">
@@ -110,14 +110,14 @@ export default function CampusGuide() {
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded border ${proj.badgeColor}`}>
+                    <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${proj.badgeColor}`}>
                       Top Developer
                     </span>
                     <Sparkles className="h-4 w-4 text-[#d4af37]" />
                   </div>
                   
                   <div className="space-y-1">
-                    <h3 className="text-lg font-bold text-white font-serif">{proj.title}</h3>
+                    <h2 className="text-lg font-bold text-white font-serif">{proj.title}</h2>
                     <p className="text-xs text-[#d4af37] font-semibold">dev by {proj.developer}</p>
                   </div>
                   
@@ -213,24 +213,24 @@ export default function CampusGuide() {
           </div>
 
           {/* Right: Tab content panel */}
-          <div className="lg:col-span-8 rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 sm:p-8 shadow-xl min-h-[300px]">
+          <div className="lg:col-span-8 rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 sm:p-8 shadow-none min-h-[300px]">
             
             {activeSubTab === 'info' && (
               <div className="space-y-5">
-                <h3 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
+                <h2 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
                   <Info className="h-5 w-5 text-[#d4af37]" />
                   Amaravati Campus Infrastructure
-                </h3>
+                </h2>
                 <p className="text-xs text-zinc-300 leading-relaxed font-light font-sans">
                   Amrita Vishwa Vidyapeetham's Amaravati Campus is a state-of-the-art tech-first institute located in the heart of Andhra Pradesh's capital region. It features modern lecture halls, advanced computer laboratories, residential student housing, and active sports fields.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mt-4">
                   <div className="p-4 rounded border border-zinc-900 bg-zinc-900/30">
-                    <h5 className="font-extrabold text-[#d4af37] uppercase text-[10px] tracking-wider mb-1">Academic Blocks</h5>
+                    <h4 className="font-extrabold text-[#d4af37] uppercase text-xs tracking-wider mb-1">Academic Blocks</h4>
                     <p className="text-zinc-405 font-light leading-relaxed">Integrated high-tech labs, research hubs, seminar halls, and highly interactive classrooms.</p>
                   </div>
                   <div className="p-4 rounded border border-zinc-900 bg-zinc-900/30">
-                    <h5 className="font-extrabold text-[#d4af37] uppercase text-[10px] tracking-wider mb-1">Residential Facilities</h5>
+                    <h4 className="font-extrabold text-[#d4af37] uppercase text-xs tracking-wider mb-1">Residential Facilities</h4>
                     <p className="text-zinc-405 font-light leading-relaxed">On-campus separate hostels for boys and girls with study rooms, high-speed internet, and dining halls.</p>
                   </div>
                 </div>
@@ -239,10 +239,10 @@ export default function CampusGuide() {
 
             {activeSubTab === 'rules' && (
               <div className="space-y-5">
-                <h3 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
+                <h2 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
                   <Bookmark className="h-5 w-5 text-[#d4af37]" />
                   Hostel & Academic Rules
-                </h3>
+                </h2>
                 <ul className="space-y-3.5 text-xs text-zinc-300 font-light">
                   <li className="flex items-start gap-3">
                     <CheckCircle2 className="h-4 w-4 text-[#d4af37] flex-shrink-0 mt-0.5" />
@@ -262,17 +262,17 @@ export default function CampusGuide() {
 
             {activeSubTab === 'dos' && (
               <div className="space-y-5">
-                <h3 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
+                <h2 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
                   <ShieldCheck className="h-5 w-5 text-[#d4af37]" />
                   Do's & Don'ts
-                </h3>
+                </h2>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                       Do's
-                    </h4>
+                    </h3>
                     <ul className="space-y-2 text-[11px] text-zinc-300 list-disc list-inside font-light leading-relaxed">
                       <li>Keep the campus green and litter-free.</li>
                       <li>Log out after sessions in open computer labs.</li>
@@ -282,10 +282,10 @@ export default function CampusGuide() {
                   </div>
 
                   <div className="space-y-3">
-                    <h4 className="text-xs font-bold text-rose-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold text-rose-400 uppercase tracking-widest flex items-center gap-1.5">
                       <AlertTriangle className="h-4 w-4 text-rose-400" />
                       Don'ts
-                    </h4>
+                    </h3>
                     <ul className="space-y-2 text-[11px] text-zinc-300 list-disc list-inside font-light leading-relaxed">
                       <li>No cooking appliances inside hostel rooms.</li>
                       <li>Do not share security OTPs or dashboard passwords.</li>
@@ -299,10 +299,10 @@ export default function CampusGuide() {
 
             {activeSubTab === 'policies' && (
               <div className="space-y-5">
-                <h3 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
+                <h2 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
                   <FileText className="h-5 w-5 text-[#d4af37]" />
                   University Academic Policies
-                </h3>
+                </h2>
                 <ul className="space-y-4 text-xs text-zinc-300 font-light">
                   <li className="p-4 rounded border border-zinc-900 bg-zinc-900/20">
                     <strong className="text-white block mb-1">Grading System:</strong>

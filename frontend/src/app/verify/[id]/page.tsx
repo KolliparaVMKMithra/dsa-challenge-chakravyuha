@@ -32,7 +32,7 @@ export default function VerificationPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-black text-white">
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
         <div className="w-full max-w-xl">
           
           {loading ? (
@@ -43,9 +43,9 @@ export default function VerificationPage() {
           ) : error ? (
             <div className="rounded-lg border border-rose-950/45 bg-zinc-950/80 p-8 text-center shadow-2xl glass-panel animate-fade-in text-zinc-300">
               <XCircle className="mx-auto h-16 w-16 text-rose-500 mb-4 animate-pulse" />
-              <h2 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Verification Failed</h2>
+              <h1 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Verification Failed</h1>
               <p className="text-xs text-zinc-400 mb-6">{error}</p>
-              <div className="text-[10px] text-zinc-650 font-mono tracking-wider border-t border-zinc-900 pt-4 uppercase">
+              <div className="text-xs text-zinc-650 font-mono tracking-wider border-t border-zinc-900 pt-4 uppercase">
                 Chakravyuha Secured Registry System
               </div>
             </div>
@@ -74,7 +74,7 @@ export default function VerificationPage() {
                   <div className="flex items-start gap-3">
                     <GraduationCap className="h-5 w-5 text-[#d4af37] shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-[10px] text-zinc-550 uppercase tracking-widest font-semibold">Recipient Warrior</p>
+                      <p className="text-xs text-zinc-550 uppercase tracking-widest font-semibold">Recipient Warrior</p>
                       <p className="text-md font-bold text-white">{data.student_name}</p>
                       <p className="text-xs text-zinc-400 font-mono mt-0.5">Roll: {data.student_roll}</p>
                       <p className="text-xs text-zinc-500 mt-0.5">{data.student_branch} • Year {data.student_year}</p>
@@ -85,7 +85,7 @@ export default function VerificationPage() {
                   <div className="flex items-start gap-3">
                     <ShieldCheck className="h-5 w-5 text-[#d4af37] shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-[10px] text-zinc-555 uppercase tracking-widest font-semibold">Event Completed</p>
+                      <p className="text-xs text-zinc-555 uppercase tracking-widest font-semibold">Event Completed</p>
                       <p className="text-sm font-bold text-[#d4af37]">{data.event_name}</p>
                       <p className="text-xs text-zinc-400">Completion Type: Full Practical Challenge & Prompting Project</p>
                     </div>
@@ -95,7 +95,7 @@ export default function VerificationPage() {
                   <div className="flex items-start gap-3">
                     <Calendar className="h-5 w-5 text-[#d4af37] shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-[10px] text-zinc-555 uppercase tracking-widest font-semibold">Date of Issuance</p>
+                      <p className="text-xs text-zinc-555 uppercase tracking-widest font-semibold">Date of Issuance</p>
                       <p className="text-xs font-semibold text-white">{data.date}</p>
                     </div>
                   </div>
@@ -104,14 +104,14 @@ export default function VerificationPage() {
                   <div className="flex items-start gap-3">
                     <Building2 className="h-5 w-5 text-[#d4af37] shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-[10px] text-zinc-555 uppercase tracking-widest font-semibold">Issuing Organization</p>
+                      <p className="text-xs text-zinc-555 uppercase tracking-widest font-semibold">Issuing Organization</p>
                       <p className="text-xs font-semibold text-zinc-300">{data.organization}</p>
                     </div>
                   </div>
 
                 </div>
 
-                <div className="text-[9px] text-zinc-600 font-mono tracking-widest uppercase pt-2">
+                <div className="text-xs text-zinc-600 font-mono tracking-widest uppercase pt-2">
                   Validation ID: {studentId}
                 </div>
               </div>
@@ -119,7 +119,7 @@ export default function VerificationPage() {
           )}
 
         </div>
-      </main>
+      </div>
     </div>
   );
 }

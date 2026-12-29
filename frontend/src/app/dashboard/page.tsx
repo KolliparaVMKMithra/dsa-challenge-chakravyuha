@@ -139,23 +139,29 @@ export default function Dashboard() {
     fetchDashboardData();
   };
 
-  const handleDownloadQR = async () => {
-    if (!student) return;
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(student.qr_key)}`;
-    try {
-      const response = await fetch(qrUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `chakravyuha_qr_${student.roll_number || 'student'}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error('Failed to download QR code', err);
+  const [qrCodeUrl, setQrCodeUrl] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
+  const qrKey = student?.qr_key;
+
+  useEffect(() => {
+    let active = true;
+    setQrCodeUrl('');
+    setQrFailed(false);
+    if (qrKey) {
+      import('qrcode')
+        .then(qr => qr.toDataURL(qrKey, { width: 320, margin: 4 }))
+        .then(url => { if (active) setQrCodeUrl(url); })
+        .catch(() => { if (active) setQrFailed(true); });
     }
+    return () => { active = false; };
+  }, [qrKey]);
+
+  const handleDownloadQR = () => {
+    if (!qrCodeUrl || !student) return;
+    const link = document.createElement('a');
+    link.href = qrCodeUrl;
+    link.download = 'chakravyuha_qr_' + (student.roll_number || 'student') + '.png';
+    link.click();
   };
 
   if (loading) {
@@ -186,7 +192,6 @@ export default function Dashboard() {
     );
   }
 
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(student.qr_key)}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
@@ -220,7 +225,7 @@ export default function Dashboard() {
           
           {/* Warrior Profile Card */}
           <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center text-center relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-[#d4af37] text-black font-bold text-[9px] uppercase px-3 py-1 rounded-bl">
+            <div className="absolute top-0 right-0 bg-[#d4af37] text-black font-bold text-xs uppercase px-3 py-1 rounded-bl">
               Active Warrior
             </div>
             
@@ -234,15 +239,15 @@ export default function Dashboard() {
             
             <div className="w-full grid grid-cols-2 gap-3 mt-6 border-t border-zinc-900 pt-4 text-left">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Branch</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Branch</span>
                 <p className="text-xs font-semibold text-zinc-300">{student.branch}</p>
               </div>
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Year of Study</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Year of Study</span>
                 <p className="text-xs font-semibold text-zinc-300">{student.year} Year</p>
               </div>
               <div className="col-span-2">
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Registered Email</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Registered Email</span>
                 <p className="text-xs font-semibold text-zinc-300 truncate">{student.email}</p>
               </div>
             </div>
@@ -257,19 +262,17 @@ export default function Dashboard() {
             
             {/* QR Container */}
             <div className="bg-white p-4 rounded-lg shadow-inner border border-[#d4af37]/40 mb-4 transition-transform hover:scale-105 duration-300 relative group">
-              <img 
-                src={qrCodeUrl} 
-                alt="Student QR Code" 
-                className="h-40 w-40"
-              />
+               {qrCodeUrl ? <img src={qrCodeUrl} alt="Student QR Code" width={160} height={160} /> : (
+                <p role="status" className="text-black text-sm">{qrFailed ? 'QR unavailable. Refresh to retry.' : 'Preparing QR…'}</p>
+              )}
             </div>
             
-            <p className="text-[10px] text-zinc-500 max-w-xs mb-5">
+            <p className="text-xs text-zinc-500 max-w-xs mb-5">
               This QR code is your permanent attendance credential. Present it daily at the battlefield scanner to be marked present.
             </p>
             
             <button
-              onClick={handleDownloadQR}
+              disabled={!qrCodeUrl} onClick={handleDownloadQR}
               className="flex w-full items-center justify-center gap-2 rounded border border-[#d4af37] bg-[#d4af37]/10 hover:bg-[#d4af37]/20 py-2.5 text-xs font-bold uppercase tracking-wider text-[#d4af37] transition-all gold-border-glow"
             >
               <Download className="h-4 w-4" />
@@ -287,7 +290,7 @@ export default function Dashboard() {
                 <Award className="h-4 w-4" />
                 Yukti Certificate
               </h3>
-              <p className="text-[10px] text-zinc-400 max-w-xs mb-5">
+              <p className="text-xs text-zinc-400 max-w-xs mb-5">
                 Congratulations, warrior! Since you have solved at least one daily DSA challenge, you can now download your official YUKTI completion certificate with a validation QR code.
               </p>
               
@@ -311,7 +314,7 @@ export default function Dashboard() {
               <Compass className="h-4 w-4 text-[#d4af37]" />
               Campus Guide Hub
             </h3>
-            <p className="text-[10px] text-zinc-300 leading-relaxed mb-4">
+            <p className="text-xs text-zinc-300 leading-relaxed mb-4">
               Access rules, policies, dos & donts, and student-built guides from our recent <strong>Campus Compass</strong> event.
             </p>
             <Link 
@@ -362,9 +365,9 @@ export default function Dashboard() {
             {/* Stat 1: Solved Problems */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/50 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Total Solved</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Total Solved</span>
                 <p className="text-3xl font-extrabold text-[#d4af37]">{stats.solved_count}</p>
-                <span className="text-[9px] text-zinc-400">out of {stats.total_problems} problems</span>
+                <span className="text-xs text-zinc-400">out of {stats.total_problems} problems</span>
               </div>
               <div className="h-12 w-12 rounded-full bg-[#d4af37]/10 flex items-center justify-center border border-[#d4af37]/20">
                 <Trophy className="h-6 w-6 text-[#d4af37]" />
@@ -374,9 +377,9 @@ export default function Dashboard() {
             {/* Stat 2: Completion Rate */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/50 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Completion %</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Completion %</span>
                 <p className="text-3xl font-extrabold text-emerald-400">{stats.completion_percentage}%</p>
-                <span className="text-[9px] text-zinc-400">Target: 100% Solve Rate</span>
+                <span className="text-xs text-zinc-400">Target: 100% Solve Rate</span>
               </div>
               <div className="h-12 w-12 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
                 <CheckCircle2 className="h-6 w-6 text-emerald-400" />
@@ -386,12 +389,12 @@ export default function Dashboard() {
             {/* Stat 3: Daily Streak */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/50 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Daily Streak</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Daily Streak</span>
                 <p className="text-3xl font-extrabold text-orange-400 flex items-center gap-1.5">
                   {stats.streak}
                   <Flame className="h-6 w-6 text-orange-500 animate-pulse fill-orange-500" />
                 </p>
-                <span className="text-[9px] text-zinc-400">consecutive days solved</span>
+                <span className="text-xs text-zinc-400">consecutive days solved</span>
               </div>
               <div className="h-12 w-12 rounded-full bg-orange-500/10 flex items-center justify-center border border-orange-500/20">
                 <Flame className="h-6 w-6 text-orange-400" />
@@ -484,7 +487,7 @@ export default function Dashboard() {
                       className="flex items-center justify-between rounded border border-zinc-900 bg-zinc-900/40 p-2.5 text-xs"
                     >
                       <span className="font-medium text-zinc-300">{date}</span>
-                      <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                      <span className="flex items-center gap-1 text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
                         <UserCheck className="h-3 w-3" />
                         PRESENT
                       </span>
@@ -514,7 +517,7 @@ export default function Dashboard() {
                     >
                       <span className="font-medium text-zinc-300">CodeChef Contest (Week {cc.week})</span>
                       <span 
-                        className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                        className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
                           cc.status === 'attended' 
                             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
                             : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
@@ -553,10 +556,10 @@ export default function Dashboard() {
                 
                 return (
                   <div className="space-y-4">
-                    <div className="overflow-x-auto">
+                    <div tabIndex={0} className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-zinc-900 text-[10px] uppercase font-bold tracking-wider text-zinc-500">
+                          <tr className="border-b border-zinc-900 text-xs uppercase font-bold tracking-wider text-zinc-500">
                             <th className="py-3 px-4 text-center w-16">Rank</th>
                             <th className="py-3 px-4">Warrior Name</th>
                             <th className="py-3 px-4">Roll Number</th>
@@ -576,17 +579,17 @@ export default function Dashboard() {
                               >
                                 <td className="py-3 px-4 text-center font-bold">
                                   {row.rank === 1 ? (
-                                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#d4af37] text-black font-extrabold text-[10px]" title="First Rank">1</span>
+                                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#d4af37] text-black font-extrabold text-xs" title="First Rank">1</span>
                                   ) : row.rank === 2 ? (
-                                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-zinc-400 text-black font-extrabold text-[10px]" title="Second Rank">2</span>
+                                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-zinc-400 text-black font-extrabold text-xs" title="Second Rank">2</span>
                                   ) : row.rank === 3 ? (
-                                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-amber-700 text-white font-extrabold text-[10px]" title="Third Rank">3</span>
+                                    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-amber-700 text-white font-extrabold text-xs" title="Third Rank">3</span>
                                   ) : (
                                     <span className="text-zinc-400 font-mono">#{row.rank}</span>
                                   )}
                                 </td>
                                 <td className="py-3 px-4 font-semibold text-zinc-200">
-                                  {row.full_name} {isMe && <span className="ml-1 text-[9px] bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30 px-1.5 py-0.5 rounded-full font-bold uppercase">You</span>}
+                                  {row.full_name} {isMe && <span className="ml-1 text-xs bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30 px-1.5 py-0.5 rounded-full font-bold uppercase">You</span>}
                                 </td>
                                 <td className="py-3 px-4 font-mono text-zinc-400">{row.roll_number}</td>
                                 <td className="py-3 px-4 text-center font-bold text-zinc-200">{row.solved_count}</td>
@@ -636,14 +639,14 @@ export default function Dashboard() {
 
               {/* Student Detail Modal */}
               {selectedStudentDetail && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-                  <div className="w-full max-w-lg rounded-lg border border-[#8c7030]/40 bg-zinc-950 p-6 shadow-xl glass-panel space-y-4 relative">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85  p-4">
+                  <div className="w-full max-w-lg rounded-lg border border-[#8c7030]/40 bg-zinc-950 p-6 shadow-none glass-panel space-y-4 relative">
                     <div className="flex items-center justify-between border-b border-zinc-900 pb-3">
                       <div>
                         <h3 className="text-md font-bold text-white font-serif tracking-wide">
                           {selectedStudentDetail.student.name}'s Profile
                         </h3>
-                        <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-semibold">
+                        <span className="text-xs text-zinc-500 uppercase tracking-widest font-semibold">
                           {selectedStudentDetail.student.roll_number} | {selectedStudentDetail.student.branch} - Yr {selectedStudentDetail.student.year}
                         </span>
                       </div>
@@ -657,11 +660,11 @@ export default function Dashboard() {
                     
                     <div className="flex items-center gap-6 py-2">
                       <div className="bg-zinc-900/60 border border-zinc-800 rounded px-4 py-2 text-center flex-1">
-                        <span className="block text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Streak</span>
+                        <span className="block text-xs text-zinc-500 uppercase tracking-wider font-semibold">Streak</span>
                         <span className="text-md font-bold text-orange-400">{selectedStudentDetail.student.streak} 🔥</span>
                       </div>
                       <div className="bg-zinc-900/60 border border-zinc-800 rounded px-4 py-2 text-center flex-1">
-                        <span className="block text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Solved</span>
+                        <span className="block text-xs text-zinc-500 uppercase tracking-wider font-semibold">Solved</span>
                         <span className="text-md font-bold text-[#d4af37]">{selectedStudentDetail.submissions.length} Problems</span>
                       </div>
                     </div>
@@ -676,9 +679,9 @@ export default function Dashboard() {
                             <div key={idx} className="flex items-center justify-between border-b border-zinc-900/50 pb-2 text-xs">
                               <div>
                                 <div className="font-semibold text-zinc-200">{sub.title}</div>
-                                <div className="text-[10px] text-zinc-500">{sub.topic} | {sub.difficulty}</div>
+                                <div className="text-xs text-zinc-500">{sub.topic} | {sub.difficulty}</div>
                               </div>
-                              <div className="text-[10px] text-zinc-400 font-mono">
+                              <div className="text-xs text-zinc-400 font-mono">
                                 {new Date(sub.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
                               </div>
                             </div>

@@ -124,14 +124,14 @@ export default function FeedbackPage() {
       <div className="flex items-center gap-1.5 mt-2">
         {[1, 2, 3, 4, 5].map((star) => (
           <button
-            key={star}
+            key={star} aria-label={star + " out of 5"} aria-pressed={star === rating}
             type="button"
             onClick={() => setRating(star)}
             className="focus:outline-none transition-transform hover:scale-110"
           >
             <Star
               className={`h-6 w-6 transition-colors ${
-                star <= rating ? 'fill-[#d4af37] text-[#d4af37]' : 'text-zinc-700 hover:text-[#d4af37]/50'
+                star <= rating ? 'fill-[#d4af37] text-[#d4af37]' : 'text-zinc-400 hover:text-[#d4af37]/50'
               }`}
             />
           </button>
@@ -178,12 +178,12 @@ export default function FeedbackPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen flex-col bg-black text-white">
-        <main className="flex-1 flex items-center justify-center">
+        <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-t-2 border-[#d4af37] border-t-transparent mx-auto mb-4" />
             <p className="text-xs text-zinc-500 uppercase tracking-widest font-semibold">Preparing Feedback Form...</p>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -191,7 +191,7 @@ export default function FeedbackPage() {
   if (feedbackStatus?.submitted) {
     return (
       <div className="flex min-h-screen flex-col bg-black text-white">
-        <main className="flex-1 flex items-center justify-center p-4">
+        <div className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-8 text-center shadow-lg glass-panel text-zinc-300">
             <Award className="mx-auto h-12 w-12 text-[#d4af37] mb-4 animate-bounce" />
             <h2 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Feedback Logged!</h2>
@@ -205,14 +205,14 @@ export default function FeedbackPage() {
               Return to Dashboard
             </button>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-black text-white">
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
         
         {/* Banner Card */}
         <div className="rounded-lg border border-[#8c7030]/25 bg-gradient-to-r from-[#8c7030]/10 to-zinc-950/80 p-6 mb-8 glass-panel shadow-md">
@@ -264,10 +264,10 @@ export default function FeedbackPage() {
             
             {/* Section 1: Event Experience */}
             <div className="rounded-lg border border-zinc-900 bg-zinc-950/45 p-6 space-y-6">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
                 <Terminal className="h-4.5 w-4.5" />
                 Section 1: Event Experience & Satisfaction
-              </h3>
+              </h2>
 
               {/* Q1 */}
               <div>
@@ -328,10 +328,10 @@ export default function FeedbackPage() {
 
             {/* Section 2: DSA Concepts & Learning */}
             <div className="rounded-lg border border-zinc-900 bg-zinc-950/45 p-6 space-y-6">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
                 <Terminal className="h-4.5 w-4.5" />
                 Section 2: DSA Understanding & AI Assistance
-              </h3>
+              </h2>
 
               {/* Q6 */}
               <div>
@@ -379,10 +379,10 @@ export default function FeedbackPage() {
 
             {/* Section 3: Platform & Future Outreach */}
             <div className="rounded-lg border border-zinc-900 bg-zinc-950/45 p-6 space-y-6">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
                 <Terminal className="h-4.5 w-4.5" />
                 Section 3: Platform Experience & Future Events
-              </h3>
+              </h2>
 
               {/* Q10 */}
               <div>
@@ -470,7 +470,7 @@ export default function FeedbackPage() {
           </form>
         )}
         
-      </main>
+      </div>
     </div>
   );
 }

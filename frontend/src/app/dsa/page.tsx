@@ -40,6 +40,8 @@ interface CodeChefData {
 
 export default function DsaSheet() {
   const router = useRouter();
+  const [query, setQuery] = useState('');
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [codechef, setCodechef] = useState<CodeChefData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -121,6 +123,7 @@ export default function DsaSheet() {
 
       // Confetti triggers on successful problem solve!
       confetti({
+        disableForReducedMotion: true,
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 },
@@ -155,6 +158,7 @@ export default function DsaSheet() {
 
       setCcSubmitSuccess(true);
       confetti({
+        disableForReducedMotion: true,
         particleCount: 80,
         spread: 60,
         colors: ['#34D399', '#D4AF37', '#000000']
@@ -178,13 +182,22 @@ export default function DsaSheet() {
     );
   }
 
+  const search = query.trim().toLowerCase();
+  const visibleTopics = topics.map(topic => ({
+    ...topic,
+    problems: topic.problems.filter(problem =>
+      (!pendingOnly || !problem.solved) &&
+      (topic.name + ' ' + problem.title).toLowerCase().includes(search)
+    ),
+  })).filter(topic => topic.problems.length);
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* CodeChef Weekly Challenge Banner (Mandatory - impossible to miss) */}
       {codechef && codechef.contest && (
         <div className="rounded-lg border border-[#d4af37]/40 bg-gradient-to-r from-amber-950/20 via-black to-zinc-950/50 p-6 shadow-md relative overflow-hidden gold-border-glow">
-          <div className="absolute top-0 right-0 bg-[#d4af37] text-black text-[9px] font-extrabold px-3 py-1 uppercase tracking-widest rounded-bl">
+          <div className="absolute top-0 right-0 bg-[#d4af37] text-black text-xs font-extrabold px-3 py-1 uppercase tracking-widest rounded-bl">
             Mandatory Contest
           </div>
           
@@ -214,7 +227,7 @@ export default function DsaSheet() {
                   Deadline: <span className="text-rose-400 font-semibold">{new Date(codechef.contest.deadline).toLocaleString()}</span>
                 </span>
                 <span className="text-zinc-500">|</span>
-                <span className={`font-bold px-2 py-0.5 rounded text-[10px] uppercase tracking-wider ${
+                <span className={`font-bold px-2 py-0.5 rounded text-xs uppercase tracking-wider ${
                   codechef.participation?.status === 'attended' 
                     ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
                     : 'bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse'
@@ -227,7 +240,7 @@ export default function DsaSheet() {
             {/* Proof Submission Form */}
             <div className="flex-shrink-0 w-full md:w-80">
               <form onSubmit={handleCodeChefSubmit} className="space-y-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#c5a059]">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#c5a059]">
                   Submit Solution Link / Proof URL
                 </label>
                 <div className="flex gap-2">
@@ -249,13 +262,13 @@ export default function DsaSheet() {
                   </button>
                 </div>
                 {ccSubmitSuccess && (
-                  <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-semibold">
+                  <span className="text-xs text-emerald-400 flex items-center gap-1 font-semibold">
                     <Check className="h-3 w-3" />
                     Participation updated successfully!
                   </span>
                 )}
                 {codechef.is_expired && (
-                  <span className="text-[10px] text-rose-400 flex items-center gap-1 font-semibold">
+                  <span className="text-xs text-rose-400 flex items-center gap-1 font-semibold">
                     <ShieldAlert className="h-3 w-3" />
                     Contest is closed (deadline passed).
                   </span>
@@ -287,16 +300,26 @@ export default function DsaSheet() {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center gap-4">
+        <input type="search" aria-label="Search topics and problems"
+          value={query} onChange={event => setQuery(event.target.value)}
+          placeholder="Search topics and problems" className="flex-1 basis-60 px-4 text-sm" />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={pendingOnly} onChange={event => setPendingOnly(event.target.checked)} />
+          Unsolved only
+        </label>
+      </div>
+      {visibleTopics.length === 0 && <p role="status">No matching problems.</p>}
       {/* Topic Sheets List */}
       <div className="space-y-8">
-        {topics.map((topic, tIdx) => (
-          <div key={tIdx} className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-6 shadow-md glass-panel space-y-4">
+        {visibleTopics.map(topic => (
+          <div key={topic.name} className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-6 shadow-md glass-panel space-y-4">
             
             {/* Topic Header & Progress */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-900 pb-3">
               <div>
-                <h3 className="text-md font-bold text-white font-serif tracking-wider">{topic.name}</h3>
-                <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-semibold">Topic Module</span>
+                <h2 className="text-md font-bold text-white font-serif tracking-wider">{topic.name}</h2>
+                <span className="text-xs text-zinc-500 uppercase tracking-widest font-semibold">Topic Module</span>
               </div>
               
               {/* Progress bar */}
@@ -314,8 +337,8 @@ export default function DsaSheet() {
             </div>
 
             {/* Problems Grid / Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+            <div tabIndex={0} className="overflow-x-auto">
+              <table aria-label={topic.name} className="sheet w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider">
                     <th className="py-2.5 px-3">Status</th>
@@ -327,7 +350,7 @@ export default function DsaSheet() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900/60">
-                  {topic.problems.map((problem, pIdx) => {
+                  {topic.problems.map(problem => {
                     const diffColors = {
                       Easy: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
                       Medium: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
@@ -335,14 +358,13 @@ export default function DsaSheet() {
                     };
                     
                     return (
-                      <tr key={pIdx} className="hover:bg-zinc-900/30 transition-colors">
+                      <tr key={problem.id} className="hover:bg-zinc-900/30 transition-colors">
                         {/* Checkbox Status */}
                         <td className="py-3.5 px-3">
-                          {problem.solved ? (
-                            <CheckSquare className="h-4.5 w-4.5 text-emerald-400 cursor-pointer" onClick={() => handleOpenSubmit(problem)} />
-                          ) : (
-                            <Square className="h-4.5 w-4.5 text-zinc-600 cursor-pointer hover:text-[#d4af37] transition-colors" onClick={() => handleOpenSubmit(problem)} />
-                          )}
+                          <button type="button" onClick={() => handleOpenSubmit(problem)}
+                            aria-label={problem.title + (problem.solved ? ' solved' : ' log solution')}>
+                            {problem.solved ? <CheckSquare size={20} className="text-emerald-400" /> : <Square size={20} />}
+                          </button>
                         </td>
                         
                         {/* Title */}
@@ -352,7 +374,7 @@ export default function DsaSheet() {
                         
                         {/* Difficulty */}
                         <td className="py-3.5 px-3">
-                          <span className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${diffColors[problem.difficulty]}`}>
+                          <span className={`inline-block text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${diffColors[problem.difficulty]}`}>
                             {problem.difficulty}
                           </span>
                         </td>
@@ -385,7 +407,7 @@ export default function DsaSheet() {
                         <td className="py-3.5 px-3 text-right">
                           <button
                             onClick={() => handleOpenSubmit(problem)}
-                            className={`rounded px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider border transition-all ${
+                            className={`rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider border transition-all ${
                               problem.solved
                                 ? 'border-[#8c7030]/40 text-zinc-400 hover:text-white'
                                 : 'border-[#d4af37] text-[#d4af37] hover:bg-[#d4af37]/10 gold-border-glow'
@@ -407,18 +429,20 @@ export default function DsaSheet() {
 
       {/* Solution Submission Drawer Modal Overlay */}
       {selectedProblem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <dialog aria-label="Log problem solution" onCancel={handleCloseSubmit}
+          ref={node => { if (node && !node.open) node.showModal(); }}
+          className="bg-transparent text-white backdrop:bg-black/70 p-3">
           <div className="w-full max-w-md rounded-lg border border-[#8c7030]/40 bg-zinc-950 p-6 shadow-2xl glass-panel relative">
             <button 
-              onClick={handleCloseSubmit}
+              aria-label="Close submission" onClick={handleCloseSubmit}
               className="absolute top-4 right-4 text-zinc-500 hover:text-white"
             >
               <X className="h-5 w-5" />
             </button>
             
-            <h3 className="text-lg font-bold text-white font-serif mb-2">
+            <h2 className="text-lg font-bold text-white font-serif mb-2">
               Log Problem Solution
-            </h3>
+            </h2>
             <p className="text-xs text-zinc-400 mb-6">
               Log your solution for <span className="font-semibold text-[#d4af37]">{selectedProblem.title}</span> ({selectedProblem.difficulty}).
             </p>
@@ -438,7 +462,7 @@ export default function DsaSheet() {
                 <input
                   type="url"
                   required
-                  value={solutionLink}
+                  aria-label="Solution Link" value={solutionLink}
                   onChange={(e) => setSolutionLink(e.target.value)}
                   placeholder="https://leetcode.com/submissions/detail/123456789/"
                   className="block w-full rounded border border-[#8c7030]/25 bg-zinc-900/60 px-3 py-2.5 text-sm text-white focus:border-[#d4af37] focus:outline-none"
@@ -463,7 +487,7 @@ export default function DsaSheet() {
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       )}
 
     </div>

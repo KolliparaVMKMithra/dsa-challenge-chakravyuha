@@ -168,7 +168,7 @@ function CountdownUnit({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex flex-col items-center gap-2">
       <div
-        className="relative flex items-center justify-center rounded-xl font-black tabular-nums"
+        className="relative flex items-center justify-center rounded-xl font-bold tabular-nums"
         style={{
           width: '78px',
           height: '78px',
@@ -183,7 +183,7 @@ function CountdownUnit({ value, label }: { value: number; label: string }) {
         {String(value).padStart(2, '0')}
         <div className="absolute left-0 right-0 h-[1px] top-1/2" style={{ background: 'rgba(212,175,55,0.18)' }} />
       </div>
-      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500">{label}</span>
+      <span className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-500">{label}</span>
     </div>
   );
 }
@@ -419,7 +419,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-2xl rounded-2xl overflow-hidden"
+        className="relative w-full max-w-2xl rounded-xl overflow-hidden"
         style={{
           background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
           border: '1px solid rgba(212,175,55,0.25)',
@@ -427,7 +427,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
         }}
       >
         <div className="h-[3px] w-full" style={{ background: 'linear-gradient(90deg, #d4af37, #8c7030, #d4af37)' }} />
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
+        <button aria-label="Close" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
           <X className="h-4 w-4" />
         </button>
 
@@ -435,7 +435,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
           
           {/* Header */}
           <div className="space-y-1 text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37]">🏆 Nominate Your Warriors</p>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37]">🏆 Nominate Your Warriors</p>
             <h2 className="text-xl font-extrabold font-serif text-white tracking-wide">Smart India Hackathon 2026 Registration</h2>
             <p className="text-xs text-zinc-500">Form a team of 6 members to nominate your college on the national stage.</p>
           </div>
@@ -475,7 +475,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                   href="/SIH2026_Internal_Hackathon_Instructions.pdf"
                   download="SIH2026_Internal_Hackathon_Instructions.pdf"
                   onClick={(e) => e.stopPropagation()}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg font-extrabold text-[10px] uppercase tracking-wider text-black transition hover:opacity-90"
+                  className="flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg font-extrabold text-xs uppercase tracking-wider text-black transition hover:opacity-90"
                   style={{ background: 'linear-gradient(135deg, #d4af37, #8c7030)' }}
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -521,7 +521,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                 <button
                   disabled={!timerExpired || !rulesAccepted}
                   onClick={() => setShowForm(true)}
-                  className="px-6 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-2 transition disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition disabled:opacity-50"
                   style={{
                     background: timerExpired && rulesAccepted
                       ? 'linear-gradient(135deg, #d4af37, #8c7030)'
@@ -540,7 +540,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
               
               {/* Team Name Input */}
               <div className="space-y-1.5 bg-zinc-950/30 p-4 rounded-xl border border-zinc-900">
-                <label className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">Team Name</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">Team Name</label>
                 <input
                   type="text"
                   required
@@ -559,7 +559,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                       key={name}
                       type="button"
                       onClick={() => setActiveTab(idx)}
-                      className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition ${
                         activeTab === idx
                           ? 'bg-[#d4af37] text-black'
                           : 'bg-zinc-900/60 text-zinc-400 hover:text-white'
@@ -575,11 +575,11 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                   {activeTab === 0 ? (
                     /* Section 1: Team Leader Information */
                     <div className="space-y-4 animate-fade-in">
-                      <p className="text-[11px] font-black text-[#d4af37] uppercase tracking-wider">Section 1 – Team Leader Information</p>
+                      <p className="text-[11px] font-bold text-[#d4af37] uppercase tracking-wider">Section 1 – Team Leader Information</p>
                       
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Full Name</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Full Name</label>
                           <input
                             type="text"
                             required
@@ -589,7 +589,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">College Email ID (Disabled)</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">College Email ID (Disabled)</label>
                           <input
                             type="email"
                             disabled
@@ -598,7 +598,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Personal Email ID</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Personal Email ID</label>
                           <input
                             type="email"
                             required
@@ -609,7 +609,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Phone Number</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Phone Number</label>
                           <input
                             type="tel"
                             required
@@ -619,7 +619,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Roll Number</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Roll Number</label>
                           <input
                             type="text"
                             required
@@ -629,7 +629,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Branch</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Branch</label>
                           <select
                             value={leader.branch}
                             onChange={(e) => handleLeaderChange('branch', e.target.value)}
@@ -647,7 +647,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                         <div className="space-y-1.5">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase block">Study Year</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase block">Study Year</label>
                           <div className="flex gap-4">
                             {[1, 2, 3, 4].map(y => (
                               <label key={y} className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none">
@@ -665,7 +665,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase block">Gender</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase block">Gender</label>
                           <div className="flex gap-4">
                             {['Woman', 'Man'].map(g => (
                               <label key={g} className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none">
@@ -686,11 +686,11 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                   ) : (
                     /* Sections 2-6: Teammates */
                     <div className="space-y-4 animate-fade-in">
-                      <p className="text-[11px] font-black text-[#d4af37] uppercase tracking-wider">Section {activeTab + 1} – Team Member {activeTab} Information</p>
+                      <p className="text-[11px] font-bold text-[#d4af37] uppercase tracking-wider">Section {activeTab + 1} – Team Member {activeTab} Information</p>
                       
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Full Name</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Full Name</label>
                           <input
                             type="text"
                             required
@@ -700,7 +700,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">College Email ID</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">College Email ID</label>
                           <input
                             type="email"
                             required
@@ -711,7 +711,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Personal Email ID</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Personal Email ID</label>
                           <input
                             type="email"
                             required
@@ -722,7 +722,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Phone Number</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Phone Number</label>
                           <input
                             type="tel"
                             required
@@ -732,7 +732,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Roll Number</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Roll Number</label>
                           <input
                             type="text"
                             required
@@ -742,7 +742,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase">Branch</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase">Branch</label>
                           <select
                             value={members[activeTab - 1].branch}
                             onChange={(e) => handleMemberChange(activeTab - 1, 'branch', e.target.value)}
@@ -760,7 +760,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                         <div className="space-y-1.5">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase block">Study Year</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase block">Study Year</label>
                           <div className="flex gap-4">
                             {[1, 2, 3, 4].map(y => (
                               <label key={y} className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none">
@@ -778,7 +778,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-[10px] text-zinc-500 font-bold uppercase block">Gender</label>
+                          <label className="text-xs text-zinc-500 font-bold uppercase block">Gender</label>
                           <div className="flex gap-4">
                             {['Woman', 'Man'].map(g => (
                               <label key={g} className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none">
@@ -823,7 +823,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 bg-gradient-to-r from-[#d4af37] to-[#8c7030] text-black font-black text-xs uppercase rounded-lg tracking-wider hover:from-[#f6e05e] hover:to-[#d4af37] transition disabled:opacity-60 flex items-center gap-2"
+                    className="px-6 py-2.5 bg-gradient-to-r from-[#d4af37] to-[#8c7030] text-black font-bold text-xs uppercase rounded-lg tracking-wider hover:from-[#f6e05e] hover:to-[#d4af37] transition disabled:opacity-60 flex items-center gap-2"
                   >
                     {submitting ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Submitting...</> : 'Submit Team Nomination'}
                   </button>
@@ -889,7 +889,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-md rounded-2xl overflow-hidden"
+        className="relative w-full max-w-md rounded-xl overflow-hidden"
         style={{
           background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
           border: '1px solid rgba(212,175,55,0.25)',
@@ -897,14 +897,14 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
         }}
       >
         <div className="h-[3px] w-full" style={{ background: 'linear-gradient(90deg, #d4af37, #8c7030, #d4af37)' }} />
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
+        <button aria-label="Close" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
           <X className="h-4 w-4" />
         </button>
 
         <div className="p-7 space-y-6">
           {/* Header */}
           <div className="space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37]">🎯 Confirm Registration</p>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37]">🎯 Confirm Registration</p>
             <h2 className="text-lg font-extrabold font-serif text-white leading-tight">{event.name}</h2>
             <p className="text-xs text-zinc-500">Verify your details below and confirm your spot.</p>
           </div>
@@ -930,7 +930,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
               {/* Details card */}
               <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(212,175,55,0.15)', background: 'rgba(212,175,55,0.03)' }}>
                 <div className="px-4 py-2.5" style={{ borderBottom: '1px solid rgba(212,175,55,0.1)', background: 'rgba(212,175,55,0.05)' }}>
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d4af37]">Your Details</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#d4af37]">Your Details</p>
                 </div>
                 <div className="p-4 space-y-3">
                   {[
@@ -943,7 +943,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
                     <div key={label} className="flex items-start gap-3">
                       <Icon className="h-3.5 w-3.5 mt-0.5 text-[#d4af37] flex-shrink-0" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-[10px] text-zinc-600 uppercase tracking-wider font-bold">{label}</p>
+                        <p className="text-xs text-zinc-600 uppercase tracking-wider font-bold">{label}</p>
                         <p className="text-sm text-zinc-200 font-medium truncate">{val}</p>
                       </div>
                     </div>
@@ -965,7 +965,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
                 <button
                   onClick={handleConfirm}
                   disabled={submitting}
-                  className="flex-1 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition disabled:opacity-60"
+                  className="flex-1 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition disabled:opacity-60"
                   style={{ background: 'linear-gradient(135deg, #d4af37, #8c7030)', color: '#000' }}
                 >
                   {submitting ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Registering...</> : 'Confirm & Register'}
@@ -1071,15 +1071,15 @@ export default function Events() {
 
   return (
     <div className="min-h-screen bg-black text-white py-12 px-4 sm:px-6 lg:px-8 relative">
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-purple-950/10 rounded-full blur-[120px] pointer-events-none" />
+
 
       <div className="max-w-5xl mx-auto space-y-10 relative z-10">
 
         {/* Header */}
         <div className="space-y-2 border-b border-zinc-900 pb-5">
-          <h2 className="text-3xl font-extrabold font-serif text-white tracking-wide flex items-center gap-3">
+          <h1 className="text-3xl font-extrabold font-serif text-white tracking-wide flex items-center gap-3">
             <Trophy className="h-8 w-8 text-[#d4af37]" /> Club Events Arena
-          </h2>
+          </h1>
           <p className="text-sm text-zinc-400 font-medium">
             Discover, register, and enter active event dashboards and challenges conducted by Chakravyuha.
           </p>
@@ -1109,7 +1109,7 @@ export default function Events() {
               <div
                 key={event.id}
                 onClick={isSih ? (event.is_registered ? () => router.push('/events/sih-dashboard') : (!registrationClosed ? () => openSihModal() : undefined)) : undefined}
-                className="rounded-2xl border border-zinc-900 bg-zinc-950/40 backdrop-blur-md p-6 shadow-xl flex flex-col justify-between hover:border-[#8c7030]/30 transition group relative overflow-hidden"
+                className="rounded-xl border border-zinc-900 bg-zinc-950/40 backdrop-blur-md p-6 shadow-none flex flex-col justify-between hover:border-[#8c7030]/30 transition group relative overflow-hidden"
                 style={{ cursor: isSih ? 'pointer' : 'default' }}
               >
                 {!isUpcoming && (
@@ -1117,15 +1117,15 @@ export default function Events() {
                 )}
                 {isSih && (
                   <div
-                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-2xl"
+                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-xl"
                     style={{ boxShadow: 'inset 0 0 0 1.5px rgba(212,175,55,0.25), inset 0 0 32px rgba(212,175,55,0.04)' }}
                   />
                 )}
 
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-4">
-                    <h3 className="text-xl font-bold font-serif text-white tracking-wide leading-snug">{event.name}</h3>
-                    <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border flex-shrink-0 ${isUpcoming ? 'bg-zinc-900 text-zinc-400 border-zinc-700/30' : 'bg-emerald-950/30 text-emerald-400 border-emerald-500/20'}`}>
+                    <h2 className="text-xl font-bold font-serif text-white tracking-wide leading-snug">{event.name}</h2>
+                    <span className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-full border flex-shrink-0 ${isUpcoming ? 'bg-zinc-900 text-zinc-400 border-zinc-700/30' : 'bg-emerald-950/30 text-emerald-400 border-emerald-500/20'}`}>
                       {event.status}
                     </span>
                   </div>
@@ -1140,7 +1140,7 @@ export default function Events() {
                       >
                         <Calendar className="h-3 w-3" /> 29 August 2026
                       </span>
-                      <span className="text-[10px] text-zinc-600 font-medium uppercase tracking-wider">
+                      <span className="text-xs text-zinc-600 font-medium uppercase tracking-wider">
                         Click for countdown
                       </span>
                     </div>
