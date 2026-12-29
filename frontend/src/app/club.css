@@ -1,0 +1,57 @@
+/* Public landing page */
+.club-home { color:var(--ink); background:var(--paper); overflow:clip }
+.club-home section { scroll-margin-top:74px }
+.club-nav { position:sticky; top:0; z-index:50; background:var(--paper); border-bottom:1px solid var(--rule) }
+.club-nav > div, .club-intro { width:min(88%,1240px); margin:auto; display:flex; align-items:center; justify-content:space-between }
+.club-nav > div { height:76px }
+.club-brand, .club-nav nav, .club-nav button, .club-actions, .club-actions button, .club-intro > a { display:flex; align-items:center; gap:12px }
+.club-brand { font-size:18px; font-weight:720; letter-spacing:-.04em }
+.club-brand img { border-radius:50% }
+.club-brand small { display:block; color:var(--muted-ink); font:500 10px var(--club-mono); text-transform:uppercase; letter-spacing:.08em }
+.club-nav nav { gap:clamp(18px,3vw,54px); font-size:14px; color:var(--muted-ink) }
+.club-nav nav a:hover, .club-intro a:hover { color:var(--gold) }
+.club-nav nav button,.club-actions button { font-size:14px; font-weight:620; color:var(--ink); padding:11px 18px; border:1px solid var(--rule); border-radius:7px; transition:background-color .18s,transform .18s }
+.club-nav nav button:hover,.club-actions button:hover { background:var(--panel) }
+.club-nav .club-menu { display:none }
+.club-intro { min-height:clamp(590px,78svh,830px); padding:64px 0 96px; position:relative; gap:2%; border-bottom:1px solid var(--rule) }
+.club-intro > div { width:55% }
+.club-kicker { color:var(--gold); font:540 clamp(11px,1vw,14px)/1.5 var(--club-mono); letter-spacing:.06em; text-transform:uppercase }
+.club-intro h1 { margin:19px 0 24px; font-size:clamp(48px,6.8vw,96px); line-height:1.08; font-weight:660; letter-spacing:-.075em }
+.club-intro h1 span { color:var(--gold) }
+.club-intro h1 + p { color:var(--muted-ink); font-size:clamp(16px,1.3vw,19px); line-height:1.7; max-width:52ch }
+.club-actions { margin-top:32px; flex-wrap:wrap }
+.club-actions button { padding:14px 22px }
+.club-actions button:first-child { background:#efc663; color:#171307; border-color:transparent }
+.club-actions button:first-child:hover { background:#ffdb83 }
+.club-intro > a { position:absolute; bottom:32px; font:500 12px var(--club-mono); color:var(--muted-ink) }
+.club-intro dialog { width:min(94vw,1000px); background:#090a0b; color:white; border-radius:12px }
+.club-intro dialog::backdrop { background:#000c }
+.club-intro dialog button { display:block; margin-left:auto; padding:12px }
+.club-intro video { width:100%; max-height:76vh }
+.formation { width:43%; color:var(--gold); transition:transform 900ms cubic-bezier(.2,.75,.2,1) }
+@media(hover:hover) { .formation:hover { transform:rotate(15deg) } }
+.club-home section:not(.club-intro) h2 { letter-spacing:-.04em; line-height:1.12; font-weight:680; font-size:clamp(30px,3.6vw,50px); text-wrap:balance }
+.club-home #team-section h2 { font-family:var(--club-sans),sans-serif !important; -webkit-text-fill-color:var(--ink) !important }
+.club-home .tech-dot-grid { background-image:none }
+.club-home .image-glow-hover { opacity:1; filter:none; transform:none }
+.club-home .reveal-skew-up,.club-home .reveal-fade-left,.club-home .reveal-fade-right,.club-home .reveal-scale-up,.club-home .reveal-fade-up { transform:none; opacity:1 }
+#portal, #join-club { scroll-margin:30vh }
+@media(max-width:900px) {
+  .club-nav .club-menu { display:flex; padding:10px }
+  .club-nav nav { display:none }
+  .club-nav nav[data-open=true] { display:grid; gap:0; position:absolute; inset:100% 0 auto; background:var(--paper); padding:12px 6% 24px; border-bottom:1px solid var(--rule) }
+  .club-nav a { padding:14px 0 }
+  .club-nav nav button { justify-content:center; margin-top:10px }
+}
+@media(max-width:760px) {
+  .club-nav > div { height:66px }
+  .club-intro { flex-direction:column; gap:34px; padding:48px 0 70px }
+  .club-intro > div { width:100% }
+  .club-intro h1 { font-size:12.8vw; margin:14px 0 18px }
+  .club-intro h1 + p { font-size:15px }
+  .club-actions { gap:8px; margin-top:22px }
+  .club-actions button { font-size:13px; gap:6px; padding:12px }
+  .formation { width:min(74vw,340px) }
+  .club-intro > a { bottom:22px }
+}
+@media(max-width:359px) { .club-actions button { width:100%; justify-content:center } }

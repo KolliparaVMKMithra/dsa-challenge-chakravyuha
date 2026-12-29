@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 export default function SignupRedirect() {
   const router = useRouter();
   useEffect(() => {
-    router.replace('/');
+    router.replace('/#register');
   }, [router]);
 
   return (

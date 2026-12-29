@@ -2,8 +2,10 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import ClubIntro from '@/components/ClubIntro';
 import Link from 'next/link';
-import { Shield, Lock, User, AlertCircle, LogIn, Mail, Phone, Award, BookOpen, ChevronLeft, ChevronRight, CheckCircle2, ArrowDown, Users, Flame, Terminal, Code, Cpu, Trophy, Activity, Map, Compass, ExternalLink, ArrowRight, Menu, X, TrendingUp, Sparkles, Quote, XCircle } from 'lucide-react';
+import { Shield, Lock, User, AlertCircle, LogIn, Mail, Phone, Award, BookOpen, ChevronLeft, ChevronRight, CheckCircle2, Users, Flame, Terminal, Code, Cpu, Trophy, Activity, Map, Compass, ExternalLink, ArrowRight, X, TrendingUp, Sparkles, Quote, XCircle } from 'lucide-react';
 import { apiRequest, setAuthToken, getAuthToken, getUserType } from '@/utils/api';
 
 interface TeamMember {
@@ -200,8 +202,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+    <dialog aria-label="Password recovery" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => onClose()}
+className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[200] flex items-center justify-center p-4"
       style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
@@ -214,7 +216,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="h-[3px] w-full" style={{ background: 'linear-gradient(90deg, #d4af37, #8c7030, #d4af37)' }} />
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
+        <button aria-label="Close password recovery" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
           <X className="h-4 w-4" />
         </button>
 
@@ -252,12 +254,12 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
           {step === 'email' && (
             <form onSubmit={handleVerifyEmail} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                <label htmlFor="recovery-email" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                   Registered Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                  <input
+                  <input id="recovery-email"
                     type="email"
                     required
                     value={email}
@@ -286,10 +288,10 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
                 <span>Email verified! Welcome back, <strong>{studentName}</strong>.</span>
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">New Password</label>
+                <label htmlFor="new-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">New Password</label>
                 <div className="relative">
                   <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                  <input
+                  <input id="new-password"
                     type="password"
                     required
                     minLength={6}
@@ -301,10 +303,10 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">Confirm New Password</label>
+                <label htmlFor="confirm-new-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">Confirm New Password</label>
                 <div className="relative">
                   <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                  <input
+                  <input id="confirm-new-password"
                     type="password"
                     required
                     value={confirmPassword}
@@ -345,51 +347,12 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
 export default function Home() {
   const router = useRouter();
-  const authSectionRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = 1.35;
-    }
-  }, []);
-
-  // Custom client-side scroll reveal animation trigger using IntersectionObserver
-  useEffect(() => {
-    // Fail-safe timer: reveal everything anyway after a short delay if observer does not trigger
-    const fallbackTimer = setTimeout(() => {
-      document.querySelectorAll('.reveal-fade-up, .reveal-fade-left, .reveal-fade-right, .reveal-skew-up, .reveal-scale-up').forEach(el => {
-        el.classList.add('active');
-      });
-    }, 600);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('active');
-          }
-        });
-      },
-      { threshold: 0.01, rootMargin: '0px 0px 100px 0px' }
-    );
-
-    const elements = document.querySelectorAll('.reveal-fade-up, .reveal-fade-left, .reveal-fade-right, .reveal-skew-up, .reveal-scale-up');
-    elements.forEach((el) => observer.observe(el));
-
-    return () => {
-      clearTimeout(fallbackTimer);
-      elements.forEach((el) => observer.unobserve(el));
-      observer.disconnect();
-    };
-  }, []);
-  
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   const [selectedDept, setSelectedDept] = useState<'founders' | 'core' | 'tech' | 'design' | 'events' | 'content' | 'community'>('founders');
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
@@ -401,7 +364,7 @@ export default function Home() {
   const scrollTestimonials = (direction: 'left' | 'right') => {
     if (testimonialScrollRef.current) {
       const scrollAmount = direction === 'left' ? -380 : 380;
-      testimonialScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+      testimonialScrollRef.current.scrollBy({ left: scrollAmount, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   };
 
@@ -427,34 +390,14 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  // Carousel state
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const slides = [
-    {
-      title: "Breach the Formations of Code",
-      desc: "Welcome to Chakravyuha Club, the ultimate coding arena at Amrita. Master DSA and ace competitive programming.",
-      image: "/photos/1.jpg",
-      fallbackGrad: "from-blue-900/60 to-purple-950/60"
-    },
-    {
-      title: "YUKTI DSA Challenge",
-      desc: "Conquer topic-wise sheets, maintain daily solve streaks, and rank on the absolute leaderboard.",
-      image: "/photos/2.jpg",
-      fallbackGrad: "from-[#d4af37]/20 to-zinc-900/80"
-    },
-    {
-      title: "Smart India Hackathon 2026",
-      desc: "Join our upcoming internal hackathon and design solutions to tackle real-world national problems.",
-      image: "/photos/3.jpg",
-      fallbackGrad: "from-emerald-900/50 to-zinc-950/80"
-    }
-  ];
-
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 6000);
-    return () => clearInterval(timer);
+    if (window.location.hash === '#register') {
+      setActiveTab('register');
+      const frame = requestAnimationFrame(() => {
+        document.getElementById('join-club')?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
   }, []);
 
   // Redirect if already logged in
@@ -593,199 +536,13 @@ export default function Home() {
   };
 
   const scrollToAuth = () => {
-    authSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('portal')?.focus();
   };
 
   return (
-    <div className="flex flex-col bg-black text-white relative overflow-hidden min-h-screen pt-16">
+    <div className="club-home flex flex-col relative min-h-screen">
       
-      {/* =================== PREMIUM NAVBAR =================== */}
-      <header className="fixed top-0 left-0 w-full z-50 transition-all duration-500"
-        style={{background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(24px)', borderBottom: '1px solid rgba(212,175,55,0.08)'}}>
-        
-        {/* Ultra-thin gold accent line at very top */}
-        <div className="h-px w-full" style={{background: 'linear-gradient(90deg, transparent 0%, #d4af37 30%, #f6e05e 50%, #d4af37 70%, transparent 100%)', opacity: 0.6}}></div>
-
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-6 lg:px-12">
-          
-          {/* Logo */}
-          <div className="flex items-center gap-3.5 cursor-pointer group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <div className="relative h-10 w-10 overflow-hidden rounded-full flex-shrink-0"
-              style={{border: '1.5px solid rgba(212,175,55,0.5)', boxShadow: '0 0 12px rgba(212,175,55,0.15)'}}>
-              <img 
-                src="/club_logo.jpg" 
-                alt="Chakravyuha Logo" 
-                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-            </div>
-            <div className="flex flex-col text-left">
-              <span className="text-sm font-black tracking-[0.15em] uppercase" style={{background: 'linear-gradient(135deg, #d4af37, #f6e05e, #d4af37)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', fontFamily: 'Georgia, serif'}}>CHAKRAVYUHA</span>
-              <span className="text-[9px] tracking-[0.25em] text-[#c5a059]/60 uppercase font-medium">Amrita · Amaravati</span>
-            </div>
-          </div>
-
-          {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-10">
-            {[
-              { label: 'Impact & Growth', id: 'impact-section' },
-              { label: 'Our Team', id: 'team-section' },
-              { label: 'Campus Guide', id: 'campus-guide-section' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })}
-                className="relative text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400 hover:text-white transition-colors duration-300 group py-1"
-              >
-                {item.label}
-                <span className="absolute bottom-0 left-0 w-0 h-px group-hover:w-full transition-all duration-400" style={{background: 'linear-gradient(90deg, #d4af37, #f6e05e)'}}></span>
-              </button>
-            ))}
-            
-            <button 
-              onClick={scrollToAuth}
-              className="relative text-[11px] font-black uppercase tracking-[0.18em] text-black px-5 py-2.5 rounded-lg overflow-hidden transition-all duration-300 hover:scale-105"
-              style={{background: 'linear-gradient(135deg, #d4af37 0%, #f6e05e 50%, #8c7030 100%)', boxShadow: '0 4px 20px rgba(212,175,55,0.25)'}}
-            >
-              <span className="relative z-10">Login / Register</span>
-            </button>
-          </nav>
-
-          {/* Mobile */}
-          <div className="md:hidden flex items-center gap-3">
-            <button
-              onClick={scrollToAuth}
-              className="text-[10px] font-black uppercase tracking-wider text-black px-3 py-2 rounded-lg"
-              style={{background: 'linear-gradient(135deg, #d4af37, #8c7030)'}}
-            >
-              Login
-            </button>
-            <button 
-              onClick={() => {
-                const target = document.getElementById('mobile-nav');
-                if (target) target.classList.toggle('hidden');
-              }}
-              className="p-2 text-zinc-400 hover:text-[#d4af37] transition-colors"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-          </div>
-
-        </div>
-
-        {/* Mobile Nav dropdown */}
-        <div id="mobile-nav" className="hidden py-4 px-6 space-y-4"
-          style={{background: 'rgba(0,0,0,0.95)', borderTop: '1px solid rgba(212,175,55,0.1)'}}>
-
-          <button 
-            onClick={() => {
-              document.getElementById('impact-section')?.scrollIntoView({ behavior: 'smooth' });
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#d4af37] py-2 transition-colors"
-          >
-            Impact & Growth
-          </button>
-          <button 
-            onClick={() => {
-              document.getElementById('team-section')?.scrollIntoView({ behavior: 'smooth' });
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#d4af37] py-2 transition-colors"
-          >
-            Our Team
-          </button>
-          <button 
-            onClick={() => {
-              document.getElementById('campus-guide-section')?.scrollIntoView({ behavior: 'smooth' });
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#d4af37] py-2 transition-colors"
-          >
-            Campus Guide
-          </button>
-          <button 
-            onClick={() => {
-              scrollToAuth();
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider py-2 transition-colors"
-            style={{color: '#d4af37'}}
-          >
-            Login / Register →
-          </button>
-        </div>
-      </header>
-
-
-
-      {/* Background radial glows */}
-      <div className="absolute top-0 left-1/4 -translate-x-1/2 w-[600px] h-[600px] bg-amber-500/5 rounded-full blur-[140px] pointer-events-none"></div>
-      <div className="absolute top-1/2 right-0 w-[500px] h-[500px] bg-purple-900/10 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-0 left-1/3 w-[450px] h-[450px] bg-amber-500/5 rounded-full blur-[100px] pointer-events-none"></div>
-
-      {/* 1. HERO SECTION */}
-      <section className="relative min-h-[90vh] flex flex-col items-center justify-center text-center px-4 py-20 overflow-hidden">
-        
-        {/* Background Video */}
-        <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
-          <video 
-            ref={videoRef}
-            autoPlay 
-            loop 
-            muted
-            playsInline 
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 min-w-full min-h-full object-cover opacity-100"
-          >
-            <source src="/intro_reveal.mp4" type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black"></div>
-        </div>
-
-        <div className="max-w-3xl mx-auto space-y-6 sm:space-y-8 select-none relative z-10 bg-black/40 backdrop-blur-md border border-[#8c7030]/25 p-5 sm:p-8 md:p-12 rounded-2xl sm:rounded-3xl shadow-2xl shadow-black/90 w-full">
-          
-          <div className="mx-auto flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-[#d4af37]/80 bg-zinc-950 shadow-lg gold-border-glow">
-            <Shield className="h-8 w-8 sm:h-9 sm:w-9 text-[#d4af37]" />
-          </div>
-
-          <div className="space-y-4">
-            <h1 className="text-3xl xs:text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-wider font-serif text-gold-gradient py-1 sm:py-2 drop-shadow-[0_4px_16px_rgba(212,175,55,0.45)]">
-              CHAKRAVYUHA
-            </h1>
-            <p className="text-xs sm:text-sm md:text-base font-black tracking-widest text-[#d4af37] uppercase max-w-xl mx-auto border-y border-[#8c7030]/20 py-2.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-              Official Coding & DSA Club of Amrita
-            </p>
-          </div>
-
-          <p className="text-xs sm:text-sm md:text-base text-zinc-200 max-w-2xl mx-auto font-normal leading-relaxed drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-            We are the vanguard of competitive programmers, algorithmic thinkers, and software engineers. Join our ranks to conquer weekly challenges, construct production systems, and launch into national hackathons.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center pt-2 sm:pt-4 relative z-20 w-full">
-            <button
-              onClick={scrollToAuth}
-              className="w-full sm:w-auto px-6 sm:px-8 py-3 rounded-lg border border-[#d4af37] bg-gradient-to-r from-[#d4af37] to-[#8c7030] text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider hover:from-[#f6e05e] hover:to-[#d4af37] transition-all shadow-xl shadow-amber-500/5"
-            >
-              Enter Club Portal
-            </button>
-            <button
-              onClick={() => {
-                document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="w-full sm:w-auto px-6 sm:px-8 py-3 rounded-lg border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-800 hover:text-white text-zinc-300 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all"
-            >
-              Learn More
-            </button>
-          </div>
-        </div>
-
-        {/* Scroll Indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce cursor-pointer flex flex-col items-center gap-1.5 text-zinc-500" onClick={() => {
-          document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' });
-        }}>
-          <span className="text-[10px] uppercase font-bold tracking-widest">Scroll Down</span>
-          <ArrowDown className="h-4 w-4 text-[#d4af37]" />
-        </div>
-      </section>
+      <ClubIntro enter={scrollToAuth} />
 
       {/* 2. ABOUT THE CLUB SECTION */}
       <section id="about-section" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative">
@@ -808,7 +565,7 @@ export default function Home() {
                   <Terminal className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-white text-sm">DSA Challenges</h4>
+                  <p className="font-extrabold text-white text-sm">DSA Challenges</p>
                   <p className="text-xs text-zinc-300 mt-1 font-light leading-relaxed">Topic-wise daily sheets curated for beginners and experts.</p>
                 </div>
               </div>
@@ -818,7 +575,7 @@ export default function Home() {
                   <Cpu className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-white text-sm">Hackathon Mentorship</h4>
+                  <p className="font-extrabold text-white text-sm">Hackathon Mentorship</p>
                   <p className="text-xs text-zinc-300 mt-1 font-light leading-relaxed">Preparation blueprints and mentorship for SIH 2026.</p>
                 </div>
               </div>
@@ -829,8 +586,8 @@ export default function Home() {
           <div className="lg:col-span-6 space-y-4 select-none reveal-scale-up">
             <div className="relative rounded-2xl border border-zinc-800 bg-zinc-950/40 backdrop-blur-md overflow-hidden aspect-[16/10] shadow-2xl group p-3 slashed-clip gradient-border-animated">
               <div className="w-full h-full relative rounded-xl overflow-hidden border border-zinc-900 bg-zinc-950">
-                <img 
-                  src="/DSC01551.JPG" 
+                <Image fill sizes="(max-width: 768px) 100vw, 600px"
+                  src="/DSC01551.JPG"
                   alt="Chakravyuha Featured Visual"
                   className="w-full h-full object-cover opacity-60 group-hover:opacity-85 transition-all duration-700 group-hover:scale-103"
                 />
@@ -870,8 +627,8 @@ export default function Home() {
           {/* Photo 1 */}
           <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC01551.JPG" 
+              <Image fill sizes="(max-width: 768px) 100vw, 600px"
+                  src="/DSC01551.JPG"
                 alt="Chakravyuha coding lab session" 
                 className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
               />
@@ -887,8 +644,8 @@ export default function Home() {
           {/* Photo 2 */}
           <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-100 slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC01678.JPG" 
+              <Image fill sizes="(max-width: 768px) 100vw, 600px"
+                  src="/DSC01678.JPG"
                 alt="Chakravyuha Founders" 
                 className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
               />
@@ -904,8 +661,8 @@ export default function Home() {
           {/* Photo 3 */}
           <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-200 slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC07025.JPG" 
+              <Image fill sizes="(max-width: 768px) 100vw, 600px"
+                  src="/DSC07025.JPG"
                 alt="Hackathon team whiteboarding" 
                 className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
               />
@@ -921,8 +678,8 @@ export default function Home() {
           {/* Photo 4 */}
           <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-300 slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC07187.JPG.jpeg" 
+              <Image fill sizes="(max-width: 768px) 100vw, 600px"
+                  src="/DSC07187.JPG.jpeg"
                 alt="Award ceremonies" 
                 className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
               />
@@ -966,7 +723,7 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">12x</span>
               <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Surge</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">Hackathon Participation</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">Hackathon Participation</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">From 5 scattered entries to 65+ registered squads in SIH & national hackathons.</p>
           </div>
 
@@ -978,7 +735,7 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">350+</span>
               <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">Warriors</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">Daily Active Coders</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">Daily Active Coders</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Active student community solving YUKTI DSA sheets with live leaderboard tracking.</p>
           </div>
 
@@ -990,7 +747,7 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">45k+</span>
               <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Submissions</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">DSA Problems Solved</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">DSA Problems Solved</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Algorithmic submissions logged across LeetCode, CodeChef, and platform sheets.</p>
           </div>
 
@@ -1002,7 +759,7 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">18+</span>
               <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">Finalists</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">National Finalist Teams</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">National Finalist Teams</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Teams selected for national stages in SIH and inter-collegiate hackathons.</p>
           </div>
 
@@ -1023,7 +780,7 @@ export default function Home() {
           </div>
 
           {/* SVG Vector Chart */}
-          <div className="relative w-full overflow-x-auto">
+          <div tabIndex={0} className="relative w-full overflow-x-auto">
             <div className="min-w-[650px]">
               <svg viewBox="0 0 800 240" className="w-full h-auto overflow-visible select-none">
                 <defs>
@@ -1075,7 +832,13 @@ export default function Home() {
                   const item = graphMilestones[node.idx];
                   const isSelected = selectedGraphEra === node.idx;
                   return (
-                    <g key={node.idx} className="cursor-pointer group" onClick={() => setSelectedGraphEra(node.idx)}>
+                    <g role="button" tabIndex={0} aria-label={item.participants + ' Warriors ' + item.year} aria-pressed={selectedGraphEra === node.idx}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedGraphEra(node.idx);
+                        }
+                      }} key={node.idx} className="cursor-pointer group" onClick={() => setSelectedGraphEra(node.idx)}>
                       {isSelected && (
                         <circle cx={node.x} cy={node.y} r="14" fill="none" stroke={item.color} strokeWidth="2" className="animate-ping opacity-75" />
                       )}
@@ -1106,7 +869,7 @@ export default function Home() {
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-3">
                 <span className="w-3 h-3 rounded-full" style={{ background: graphMilestones[selectedGraphEra].color }}></span>
-                <h4 className="text-lg font-bold text-white font-serif">{graphMilestones[selectedGraphEra].era}</h4>
+                <p className="text-lg font-bold text-white font-serif">{graphMilestones[selectedGraphEra].era}</p>
                 <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border"
                   style={{ color: graphMilestones[selectedGraphEra].color, borderColor: `${graphMilestones[selectedGraphEra].color}40`, backgroundColor: `${graphMilestones[selectedGraphEra].color}15` }}>
                   {graphMilestones[selectedGraphEra].tag}
@@ -1151,7 +914,7 @@ export default function Home() {
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-red-500">The Past Era</span>
-                    <h4 className="text-lg font-bold text-white font-serif">Before Chakravyuha</h4>
+                    <p className="text-lg font-bold text-white font-serif">Before Chakravyuha</p>
                   </div>
                 </div>
                 <span className="text-xs font-mono text-zinc-500">Pre-2024</span>
@@ -1169,7 +932,7 @@ export default function Home() {
                       <span className="text-xs">✕</span>
                     </div>
                     <div>
-                      <h5 className="text-sm font-bold text-zinc-200">{item.title}</h5>
+                      <p className="text-sm font-bold text-zinc-200">{item.title}</p>
                       <p className="text-xs text-zinc-400 font-light mt-0.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </li>
@@ -1187,7 +950,7 @@ export default function Home() {
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">The Golden Era</span>
-                    <h4 className="text-lg font-bold text-white font-serif">After Chakravyuha</h4>
+                    <p className="text-lg font-bold text-white font-serif">After Chakravyuha</p>
                   </div>
                 </div>
                 <span className="text-xs font-mono text-[#d4af37] font-bold">Present Era</span>
@@ -1205,7 +968,7 @@ export default function Home() {
                       <span className="text-xs">✓</span>
                     </div>
                     <div>
-                      <h5 className="text-sm font-bold text-white">{item.title}</h5>
+                      <p className="text-sm font-bold text-white">{item.title}</p>
                       <p className="text-xs text-zinc-300 font-light mt-0.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </li>
@@ -1247,7 +1010,7 @@ export default function Home() {
 
           {/* Horizontal Scroll Track */}
           <div
-            ref={testimonialScrollRef}
+            tabIndex={0} ref={testimonialScrollRef}
             className="flex gap-6 overflow-x-auto pb-8 scrollbar-none snap-x snap-mandatory select-none"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
@@ -1275,7 +1038,7 @@ export default function Home() {
                     <User className="h-4 w-4" />
                   </div>
                   <div>
-                    <h5 className="text-sm font-bold text-white group-hover:text-[#d4af37] transition-colors">{t.name}</h5>
+                    <p className="text-sm font-bold text-white group-hover:text-[#d4af37] transition-colors">{t.name}</p>
                     <p className="text-xs text-zinc-400 font-light">{t.role}</p>
                   </div>
                 </div>
@@ -1311,7 +1074,7 @@ export default function Home() {
               <span className="text-[10px] uppercase tracking-[0.5em] font-black" style={{color: 'rgba(212,175,55,0.6)'}}>CHAKRAVYUHA · PERSONNEL DATABASE</span>
               <div className="h-px flex-1" style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.5), transparent)'}}></div>
             </div>
-            <h2 className="text-6xl md:text-8xl lg:text-[9rem] font-black leading-none tracking-tight mb-4" style={{
+            <h2 className="text-4xl md:text-6xl font-black leading-none tracking-tight mb-4" style={{
               fontFamily: 'Georgia, serif',
               background: 'linear-gradient(135deg, #ffffff 0%, #d4af37 40%, #8c7030 70%, #d4af37 100%)',
               WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
@@ -1408,6 +1171,13 @@ export default function Home() {
                   .map((member, idx) => (
                     <div
                       key={`${selectedDept}-${idx}`}
+                      role="button" tabIndex={0}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedMember(member);
+                        }
+                      }}
                       onClick={() => setSelectedMember(member)}
                       className="group relative cursor-pointer overflow-hidden"
                       style={{
@@ -1429,7 +1199,7 @@ export default function Home() {
                       <div className="absolute inset-0" style={{boxShadow: 'inset 0 0 0 1px rgba(212,175,55,0.08)'}}></div>
 
                       {/* Photo - Centered to match exact aspect ratio */}
-                      <img
+                      <Image fill sizes="(max-width: 640px) 50vw, 300px"
                         src={member.img}
                         alt={member.name}
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -1485,13 +1255,13 @@ export default function Home() {
                           </span>
                         </div>
 
-                        <h4 className="text-white font-black text-base leading-tight" style={{
+                        <p className="text-white font-black text-base leading-tight" style={{
                           fontFamily: 'Georgia, serif',
                           textShadow: '0 2px 20px rgba(0,0,0,1)',
                           letterSpacing: '0.02em'
                         }}>
                           {member.name}
-                        </h4>
+                        </p>
 
                         {/* Expandable role text on hover */}
                         <p className="text-xs font-medium mt-0.5 translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300"
@@ -1516,8 +1286,8 @@ export default function Home() {
 
       {/* =================== MEMBER MODAL =================== */}
       {selectedMember && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
+        <dialog aria-label="Member details" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setSelectedMember(null)}
+className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
           style={{background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(20px)'}}
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedMember(null); }}
         >
@@ -1538,7 +1308,7 @@ export default function Home() {
 
             {/* Close */}
             <button
-              onClick={() => setSelectedMember(null)}
+              aria-label="Close member details" onClick={() => setSelectedMember(null)}
               className="absolute top-5 right-5 z-20 w-10 h-10 flex items-center justify-center transition-all duration-300 hover:scale-110 group"
               style={{background: 'rgba(212,175,55,0.05)', border: '1px solid rgba(212,175,55,0.15)',
                 clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))'}}
@@ -1655,7 +1425,7 @@ export default function Home() {
               </div>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
 
@@ -1700,7 +1470,7 @@ export default function Home() {
             <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
               <div className="space-y-3">
                 <Compass className="h-5 w-5 text-amber-400" />
-                <h4 className="text-sm font-bold text-white font-serif">Campus Compass</h4>
+                <p className="text-sm font-bold text-white font-serif">Campus Compass</p>
                 <p className="text-[10px] text-zinc-300 font-light leading-relaxed">
                   Interactive campus mapping, contact directory, and leave guides.
                 </p>
@@ -1719,7 +1489,7 @@ export default function Home() {
             <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
               <div className="space-y-3">
                 <Compass className="h-5 w-5 text-cyan-400" />
-                <h4 className="text-sm font-bold text-white font-serif">Profound Alpaca</h4>
+                <p className="text-sm font-bold text-white font-serif">Profound Alpaca</p>
                 <p className="text-[10px] text-zinc-300 font-light leading-relaxed">
                   Freshman orientation checklist, academic calendar, and photo gallery.
                 </p>
@@ -1738,7 +1508,7 @@ export default function Home() {
             <div className="rounded-xl border border-purple-500/25 bg-purple-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
               <div className="space-y-3">
                 <Compass className="h-5 w-5 text-purple-400" />
-                <h4 className="text-sm font-bold text-white font-serif">Whimsical Selkie</h4>
+                <p className="text-sm font-bold text-white font-serif">Whimsical Selkie</p>
                 <p className="text-[10px] text-zinc-300 font-light leading-relaxed">
                   Grading system details, academic guidelines, and student rules.
                 </p>
@@ -1783,7 +1553,7 @@ export default function Home() {
       </section>
 
       {/* 5. MAIN REGISTRATION AND LOGIN SECTION */}
-      <section ref={authSectionRef} className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
+      <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left Column: Descriptive info leading to registration */}
@@ -1807,7 +1577,7 @@ export default function Home() {
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm">Unified Authentication</h4>
+                  <p className="font-bold text-white text-sm">Unified Authentication</p>
                   <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed font-light">One single account connects you across all sheets, challenges, and mock events.</p>
                 </div>
               </div>
@@ -1817,7 +1587,7 @@ export default function Home() {
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm">Flexible Profiles</h4>
+                  <p className="font-bold text-white text-sm">Flexible Profiles</p>
                   <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed font-light">Supports non-standard roll numbers and personal emails for incoming 2026 Batch warriors.</p>
                 </div>
               </div>
@@ -1827,7 +1597,7 @@ export default function Home() {
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm">Dynamic Battlefield Stats</h4>
+                  <p className="font-bold text-white text-sm">Dynamic Battlefield Stats</p>
                   <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed font-light">Live updates, rank streaks, and secure digital certificate generation.</p>
                 </div>
               </div>
@@ -1845,7 +1615,7 @@ export default function Home() {
               
               {/* Tab Selector */}
               <div className="flex border-b border-zinc-900 mb-6 gap-6">
-                <button
+                <button id="portal" aria-pressed={activeTab === 'login'}
                   onClick={() => { setActiveTab('login'); setError(null); }}
                   className={`pb-3 text-sm font-bold uppercase tracking-wider transition-all relative ${activeTab === 'login' ? 'text-[#d4af37]' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
@@ -1853,7 +1623,7 @@ export default function Home() {
                   {activeTab === 'login' && <div className="absolute bottom-0 left-0 w-full h-[2px] bg-[#d4af37]"></div>}
                 </button>
                 <button
-                  onClick={() => { setActiveTab('register'); setError(null); }}
+                  id="join-club" aria-pressed={activeTab === 'register'} onClick={() => { setActiveTab('register'); setError(null); }}
                   className={`pb-3 text-sm font-bold uppercase tracking-wider transition-all relative ${activeTab === 'register' ? 'text-[#d4af37]' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   Join (Register)
@@ -1879,12 +1649,12 @@ export default function Home() {
               {activeTab === 'login' && (
                 <form onSubmit={handleLogin} className="space-y-5">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="login-name" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Email or Roll Number
                     </label>
                     <div className="relative">
                       <User className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="login-name"
                         type="text"
                         required
                         value={loginUsername}
@@ -1896,12 +1666,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Password
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="login-password"
                         type="password"
                         required
                         value={loginPassword}
@@ -1940,14 +1710,14 @@ export default function Home() {
 
               {/* REGISTER FORM */}
               {activeTab === 'register' && (
-                <form onSubmit={handleRegister} className="space-y-4 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                <form onSubmit={handleRegister} className="space-y-4 ">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="full-name" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Full Name *
                     </label>
                     <div className="relative">
                       <User className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="full-name"
                         type="text"
                         name="full_name"
                         required
@@ -1960,12 +1730,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="register-email" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       College or Personal Email *
                     </label>
                     <div className="relative">
                       <Mail className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="register-email"
                         type="email"
                         name="college_email"
                         required
@@ -1982,14 +1752,14 @@ export default function Home() {
 
                   <div>
                     <div className="flex justify-between items-center mb-1.5">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37]">
+                      <label htmlFor="roll-number" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37]">
                         Roll Number (AV...)
                       </label>
                       <span className="text-[10px] text-zinc-400 font-light">Optional for 2026 Batch</span>
                     </div>
                     <div className="relative">
                       <Award className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="roll-number"
                         type="text"
                         name="roll_number"
                         value={registerForm.roll_number}
@@ -2004,12 +1774,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="phone" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Phone Number *
                     </label>
                     <div className="relative">
                       <Phone className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="phone"
                         type="text"
                         name="phone_number"
                         required
@@ -2026,10 +1796,10 @@ export default function Home() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                      <label htmlFor="branch" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                         Branch
                       </label>
-                      <select
+                      <select id="branch"
                         name="branch"
                         value={registerForm.branch}
                         onChange={handleRegisterChange}
@@ -2045,10 +1815,10 @@ export default function Home() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                      <label htmlFor="year" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                         Year
                       </label>
-                      <select
+                      <select id="year"
                         name="year"
                         value={registerForm.year}
                         onChange={handleRegisterChange}
@@ -2063,12 +1833,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="register-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Password *
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="register-password"
                         type="password"
                         name="password"
                         required
@@ -2084,12 +1854,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="confirm-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Confirm Password *
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="confirm-password"
                         type="password"
                         name="confirm_password"
                         required
