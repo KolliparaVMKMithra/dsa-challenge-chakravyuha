@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/*', route => ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
+    ? route.continue() : route.abort());
+});
+
+test('mobile menu and dialogs close with Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  const toggle = page.locator('.club-menu');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.getByText('Watch intro').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByText('Enter Club Portal').click();
+  await expect(page.locator('#portal')).toBeFocused();
+  await page.getByText('Forgot Password?').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('signup opens an accessible registration form', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/signup');
+  await expect(page.locator('#full-name')).toBeInViewport();
+  await expect(page.locator('.club-auth').locator('..')).toHaveCSS('filter', 'none');
+  await expect(page.locator('#branch')).toHaveAccessibleName(/Branch/);
+  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+  const issues = await page.evaluate(async () => {
+    const engine = (window as Window & { axe?: typeof import('axe-core') }).axe!;
+    return (await engine.run()).violations.map(v => v.id);
+  });
+  expect(issues).toEqual([]);
+});
+
+async function session(page: Page, route: string, role = 'student') {
+  const token = process.env['TEST_' + role.toUpperCase()];
+  test.skip(!token, 'Requires a disposable local API session');
+  await page.addInitScript(({ token, role }) => {
+    localStorage.setItem('token', token!);
+    localStorage.setItem('user_type', role);
+  }, { token, role });
+  await page.goto(route);
+}
+
+test('DSA search, empty state and solution dialog', async ({ page }) => {
+  await session(page, '/dsa');
+  const search = page.getByRole('searchbox');
+  await search.fill('no-such-problem-test');
+  await expect(page.getByRole('status')).toContainText('No matching');
+  await search.clear();
+  await page.getByLabel('Unsolved only').check();
+  await page.locator('.sheet button').first().click();
+  await expect(page.getByLabel(/Solution Link .*LeetCode/)).toHaveAttribute('placeholder', /\/problems\/.+\/submissions\//);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('attendance QR renders and downloads locally', async ({ page }) => {
+  await session(page, '/dashboard');
+  await expect(page.getByAltText('Student QR Code')).toHaveAttribute('src', /^data:image\/png/);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /download qr/i }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+});
+
+test('profile fits a small screen and editor closes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await session(page, '/profile');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('super admin can switch workspaces', async ({ page }) => {
+  await session(page, '/admin/super', 'super_admin');
+  const tabs = page.locator('button[aria-pressed]');
+  await expect(tabs).toHaveCount(9);
+  const paths = [
+    'admin/students', 'admin/problems', 'admin/scan-admins', 'admin/super-admins',
+    'admin/events', 'dsa/leaderboard', 'admin/students', 'admin/feedback', 'admin/reports/dashboard',
+  ];
+  for (const [index, path] of paths.entries()) {
+    const tab = tabs.nth((index + 1) % paths.length);
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/' + path, { timeout: 5000 });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    expect((await response).status(), path).toBe(200);
+  }
+});
