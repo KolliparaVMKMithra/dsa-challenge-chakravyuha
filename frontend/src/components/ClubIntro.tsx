@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import { useRef, useState } from 'react';
 import { ArrowUpRight, ArrowDown, Menu, Play, X } from 'lucide-react';
 
@@ -49,7 +51,7 @@ export default function ClubIntro({ enter }: { enter: () => void }) {
       }}>
         <div>
           <a href="#club" className="club-brand" onClick={() => setOpen(false)}>
-            <img width="40" height="40" src="/club_logo.jpg" alt="" />
+            <Image width={40} height={40} priority src="/club_logo.jpg" alt="" />
             <span>Chakravyuha<small>Amrita · Amaravati</small></span>
           </a>
           <button className="club-menu" ref={menu} aria-expanded={open} aria-controls="club-links" aria-label="Navigation" onClick={() => setOpen(!open)}>

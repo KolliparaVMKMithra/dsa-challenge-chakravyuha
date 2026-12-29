@@ -3,9 +3,6 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { 
-  Map, 
-  BookOpen, 
-  Heart, 
   Info, 
   ExternalLink, 
   FileText, 
@@ -14,7 +11,6 @@ import {
   ArrowLeft, 
   Trophy, 
   Compass, 
-  Users, 
   Bookmark,
   ShieldCheck,
   ChevronRight,
@@ -148,7 +144,7 @@ export default function CampusGuide() {
           <div className="lg:col-span-4 space-y-3">
             <div className="border-l-2 border-[#d4af37] pl-4 mb-6">
               <h2 className="text-lg sm:text-xl font-bold font-serif text-white">Campus Reference Index</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">Quick lookup rules, do's & don'ts, and policies.</p>
+              <p className="text-xs text-zinc-500 mt-0.5">Quick lookup rules, do&apos;s & don&apos;ts, and policies.</p>
             </div>
             
             <button
@@ -191,7 +187,7 @@ export default function CampusGuide() {
             >
               <span className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4" />
-                Do's & Don'ts
+                Do&apos;s & Don&apos;ts
               </span>
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -222,15 +218,15 @@ export default function CampusGuide() {
                   Amaravati Campus Infrastructure
                 </h2>
                 <p className="text-xs text-zinc-300 leading-relaxed font-light font-sans">
-                  Amrita Vishwa Vidyapeetham's Amaravati Campus is a state-of-the-art tech-first institute located in the heart of Andhra Pradesh's capital region. It features modern lecture halls, advanced computer laboratories, residential student housing, and active sports fields.
+                  Amrita Vishwa Vidyapeetham&apos;s Amaravati Campus is a state-of-the-art tech-first institute located in the heart of Andhra Pradesh&apos;s capital region. It features modern lecture halls, advanced computer laboratories, residential student housing, and active sports fields.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mt-4">
                   <div className="p-4 rounded border border-zinc-900 bg-zinc-900/30">
-                    <h4 className="font-extrabold text-[#d4af37] uppercase text-xs tracking-wider mb-1">Academic Blocks</h4>
+                    <h3 className="font-extrabold text-[#d4af37] uppercase text-xs tracking-wider mb-1">Academic Blocks</h3>
                     <p className="text-zinc-405 font-light leading-relaxed">Integrated high-tech labs, research hubs, seminar halls, and highly interactive classrooms.</p>
                   </div>
                   <div className="p-4 rounded border border-zinc-900 bg-zinc-900/30">
-                    <h4 className="font-extrabold text-[#d4af37] uppercase text-xs tracking-wider mb-1">Residential Facilities</h4>
+                    <h3 className="font-extrabold text-[#d4af37] uppercase text-xs tracking-wider mb-1">Residential Facilities</h3>
                     <p className="text-zinc-405 font-light leading-relaxed">On-campus separate hostels for boys and girls with study rooms, high-speed internet, and dining halls.</p>
                   </div>
                 </div>
@@ -250,7 +246,7 @@ export default function CampusGuide() {
                   </li>
                   <li className="flex items-start gap-3">
                     <CheckCircle2 className="h-4 w-4 text-[#d4af37] flex-shrink-0 mt-0.5" />
-                    <span><strong>Gate Curfew:</strong> Hostel residents must comply with the 6:30 PM curfew for returning to the main campus gates, and 9:00 PM for girls' and boys' hostel entry.</span>
+                    <span><strong>Gate Curfew:</strong> Hostel residents must comply with the 6:30 PM curfew for returning to the main campus gates, and 9:00 PM for girls&apos; and boys&apos; hostel entry.</span>
                   </li>
                   <li className="flex items-start gap-3">
                     <CheckCircle2 className="h-4 w-4 text-[#d4af37] flex-shrink-0 mt-0.5" />
@@ -264,14 +260,14 @@ export default function CampusGuide() {
               <div className="space-y-5">
                 <h2 className="text-base font-bold text-white font-serif flex items-center gap-2 border-b border-zinc-900 pb-3">
                   <ShieldCheck className="h-5 w-5 text-[#d4af37]" />
-                  Do's & Don'ts
+                  Do&apos;s & Don&apos;ts
                 </h2>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="space-y-3">
                     <h3 className="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                      Do's
+                      Do&apos;s
                     </h3>
                     <ul className="space-y-2 text-[11px] text-zinc-300 list-disc list-inside font-light leading-relaxed">
                       <li>Keep the campus green and litter-free.</li>
@@ -284,7 +280,7 @@ export default function CampusGuide() {
                   <div className="space-y-3">
                     <h3 className="text-xs font-bold text-rose-400 uppercase tracking-widest flex items-center gap-1.5">
                       <AlertTriangle className="h-4 w-4 text-rose-400" />
-                      Don'ts
+                      Don&apos;ts
                     </h3>
                     <ul className="space-y-2 text-[11px] text-zinc-300 list-disc list-inside font-light leading-relaxed">
                       <li>No cooking appliances inside hostel rooms.</li>

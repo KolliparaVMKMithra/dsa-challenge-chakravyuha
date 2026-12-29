@@ -1,6 +1,10 @@
 // API utility client for communicating with FastAPI backend
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
+export function asError(cause: unknown): Error {
+  return cause instanceof Error ? cause : new Error(String(cause));
+}
+
 export function getAuthToken(): string | null {
   if (typeof window !== 'undefined') {
     return localStorage.getItem('token');
@@ -65,7 +69,7 @@ export async function apiRequest(endpoint: string, options: RequestInit = {}) {
       if (typeof errorData.detail === 'string') {
         errMsg = errorData.detail;
       } else if (Array.isArray(errorData.detail)) {
-        errMsg = errorData.detail.map((err: any) => {
+        errMsg = errorData.detail.map((err: { loc?: (string | number)[]; msg: string }) => {
           const field = err.loc ? err.loc[err.loc.length - 1] : '';
           return `${field ? field + ': ' : ''}${err.msg}`;
         }).join(', ');

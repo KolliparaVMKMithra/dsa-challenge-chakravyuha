@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import { apiRequest } from '@/utils/api';
+import { asError, apiRequest } from '@/utils/api';
 import { CheckCircle2, XCircle, Award, ShieldCheck, Calendar, GraduationCap, Building2 } from 'lucide-react';
 
 export default function VerificationPage() {
@@ -10,7 +10,7 @@ export default function VerificationPage() {
   const studentId = params.id as string;
   
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<{ date: string; event_name: string; organization: string; student_branch: string; student_name: string; student_roll: string; student_year: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -20,7 +20,8 @@ export default function VerificationPage() {
       try {
         const res = await apiRequest(`/api/dsa/verify/${studentId}`);
         setData(res);
-      } catch (err: any) {
+      } catch (cause) {
+        const err = asError(cause);
         setError(err.message || 'Verification failed. This certificate is invalid or does not exist.');
       } finally {
         setLoading(false);
@@ -40,7 +41,7 @@ export default function VerificationPage() {
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-t-2 border-[#d4af37] border-t-transparent mx-auto mb-4" />
               <p className="text-xs text-zinc-500 uppercase tracking-widest font-semibold">Running Security Validation...</p>
             </div>
-          ) : error ? (
+          ) : error || !data ? (
             <div className="rounded-lg border border-rose-950/45 bg-zinc-950/80 p-8 text-center shadow-2xl glass-panel animate-fade-in text-zinc-300">
               <XCircle className="mx-auto h-16 w-16 text-rose-500 mb-4 animate-pulse" />
               <h1 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Verification Failed</h1>
@@ -65,7 +66,7 @@ export default function VerificationPage() {
                 </h1>
                 
                 <p className="text-xs text-zinc-450 leading-relaxed max-w-md mx-auto">
-                  Amrita Vishwa Vidyapeetham's Chakravyuha Club hereby confirms the authenticity of this digital certificate of completion.
+                  Amrita Vishwa Vidyapeetham&apos;s Chakravyuha Club hereby confirms the authenticity of this digital certificate of completion.
                 </p>
                 
                 <div className="border-y border-zinc-900 py-6 my-6 space-y-4 text-left">

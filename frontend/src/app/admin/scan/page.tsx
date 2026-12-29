@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { QrCode, ClipboardCheck, Users, Calendar, AlertCircle, Play, Square, RefreshCw, CheckCircle, XCircle, FileSpreadsheet, Lock, User } from 'lucide-react';
+import { useCallback, useState, useEffect, useRef } from 'react';
+import { QrCode, ClipboardCheck, Users, AlertCircle, Play, Square, RefreshCw, CheckCircle, XCircle, FileSpreadsheet, Lock, User } from 'lucide-react';
 import type { Html5Qrcode } from 'html5-qrcode';
-import { apiRequest, getAuthToken, getUserType, clearAuth, setAuthToken } from '@/utils/api';
+import { asError, apiRequest, getAuthToken, getUserType, setAuthToken } from '@/utils/api';
 
 interface AttendanceRecord {
   name: string;
@@ -16,8 +15,6 @@ interface AttendanceRecord {
 }
 
 export default function QrScannerPage() {
-  const router = useRouter();
-  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -49,6 +46,7 @@ export default function QrScannerPage() {
   const [endDate, setEndDate] = useState('');
   const [exportLoading, setExportLoading] = useState(false);
 
+  const scanAttempt = useRef(0);
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
 
   const [session, setSession] = useState<'forenoon' | 'afternoon'>('forenoon');
@@ -91,7 +89,7 @@ export default function QrScannerPage() {
   // Helper to play synthesized beep sounds using browser AudioContext API
   const playBeep = (type: 'success' | 'error') => {
     try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       
@@ -120,24 +118,6 @@ export default function QrScannerPage() {
     }
   };
 
-  const checkAdminAuth = async () => {
-    const token = getAuthToken();
-    const type = getUserType();
-    
-    if (!token || type !== 'attendance_admin') {
-      setIsAdmin(false);
-      setShowLoginPrompt(true);
-      setLoading(false);
-      return;
-    }
-    
-    setIsAdmin(true);
-    setShowLoginPrompt(false);
-    setLoading(false);
-    fetchTodayAttendance();
-    fetchEvents();
-  };
-
   const fetchEvents = async () => {
     try {
       const data = await apiRequest('/api/dsa/events');
@@ -162,18 +142,18 @@ export default function QrScannerPage() {
       }
 
       setAuthToken(data.access_token, data.user_type, data.name);
-      setIsAdmin(true);
       setShowLoginPrompt(false);
       fetchTodayAttendance();
       fetchEvents();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setLoginError(err.message || 'Login failed. Please check credentials.');
     } finally {
       setLoginLoading(false);
     }
   };
 
-  const fetchTodayAttendance = async (
+  const fetchTodayAttendance = useCallback(async (
     sessionVal = sessionRef.current,
     eventIdVal = selectedEventIdRef.current,
     typeVal = attendanceTypeRef.current
@@ -195,15 +175,22 @@ export default function QrScannerPage() {
       }
       const data = await apiRequest(url);
       setAttendanceRecords(data);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       console.error(err);
     } finally {
       setRecordsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    checkAdminAuth();
+    const allowed = !!getAuthToken() && getUserType() === 'attendance_admin';
+    setShowLoginPrompt(!allowed);
+    setLoading(false);
+    if (allowed) {
+      fetchTodayAttendance();
+      fetchEvents();
+    }
     
     // Automatically poll attendance list every 3 seconds to keep multiple scanners synced
     const syncInterval = setInterval(() => {
@@ -218,18 +205,19 @@ export default function QrScannerPage() {
       stopScanning();
       clearInterval(syncInterval);
     };
-  }, []);
+  }, [fetchTodayAttendance]);
 
   const startScanning = async () => {
     setError(null);
     setScanResult(null);
+    const attempt = ++scanAttempt.current;
     setIsScanning(true);
     
     // Wait briefly for DOM node to mount
     setTimeout(async () => {
       try {
         const { Html5Qrcode } = await import('html5-qrcode');
-        if (!document.getElementById('scanner-container')) return;
+        if (attempt !== scanAttempt.current || !document.getElementById('scanner-container')) return;
         const scanner = new Html5Qrcode('scanner-container');
         qrScannerRef.current = scanner;
         
@@ -242,7 +230,9 @@ export default function QrScannerPage() {
           onScanSuccess,
           onScanFailure
         );
-      } catch (err: any) {
+        if (attempt !== scanAttempt.current && scanner.isScanning) await scanner.stop();
+      } catch (cause) {
+        const err = asError(cause);
         console.error(err);
         setError('Failed to access webcam camera. Make sure permissions are granted.');
         setIsScanning(false);
@@ -251,6 +241,7 @@ export default function QrScannerPage() {
   };
 
   const stopScanning = async () => {
+    scanAttempt.current++;
     if (qrScannerRef.current && qrScannerRef.current.isScanning) {
       try {
         await qrScannerRef.current.stop();
@@ -266,7 +257,7 @@ export default function QrScannerPage() {
     stopScanning();
     
     try {
-      const payload: any = { qr_key: decodedText };
+      const payload: { qr_key: string; event_id?: number | null; session?: string } = { qr_key: decodedText };
       if (attendanceTypeRef.current === 'event') {
         if (!selectedEventIdRef.current) {
           throw new Error('Please select an event first.');
@@ -293,7 +284,8 @@ export default function QrScannerPage() {
       
       // Reload attendance logs
       fetchTodayAttendance(sessionRef.current, selectedEventIdRef.current, attendanceTypeRef.current);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       playBeep('error');
       setScanResult({
         success: false,
@@ -302,7 +294,7 @@ export default function QrScannerPage() {
     }
   };
 
-  const onScanFailure = (error: any) => {
+  const onScanFailure = () => {
     // This fires continuously while search happens, usually okay to ignore logs
   };
 
@@ -325,7 +317,8 @@ export default function QrScannerPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export attendance.');
     } finally {
       setExportLoading(false);
@@ -643,7 +636,7 @@ export default function QrScannerPage() {
             <div className="flex items-center justify-between border-b border-zinc-900 pb-3 mb-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-2">
                 <Users className="h-4.5 w-4.5 text-[#d4af37]" />
-                Today's Attendance Roster
+                Today&apos;s Attendance Roster
               </h2>
               <button 
                 aria-label="Refresh attendance" onClick={() => fetchTodayAttendance()}

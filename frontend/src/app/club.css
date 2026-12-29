@@ -34,7 +34,6 @@
 .club-home #team-section h2 { font-family:var(--club-sans),sans-serif !important; -webkit-text-fill-color:var(--ink) !important }
 .club-home .tech-dot-grid { background-image:none }
 .club-home .image-glow-hover { opacity:1; filter:none; transform:none }
-.club-home .reveal-skew-up,.club-home .reveal-fade-left,.club-home .reveal-fade-right,.club-home .reveal-scale-up,.club-home .reveal-fade-up { transform:none; opacity:1 }
 #portal, #join-club { scroll-margin:30vh }
 @media(max-width:900px) {
   .club-nav .club-menu { display:flex; padding:10px }
@@ -55,3 +54,8 @@
   .club-intro > a { bottom:22px }
 }
 @media(max-width:359px) { .club-actions button { width:100%; justify-content:center } }
+
+.club-auth { background:var(--panel); border:1px solid var(--rule); border-radius:12px }
+.club-home .glow-text-gold { text-shadow:none }
+.club-home .animate-ping { animation:none }
+.club-home .team-card-shimmer::before { display:none }

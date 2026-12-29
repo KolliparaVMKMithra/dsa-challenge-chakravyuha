@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiRequest, getAuthToken, getUserType } from '@/utils/api';
+import { asError, apiRequest, getAuthToken, getUserType } from '@/utils/api';
 import { Star, Send, Award, ClipboardCheck, Terminal, AlertCircle } from 'lucide-react';
 
 interface QuestionOption {
@@ -12,7 +12,7 @@ interface QuestionOption {
 
 export default function FeedbackPage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<{ college_email: string; full_name: string; name?: string; roll_number: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedbackStatus, setFeedbackStatus] = useState<{ submitted: boolean; is_admin: boolean } | null>(null);
@@ -112,7 +112,8 @@ export default function FeedbackPage() {
       if (feedbackStatus) {
         setFeedbackStatus({ ...feedbackStatus, submitted: true });
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Failed to submit feedback. Please try again.');
     } finally {
       setSubmitting(false);
@@ -196,7 +197,7 @@ export default function FeedbackPage() {
             <Award className="mx-auto h-12 w-12 text-[#d4af37] mb-4 animate-bounce" />
             <h2 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Feedback Logged!</h2>
             <p className="text-xs text-zinc-400 mb-6">
-              Thank you, warrior! You have already submitted your feedback for today's challenge. Your insights have been securely saved to the database.
+              Thank you, warrior! You have already submitted your feedback for today&apos;s challenge. Your insights have been securely saved to the database.
             </p>
             <button
               onClick={() => router.push('/dashboard')}
@@ -221,7 +222,7 @@ export default function FeedbackPage() {
             <h1 className="text-xl font-serif font-bold text-white uppercase tracking-wide">Daily Challenge & Event Feedback</h1>
           </div>
           <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-            Warrior, your insights help us build better events! Please take a few moments to answer these 15 questions regarding today's DSA challenge, AI prompting assistance, and event coordination.
+            Warrior, your insights help us build better events! Please take a few moments to answer these 15 questions regarding today&apos;s DSA challenge, AI prompting assistance, and event coordination.
           </p>
           {profile && (
             <div className="flex flex-wrap gap-4 border-t border-zinc-900 pt-4 text-xs font-semibold text-zinc-500">
@@ -272,7 +273,7 @@ export default function FeedbackPage() {
               {/* Q1 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  1. How would you rate today's overall event?
+                  1. How would you rate today&apos;s overall event?
                 </label>
                 {renderStars(q1, setQ1)}
               </div>
@@ -292,7 +293,7 @@ export default function FeedbackPage() {
               {/* Q3 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  3. Did today's challenge meet your expectations?
+                  3. Did today&apos;s challenge meet your expectations?
                 </label>
                 {renderRadio(q3, setQ3, [
                   { value: 'Yes, fully', label: 'Yes, fully' },
@@ -304,7 +305,7 @@ export default function FeedbackPage() {
               {/* Q4 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  4. Did you learn anything new from today's challenge?
+                  4. Did you learn anything new from today&apos;s challenge?
                 </label>
                 {renderRadio(q4, setQ4, [
                   { value: 'Yes, a lot', label: 'Yes, a lot' },
@@ -336,7 +337,7 @@ export default function FeedbackPage() {
               {/* Q6 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  6. How would you rate your understanding of today's DSA concepts?
+                  6. How would you rate your understanding of today&apos;s DSA concepts?
                 </label>
                 {renderStars(q6, setQ6)}
               </div>
@@ -371,7 +372,7 @@ export default function FeedbackPage() {
               {/* Q9 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  9. How helpful was the AI prompting in solving today's DSA problem?
+                  9. How helpful was the AI prompting in solving today&apos;s DSA problem?
                 </label>
                 {renderStars(q9, setQ9)}
               </div>
@@ -415,7 +416,7 @@ export default function FeedbackPage() {
               {/* Q13 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  13. What did you like the most about today's event?
+                  13. What did you like the most about today&apos;s event?
                 </label>
                 <textarea
                   required

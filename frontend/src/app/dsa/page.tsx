@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ClipboardList, ExternalLink, CheckSquare, Square, AlertCircle, Calendar, RefreshCw, Send, Check, X, ShieldAlert } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { apiRequest, getAuthToken, clearAuth } from '@/utils/api';
+import { asError, apiRequest, getAuthToken, clearAuth } from '@/utils/api';
 
 interface Problem {
   id: number;
@@ -58,7 +58,7 @@ export default function DsaSheet() {
   const [ccSubmitLoading, setCcSubmitLoading] = useState(false);
   const [ccSubmitSuccess, setCcSubmitSuccess] = useState(false);
 
-  const fetchDsaData = async () => {
+  const fetchDsaData = useCallback(async () => {
     try {
       const token = getAuthToken();
       if (!token) {
@@ -77,7 +77,8 @@ export default function DsaSheet() {
       if (ccData?.participation?.submission_proof) {
         setCodechefProof(ccData.participation.submission_proof);
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       console.error(err);
       setError(err.message || 'Failed to fetch DSA sheet.');
       if (err.message === 'Could not validate credentials') {
@@ -87,11 +88,11 @@ export default function DsaSheet() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [router]);
 
   useEffect(() => {
     fetchDsaData();
-  }, [router]);
+  }, [fetchDsaData]);
 
   const handleOpenSubmit = (problem: Problem) => {
     setSelectedProblem(problem);
@@ -132,7 +133,8 @@ export default function DsaSheet() {
 
       handleCloseSubmit();
       fetchDsaData();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setSubmitError(err.message || 'Submission failed.');
     } finally {
       setSubmitLoading(false);
@@ -164,7 +166,8 @@ export default function DsaSheet() {
         colors: ['#34D399', '#D4AF37', '#000000']
       });
       fetchDsaData();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'CodeChef submission failed.');
     } finally {
       setCcSubmitLoading(false);
@@ -288,7 +291,12 @@ export default function DsaSheet() {
             DSA Challenge Sheet
           </h1>
           <p className="text-xs text-zinc-500">
-            Exactly 6 problems per topic: 3 Easy, 2 Medium, 1 Hard. Solve to earn streaks.
+             {topics.length > 0 && topics.every(topic => topic.total_count === 6 &&
+              ['Easy', 'Medium', 'Hard'].every((level, i) =>
+                topic.problems.filter(p => p.difficulty === level).length === 3 - i))
+              ? 'Exactly 6 problems per topic: 3 Easy, 2 Medium, 1 Hard.'
+              : topics.reduce((total, topic) => total + topic.total_count, 0) + ' problems across ' + topics.length + ' topics.'}
+            {' '}Solve to earn streaks.
           </p>
         </div>
       </div>
@@ -324,10 +332,10 @@ export default function DsaSheet() {
               
               {/* Progress bar */}
               <div className="flex items-center gap-3 w-full sm:w-60">
-                <span className="text-xs font-semibold text-[#d4af37] whitespace-nowrap min-w-14 text-right">
+                <span className="text-xs font-semibold text-[#d4af37] whitespace-nowrap shrink-0 min-w-14 text-right">
                   {topic.solved_count} / {topic.total_count} Solved
                 </span>
-                <div className="h-2 w-full bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
+                <div className="h-2 flex-1 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
                   <div 
                     className="h-full bg-gradient-to-r from-[#8c7030] to-[#d4af37] transition-all duration-300"
                     style={{ width: `${(topic.solved_count / topic.total_count) * 100}%` }}
@@ -456,15 +464,15 @@ export default function DsaSheet() {
               )}
               
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-1.5">
-                  Solution Link (LeetCode Submission/GitHub URL)
+                <label htmlFor="submission-url" className="block text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-1.5">
+                  Solution Link (LeetCode submission URL)
                 </label>
                 <input
                   type="url"
                   required
-                  aria-label="Solution Link" value={solutionLink}
+                  id="submission-url" value={solutionLink}
                   onChange={(e) => setSolutionLink(e.target.value)}
-                  placeholder="https://leetcode.com/submissions/detail/123456789/"
+                  placeholder={selectedProblem.leetcode_link.split('?')[0].replace(/\/$/, '') + '/submissions/123456789/'}
                   className="block w-full rounded border border-[#8c7030]/25 bg-zinc-900/60 px-3 py-2.5 text-sm text-white focus:border-[#d4af37] focus:outline-none"
                 />
               </div>

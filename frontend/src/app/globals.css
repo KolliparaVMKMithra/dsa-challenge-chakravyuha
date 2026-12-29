@@ -178,70 +178,6 @@ body.light ::-webkit-scrollbar-track {
   background: #f1ebd9;
 }
 
-/* Scroll Reveal Animations */
-.reveal-fade-up {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal-fade-up.active {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.reveal-fade-left {
-  opacity: 0;
-  transform: translateX(-40px);
-  transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal-fade-left.active {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.reveal-fade-right {
-  opacity: 0;
-  transform: translateX(40px);
-  transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal-fade-right.active {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-/* Skew reveal for text elements */
-.reveal-skew-up {
-  opacity: 0;
-  transform: translateY(40px) skewY(2deg);
-  transition: opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1), transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal-skew-up.active {
-  opacity: 1;
-  transform: translateY(0) skewY(0deg);
-}
-
-/* Scale reveal for grid gallery cards */
-.reveal-scale-up {
-  opacity: 0;
-  transform: scale(0.96) translateY(20px);
-  filter: blur(4px);
-  transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), 
-              transform 1s cubic-bezier(0.16, 1, 0.3, 1),
-              filter 1s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.reveal-scale-up.active {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-  filter: blur(0);
-}
-
-/* Stagger delays */
-.delay-100 { transition-delay: 100ms; }
-.delay-200 { transition-delay: 200ms; }
-.delay-300 { transition-delay: 300ms; }
-.delay-400 { transition-delay: 400ms; }
-.delay-500 { transition-delay: 500ms; }
-
 /* Image effects */
 .image-glow-hover {
   transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
@@ -250,22 +186,6 @@ body.light ::-webkit-scrollbar-track {
   transform: scale(1.02) translateY(-2px);
   box-shadow: 0 10px 30px rgba(212, 175, 55, 0.12), 0 0 20px rgba(212, 175, 55, 0.08);
   border-color: rgba(212, 175, 55, 0.45);
-}
-
-/* Futuristic login card custom ambient neon glow */
-.cyber-card-glow {
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.95), 
-              0 0 50px rgba(212, 175, 55, 0.04),
-              inset 0 0 20px rgba(212, 175, 55, 0.03);
-  border: 1px solid rgba(212, 175, 55, 0.25);
-  background: rgba(8, 8, 10, 0.9);
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.cyber-card-glow:hover {
-  border-color: rgba(212, 175, 55, 0.5);
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.98), 
-              0 0 60px rgba(212, 175, 55, 0.08),
-              inset 0 0 25px rgba(212, 175, 55, 0.06);
 }
 
 /* Slashed cyber-corners clip path */

@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import ClubIntro from '@/components/ClubIntro';
 import Link from 'next/link';
-import { Shield, Lock, User, AlertCircle, LogIn, Mail, Phone, Award, BookOpen, ChevronLeft, ChevronRight, CheckCircle2, Users, Flame, Terminal, Code, Cpu, Trophy, Activity, Map, Compass, ExternalLink, ArrowRight, X, TrendingUp, Sparkles, Quote, XCircle } from 'lucide-react';
-import { apiRequest, setAuthToken, getAuthToken, getUserType } from '@/utils/api';
+import { Shield, Lock, User, AlertCircle, Mail, Phone, Award, ChevronLeft, ChevronRight, CheckCircle2, Users, Terminal, Code, Cpu, Trophy, Activity, Map, Compass, ExternalLink, ArrowRight, X, TrendingUp, Sparkles, Quote, XCircle } from 'lucide-react';
+import { asError, apiRequest, setAuthToken, getAuthToken, getUserType } from '@/utils/api';
 
 interface TeamMember {
   name: string;
@@ -175,7 +175,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
       setResetToken(data.reset_token);
       setStudentName(data.name);
       setStep('reset');
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Email verification failed.');
     } finally {
       setLoading(false);
@@ -194,7 +195,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
         body: JSON.stringify({ reset_token: resetToken, new_password: newPassword }),
       });
       setStep('done');
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Password reset failed.');
     } finally {
       setLoading(false);
@@ -203,7 +205,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
 
   return (
     <dialog aria-label="Password recovery" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => onClose()}
-className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[200] flex items-center justify-center p-4"
+      className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[200] flex items-center justify-center p-4"
       style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
@@ -246,7 +248,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-rose-950 bg-rose-950/20 p-3 text-xs text-rose-300">
               <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-              <span>{error}</span>
+              <span role="alert">{error}</span>
             </div>
           )}
 
@@ -394,7 +396,9 @@ export default function Home() {
     if (window.location.hash === '#register') {
       setActiveTab('register');
       const frame = requestAnimationFrame(() => {
-        document.getElementById('join-club')?.focus();
+        const tab = document.getElementById('join-club');
+        tab?.focus({ preventScroll: true });
+        tab?.scrollIntoView({ block: 'start', behavior: 'instant' });
       });
       return () => cancelAnimationFrame(frame);
     }
@@ -482,7 +486,8 @@ export default function Home() {
       } else {
         router.push('/dashboard');
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
@@ -513,11 +518,11 @@ export default function Home() {
     setLoading(true);
 
     try {
-      const { confirm_password: _, ...payload } = registerForm;
+      const { full_name, college_email, roll_number, phone_number, branch, password } = registerForm;
       const data = await apiRequest('/api/auth/signup', {
         method: 'POST',
         body: JSON.stringify({
-          ...payload,
+          full_name, college_email, roll_number, phone_number, branch, password,
           year: parseInt(registerForm.year, 10),
         }),
       });
@@ -528,7 +533,8 @@ export default function Home() {
       setTimeout(() => {
         router.push('/dashboard');
       }, 1500);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Signup failed. Please try again.');
     } finally {
       setLoading(false);
@@ -536,7 +542,9 @@ export default function Home() {
   };
 
   const scrollToAuth = () => {
-    document.getElementById('portal')?.focus();
+    const tab = document.getElementById(activeTab === 'login' ? 'portal' : 'join-club');
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: 'start' });
   };
 
   return (
@@ -548,7 +556,7 @@ export default function Home() {
       <section id="about-section" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center">
           
-          <div className="lg:col-span-6 space-y-6 reveal-skew-up">
+          <div className="lg:col-span-6 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/40 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
               <Code className="h-3.5 w-3.5" /> Who We Are
             </div>
@@ -556,7 +564,7 @@ export default function Home() {
               Shaping the Next Generation of <span className="text-gold-gradient glow-text-gold">Tech Leaders</span>
             </h2>
             <p className="text-base text-zinc-200 font-normal leading-relaxed">
-              Chakravyuha is Amrita's premier technical hub for coders. We provide a structured environment to cultivate coding standards, algorithmic problem-solving capabilities, and software design skills.
+              Chakravyuha is Amrita&apos;s premier technical hub for coders. We provide a structured environment to cultivate coding standards, algorithmic problem-solving capabilities, and software design skills.
             </p>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
@@ -583,7 +591,7 @@ export default function Home() {
           </div>
 
           {/* Featured Visual Frame */}
-          <div className="lg:col-span-6 space-y-4 select-none reveal-scale-up">
+          <div className="lg:col-span-6 space-y-4 select-none">
             <div className="relative rounded-2xl border border-zinc-800 bg-zinc-950/40 backdrop-blur-md overflow-hidden aspect-[16/10] shadow-2xl group p-3 slashed-clip gradient-border-animated">
               <div className="w-full h-full relative rounded-xl overflow-hidden border border-zinc-900 bg-zinc-950">
                 <Image fill sizes="(max-width: 768px) 100vw, 600px"
@@ -610,7 +618,7 @@ export default function Home() {
 
       {/* 3. SHOWCASE GALLERY SECTION */}
       <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3 reveal-skew-up">
+        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
             <Trophy className="h-3.5 w-3.5" /> Club Showcase
           </div>
@@ -625,7 +633,7 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
           
           {/* Photo 1 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up slashed-clip gradient-border-animated">
+          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
               <Image fill sizes="(max-width: 768px) 100vw, 600px"
                   src="/DSC01551.JPG"
@@ -642,7 +650,7 @@ export default function Home() {
           </div>
 
           {/* Photo 2 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-100 slashed-clip gradient-border-animated">
+          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
               <Image fill sizes="(max-width: 768px) 100vw, 600px"
                   src="/DSC01678.JPG"
@@ -659,7 +667,7 @@ export default function Home() {
           </div>
 
           {/* Photo 3 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-200 slashed-clip gradient-border-animated">
+          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
               <Image fill sizes="(max-width: 768px) 100vw, 600px"
                   src="/DSC07025.JPG"
@@ -676,7 +684,7 @@ export default function Home() {
           </div>
 
           {/* Photo 4 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-300 slashed-clip gradient-border-animated">
+          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
               <Image fill sizes="(max-width: 768px) 100vw, 600px"
                   src="/DSC07187.JPG.jpeg"
@@ -699,13 +707,13 @@ export default function Home() {
       <section id="impact-section" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-20 space-y-4 reveal-skew-up">
+        <div className="text-center max-w-3xl mx-auto mb-20 space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#8c7030]/40 bg-zinc-950/90 text-[10px] font-black text-[#d4af37] uppercase tracking-[0.2em] shadow-lg">
             <TrendingUp className="h-3.5 w-3.5 text-[#d4af37]" /> Exponential Growth & Impact
           </div>
           <h2 className="text-4xl sm:text-5xl md:text-6xl font-black font-serif text-white tracking-tight leading-tight">
             How We Revolutionized <br />
-            <span className="text-gold-gradient glow-text-gold">Amrita's Tech Ecosystem</span>
+            <span className="text-gold-gradient glow-text-gold">Amrita&apos;s Tech Ecosystem</span>
           </h2>
           <p className="text-sm sm:text-base text-zinc-300 font-normal leading-relaxed max-w-2xl mx-auto">
             From isolated coders working in silence to a high-octane national powerhouse of hackathon champions, daily problem solvers, and peer mentors.
@@ -715,7 +723,7 @@ export default function Home() {
         {/* 1. KEY METRICS & MILESTONE CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">
           
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4 text-[#d4af37] group-hover:scale-110 transition-transform">
               <Trophy className="h-6 w-6" />
             </div>
@@ -727,7 +735,7 @@ export default function Home() {
             <p className="text-xs text-zinc-400 font-light leading-relaxed">From 5 scattered entries to 65+ registered squads in SIH & national hackathons.</p>
           </div>
 
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up delay-100 hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mb-4 text-blue-400 group-hover:scale-110 transition-transform">
               <Users className="h-6 w-6" />
             </div>
@@ -739,7 +747,7 @@ export default function Home() {
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Active student community solving YUKTI DSA sheets with live leaderboard tracking.</p>
           </div>
 
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up delay-200 hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-4 text-emerald-400 group-hover:scale-110 transition-transform">
               <Terminal className="h-6 w-6" />
             </div>
@@ -751,7 +759,7 @@ export default function Home() {
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Algorithmic submissions logged across LeetCode, CodeChef, and platform sheets.</p>
           </div>
 
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up delay-300 hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-4 text-purple-400 group-hover:scale-110 transition-transform">
               <Award className="h-6 w-6" />
             </div>
@@ -766,7 +774,7 @@ export default function Home() {
         </div>
 
         {/* 2. INTERACTIVE HACKATHON PARTICIPATION GRAPH */}
-        <div className="mb-24 rounded-3xl border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden reveal-scale-up">
+        <div className="mb-24 rounded-3xl border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 border-b border-zinc-800/80 pb-6">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-1">
@@ -832,7 +840,7 @@ export default function Home() {
                   const item = graphMilestones[node.idx];
                   const isSelected = selectedGraphEra === node.idx;
                   return (
-                    <g role="button" tabIndex={0} aria-label={item.participants + ' Warriors ' + item.year} aria-pressed={selectedGraphEra === node.idx}
+                    <g role="button" tabIndex={0} aria-pressed={selectedGraphEra === node.idx}
                       onKeyDown={event => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
@@ -893,7 +901,7 @@ export default function Home() {
         </div>
 
         {/* 3. BEFORE vs AFTER CHAKRAVYUHA COMPARISON */}
-        <div className="mb-24 reveal-skew-up">
+        <div className="mb-24">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-2">
               <Sparkles className="h-4 w-4" /> The Paradigm Shift
@@ -980,7 +988,7 @@ export default function Home() {
         </div>
 
         {/* 4. STUDENT FEEDBACK & LOVE (HORIZONTAL SCROLL REVEAL CAROUSEL) */}
-        <div className="reveal-skew-up">
+        <div className="">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-2">
@@ -1029,7 +1037,7 @@ export default function Home() {
                     </span>
                   </div>
                   <p className="text-sm text-zinc-200 font-light leading-relaxed mb-6 italic">
-                    "{t.quote}"
+                    &quot;{t.quote}&quot;
                   </p>
                 </div>
 
@@ -1068,7 +1076,7 @@ export default function Home() {
         <div className="max-w-[1500px] mx-auto px-6 lg:px-16 py-28">
 
           {/* HEADER */}
-          <div className="mb-20 reveal-skew-up">
+          <div className="mb-20">
             <div className="flex items-center gap-4 mb-6">
               <div className="h-px flex-1 max-w-[80px]" style={{background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.5))'}}></div>
               <span className="text-[10px] uppercase tracking-[0.5em] font-black" style={{color: 'rgba(212,175,55,0.6)'}}>CHAKRAVYUHA · PERSONNEL DATABASE</span>
@@ -1114,7 +1122,7 @@ export default function Home() {
                 ].map((tab) => (
                   <button
                     key={tab.id}
-                    onClick={() => setSelectedDept(tab.id as any)}
+                    onClick={() => setSelectedDept(tab.id as typeof selectedDept)}
                     className="w-full flex items-center gap-3 px-5 py-4 text-left transition-all duration-300 relative group"
                     style={{
                       borderBottom: '1px solid rgba(212,175,55,0.04)',
@@ -1287,7 +1295,7 @@ export default function Home() {
       {/* =================== MEMBER MODAL =================== */}
       {selectedMember && (
         <dialog aria-label="Member details" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setSelectedMember(null)}
-className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
+          className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
           style={{background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(20px)'}}
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedMember(null); }}
         >
@@ -1320,7 +1328,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
 
               {/* LEFT: Full photo */}
               <div className="relative overflow-hidden min-h-[320px] md:min-h-0 bg-[#080600] flex items-center justify-center p-3">
-                <img
+                <Image width={520} height={520}
                   src={selectedMember.img}
                   alt={selectedMember.name}
                   className="w-full h-full object-contain max-h-[520px] transition-transform duration-500"
@@ -1435,22 +1443,22 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             
-            <div className="space-y-1.5 reveal-scale-up">
+            <div className="space-y-1.5">
               <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
               <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
             </div>
 
-            <div className="space-y-1.5 reveal-scale-up delay-100">
+            <div className="space-y-1.5">
               <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">5,000+</span>
               <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Problems Solved</span>
             </div>
 
-            <div className="space-y-1.5 reveal-scale-up delay-200">
+            <div className="space-y-1.5">
               <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">10+</span>
               <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Hackathons Won</span>
             </div>
 
-            <div className="space-y-1.5 reveal-scale-up delay-300">
+            <div className="space-y-1.5">
               <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">30+</span>
               <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Rankings Placed</span>
             </div>
@@ -1464,7 +1472,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left: Card visual linking to Haseeb's, Karthi's, and Narendra's sites */}
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 order-2 lg:order-1 reveal-scale-up">
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 order-2 lg:order-1">
             
             {/* Card 1: Karthi */}
             <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
@@ -1526,7 +1534,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
           </div>
 
           {/* Right: Symmetrical text block describing the event */}
-          <div className="lg:col-span-6 space-y-6 order-1 lg:order-2 reveal-skew-up">
+          <div className="lg:col-span-6 space-y-6 order-1 lg:order-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
               <Map className="h-3.5 w-3.5 text-[#d4af37]" /> Campus Compass Guide
             </div>
@@ -1557,7 +1565,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left Column: Descriptive info leading to registration */}
-          <div className="lg:col-span-6 space-y-8 reveal-skew-up">
+          <div className="lg:col-span-6 space-y-8">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/30 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
                 <Activity className="h-3.5 w-3.5" /> Portal Gateways
@@ -1610,8 +1618,8 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
           </div>
 
           {/* Right Column: Tabbed Auth Card */}
-          <div className="lg:col-span-5 flex flex-col justify-center w-full reveal-scale-up">
-            <div className="rounded-2xl relative w-full cyber-card-glow p-6 sm:p-8 slashed-clip">
+          <div className="lg:col-span-5 flex flex-col justify-center w-full">
+            <div className="club-auth relative w-full p-5 sm:p-8">
               
               {/* Tab Selector */}
               <div className="flex border-b border-zinc-900 mb-6 gap-6">
@@ -1634,7 +1642,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
               {error && (
                 <div className="mb-5 flex items-start gap-2.5 rounded-md border border-rose-950 bg-rose-950/20 p-3 text-xs text-rose-300">
                   <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <span>{error}</span>
+                  <span role="alert">{error}</span>
                 </div>
               )}
 
@@ -1654,7 +1662,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
                     </label>
                     <div className="relative">
                       <User className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input id="login-name"
+                      <input id="login-name" autoComplete="username"
                         type="text"
                         required
                         value={loginUsername}
@@ -1671,7 +1679,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input id="login-password"
+                      <input id="login-password" autoComplete="current-password"
                         type="password"
                         required
                         value={loginPassword}
@@ -1710,7 +1718,7 @@ className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-
 
               {/* REGISTER FORM */}
               {activeTab === 'register' && (
-                <form onSubmit={handleRegister} className="space-y-4 ">
+                <form onSubmit={handleRegister} className="space-y-4">
                   <div>
                     <label htmlFor="full-name" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Full Name *

@@ -107,3 +107,14 @@ body.light #content .bg-black\/75 { background:#10131a99 !important }
   .sheet tbody a { min-height:40px }
   .sheet tbody button { padding:4px }
 }
+
+body.light :is(.text-amber-400,.text-amber-500,.text-yellow-400) { color:#754b00 }
+body.light :is(.text-red-400,.text-red-500) { color:var(--error) }
+body.light :is(.bg-red-950\/20,.bg-rose-950\/20) { background:#ffebef }
+body.light :is(.bg-emerald-950\/20,.bg-emerald-950\/30,.bg-emerald-950\/40) { background:#e4f8ef }
+body.light .sih-workspace :is(.rounded-xl[style],.rounded-2xl[style]) { background:var(--panel) !important; border-color:var(--rule) !important }
+body.light .sih-workspace :is(p,span,h2,h3)[style*="color"],body.light .sih-workspace .text-\[\#818cf8\] { color:var(--ink) !important }
+
+body.light .sih-workspace .bg-indigo-950\/40 { background:#eef0ff; color:#403694 }
+body.light .sih-workspace .text-\[\#d4af37\]\/80 { color:var(--gold) }
+body.light .sih-workspace .text-emerald-300 { color:var(--success) }

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { ShieldCheck, BarChart3, Users, FolderKanban, Megaphone, Search, Filter, Download, Plus, Pencil, Trash2, Calendar, RefreshCw, Send, Check, X, ShieldAlert, ArrowUpRight, Clock, Award, CheckCircle, Lock, User, AlertCircle, MessageSquare, Star, Terminal, Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
-import { apiRequest, getAuthToken, getUserType, clearAuth, setAuthToken } from '@/utils/api';
+import type { Ranking, Member, Team, Statement, TeamSelection, Participant, Score, Registrations, Admin, EventSummary, TeamStats, SelectionStats, MailResult, Feedback, SihFeedback } from '@/utils/contracts';
+import { useCallback, useState, useEffect } from 'react';
+import { ShieldCheck, BarChart3, Users, FolderKanban, Megaphone, Search, Download, Plus, Pencil, Trash2, Calendar, RefreshCw, Send, X, ShieldAlert, ArrowUpRight, Clock, Award, CheckCircle, Lock, User, AlertCircle, MessageSquare, Star, Terminal, Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
+import { asError, apiRequest, getAuthToken, getUserType, setAuthToken } from '@/utils/api';
 
 interface StudentSummary {
   id: string;
@@ -124,19 +124,18 @@ function AdminPSSelectionCountdown() {
 }
 
 export default function SuperAdminPage() {
-  const router = useRouter();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'analytics' | 'directory' | 'problems' | 'broadcast' | 'scan_admins' | 'super_admins' | 'leaderboard' | 'feedback' | 'events'>('analytics');
-  const [feedbacks, setFeedbacks] = useState<any[]>([]);
+  const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [feedbacksLoading, setFeedbacksLoading] = useState(false);
   const [expandedFeedbackId, setExpandedFeedbackId] = useState<number | null>(null);
 
   // Event Management states
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<EventSummary[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
-  const [eventRegistrations, setEventRegistrations] = useState<any | null>(null);
+  const [eventRegistrations, setEventRegistrations] = useState<Registrations | null | null>(null);
   const [regsLoading, setRegsLoading] = useState(false);
   const [newEvent, setNewEvent] = useState({
     name: '',
@@ -145,8 +144,8 @@ export default function SuperAdminPage() {
   });
   
   // SIH 2026 Specific States
-  const [sihTeams, setSihTeams] = useState<any[]>([]);
-  const [sihAnalytics, setSihAnalytics] = useState<any | null>(null);
+  const [sihTeams, setSihTeams] = useState<Team[]>([]);
+  const [sihAnalytics, setSihAnalytics] = useState<TeamStats | null>(null);
   const [sihExpandedTeamId, setSihExpandedTeamId] = useState<number | null>(null);
   const [sihSearch, setSihSearch] = useState('');
   const [sihRoomFilter, setSihRoomFilter] = useState('');
@@ -154,36 +153,35 @@ export default function SuperAdminPage() {
   const SIH_PAGE_SIZE = 5;
   // Marks sub-section
   const [sihSubTab, setSihSubTab] = useState<'overview'|'marks'|'leaderboard'|'email'|'feedback_sih'>('overview');
-  const [sihMarks, setSihMarks] = useState<any[]>([]);
+  const [sihMarks, setSihMarks] = useState<Score[]>([]);
   const [sihMarksLoading, setSihMarksLoading] = useState(false);
   const [marksModalOpen, setMarksModalOpen] = useState(false);
-  const [marksModalTeam, setMarksModalTeam] = useState<any>(null);
+  const [marksModalTeam, setMarksModalTeam] = useState<Team | null>(null);
   const [marksForm, setMarksForm] = useState<Record<string,number>>({});
   const [marksSaving, setMarksSaving] = useState(false);
   const [marksError, setMarksError] = useState<string|null>(null);
   const [marksRoomFilter, setMarksRoomFilter] = useState('');
   const [deleteMarksConfirm, setDeleteMarksConfirm] = useState<number|null>(null);
-  const [sihFeedbacks, setSihFeedbacks] = useState<any[]>([]);
+  const [sihFeedbacks, setSihFeedbacks] = useState<SihFeedback[]>([]);
   const [sihFeedbacksLoading, setSihFeedbacksLoading] = useState(false);
   const [sihFeedbackSearch, setSihFeedbackSearch] = useState('');
   const [sihFeedbackQuestionsOpen, setSihFeedbackQuestionsOpen] = useState(true);
   const [sihEmailSending, setSihEmailSending] = useState(false);
-  const [sihEmailPreviewOpen, setSihEmailPreviewOpen] = useState(false);
-  const [sihEmailResult, setSihEmailResult] = useState<any>(null);
-  const [sihParticipants, setSihParticipants] = useState<any[]>([]);
+  const [sihEmailResult, setSihEmailResult] = useState<MailResult | null>(null);
+  const [sihParticipants, setSihParticipants] = useState<Participant[]>([]);
   const [sihParticipantsLoading, setSihParticipantsLoading] = useState(false);
   const [sihEmailTargetMode, setSihEmailTargetMode] = useState<'all' | 'selected'>('all');
   const [sihSelectedMemberIds, setSihSelectedMemberIds] = useState<number[]>([]);
   const [sihParticipantSearch, setSihParticipantSearch] = useState('');
-  const [sihPreviewMember, setSihPreviewMember] = useState<any | null>(null);
+  const [sihPreviewMember, setSihPreviewMember] = useState<Participant | null>(null);
 
   const fetchSihParticipants = async () => {
     setSihParticipantsLoading(true);
     try {
-      const data: any = await apiRequest('/api/admin/sih/participants');
+      const data = await apiRequest('/api/admin/sih/participants');
       setSihParticipants(data || []);
       if (data && data.length > 0) {
-        setSihPreviewMember((prev: any) => prev || data[0]);
+        setSihPreviewMember((prev) => prev || data[0]);
       }
     } catch (err) {
       console.error('Failed to fetch SIH participants:', err);
@@ -195,10 +193,10 @@ export default function SuperAdminPage() {
   const [editingSihTeamId, setEditingSihTeamId] = useState<number | null>(null);
   const [editingSihTeamName, setEditingSihTeamName] = useState('');
   const [editingSihRoomNumber, setEditingSihRoomNumber] = useState('');
-  const [editingSihLeader, setEditingSihLeader] = useState<any>({
+  const [editingSihLeader, setEditingSihLeader] = useState<Member>({
     full_name: '', college_email: '', personal_email: '', phone_number: '', study_year: 1, branch: 'CSE', roll_number: '', gender: ''
   });
-  const [editingSihMembers, setEditingSihMembers] = useState<any[]>(
+  const [editingSihMembers, setEditingSihMembers] = useState<Member[]>(
     Array.from({ length: 5 }, () => ({
       full_name: '', college_email: '', personal_email: '', phone_number: '', study_year: 1, branch: 'CSE', roll_number: '', gender: ''
     }))
@@ -213,16 +211,16 @@ export default function SuperAdminPage() {
   const [addSihTeamName, setAddSihTeamName] = useState('');
   const [addSihRoomNumber, setAddSihRoomNumber] = useState('');
   const EMPTY_MEMBER = { full_name: '', college_email: '', personal_email: '', phone_number: '', study_year: 1, branch: 'CSE', roll_number: '', gender: 'Woman' };
-  const [addSihLeader, setAddSihLeader] = useState<any>({ ...EMPTY_MEMBER });
-  const [addSihMembers, setAddSihMembers] = useState<any[]>(Array.from({ length: 5 }, () => ({ ...EMPTY_MEMBER })));
+  const [addSihLeader, setAddSihLeader] = useState<Member>({ ...EMPTY_MEMBER });
+  const [addSihMembers, setAddSihMembers] = useState<Member[]>(Array.from({ length: 5 }, () => ({ ...EMPTY_MEMBER })));
   const [addSihActiveTab, setAddSihActiveTab] = useState<number>(0);
   const [addSihSubmitting, setAddSihSubmitting] = useState(false);
   const [addSihError, setAddSihError] = useState<string | null>(null);
   const [addSihSuccess, setAddSihSuccess] = useState<string | null>(null);
 
   // PS Selection Analytics States
-  const [psAnalytics, setPsAnalytics] = useState<any | null>(null);
-  const [psTeams, setPsTeams] = useState<any[]>([]);
+  const [psAnalytics, setPsAnalytics] = useState<SelectionStats | null>(null);
+  const [psTeams, setPsTeams] = useState<TeamSelection[]>([]);
   const [psTeamsTotal, setPsTeamsTotal] = useState(0);
   const [psFilter, setPsFilter] = useState<'all' | 'confirmed' | 'not_confirmed'>('all');
   const [psTeamsPage, setPsTeamsPage] = useState(1);
@@ -232,9 +230,9 @@ export default function SuperAdminPage() {
   const [psOverrideTeamId, setPsOverrideTeamId] = useState<number | null>(null);
   const [psOverrideTeamName, setPsOverrideTeamName] = useState('');
   const [psOverrideSearch, setPsOverrideSearch] = useState('');
-  const [psOverrideList, setPsOverrideList] = useState<any[]>([]);
+  const [psOverrideList, setPsOverrideList] = useState<Statement[]>([]);
   const [psOverrideLoading, setPsOverrideLoading] = useState(false);
-  const [psOverrideSelected, setPsOverrideSelected] = useState<any | null>(null);
+  const [psOverrideSelected, setPsOverrideSelected] = useState<Statement | null>(null);
   const [psOverrideSubmitting, setPsOverrideSubmitting] = useState(false);
   const [psOverrideMsg, setPsOverrideMsg] = useState<string | null>(null);
   const PS_TEAMS_PAGE_SIZE = 10;
@@ -242,7 +240,7 @@ export default function SuperAdminPage() {
   useEffect(() => {
     if (!isAdmin) return;
     apiRequest('/api/admin/sih/ps-analytics')
-      .then((d: any) => setPsAnalytics(d))
+      .then((d) => setPsAnalytics(d))
       .catch((err) => console.error('Error fetching PS analytics:', err));
   }, [isAdmin]);
 
@@ -250,7 +248,7 @@ export default function SuperAdminPage() {
     if (!isAdmin) return;
     setPsTeamsLoading(true);
     apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`)
-      .then((d: any) => {
+      .then((d) => {
         setPsTeams(d.items || []);
         setPsTeamsTotal(d.total || 0);
       })
@@ -262,7 +260,7 @@ export default function SuperAdminPage() {
     if (isAdmin && sihSubTab === 'email' && sihParticipants.length === 0) {
       fetchSihParticipants();
     }
-  }, [isAdmin, sihSubTab]);
+  }, [isAdmin, sihSubTab, sihParticipants.length]);
 
   // Inline Login states
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -272,7 +270,7 @@ export default function SuperAdminPage() {
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Scan/Super Admins management states
-  const [scanAdmins, setScanAdmins] = useState<any[]>([]);
+  const [scanAdmins, setScanAdmins] = useState<Admin[]>([]);
   const [adminsLoading, setAdminsLoading] = useState(false);
   const [newAdminForm, setNewAdminForm] = useState({
     full_name: '',
@@ -282,7 +280,7 @@ export default function SuperAdminPage() {
     password: ''
   });
 
-  const [superAdmins, setSuperAdmins] = useState<any[]>([]);
+  const [superAdmins, setSuperAdmins] = useState<Admin[]>([]);
   const [superAdminsLoading, setSuperAdminsLoading] = useState(false);
   const [newSuperAdminForm, setNewSuperAdminForm] = useState({
     full_name: '',
@@ -293,7 +291,7 @@ export default function SuperAdminPage() {
   });
 
   // Leaderboard states
-  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [leaderboard, setLeaderboard] = useState<Ranking[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
 
   // Pagination states
@@ -309,7 +307,7 @@ export default function SuperAdminPage() {
   const [eventItemsPerPage, setEventItemsPerPage] = useState(25);
 
   // Broadcaster Search & Selection States
-  const [broadcasterStudents, setBroadcasterStudents] = useState<any[]>([]);
+  const [broadcasterStudents, setBroadcasterStudents] = useState<StudentSummary[]>([]);
   const [broadcasterSearch, setBroadcasterSearch] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [broadcasterLoading, setBroadcasterLoading] = useState(false);
@@ -321,7 +319,7 @@ export default function SuperAdminPage() {
   const [selectedBranch, setSelectedBranch] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedStudentDetail, setSelectedStudentDetail] = useState<StudentDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [, setDetailLoading] = useState(false);
 
   // Analytics State
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -385,7 +383,8 @@ export default function SuperAdminPage() {
       setAuthToken(data.access_token, data.user_type, data.name);
       setIsAdmin(true);
       setShowLoginPrompt(false);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setLoginError(err.message || 'Login failed. Please check credentials.');
     } finally {
       setLoginLoading(false);
@@ -434,7 +433,8 @@ export default function SuperAdminPage() {
       setActionSuccess('Event created successfully.');
       setNewEvent({ name: '', description: '', status: 'active' });
       fetchEvents();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to create event.');
     } finally {
       setActionLoading(false);
@@ -455,7 +455,8 @@ export default function SuperAdminPage() {
         setSelectedEventId(null);
         setEventRegistrations(null);
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to delete event.');
     }
   };
@@ -470,18 +471,19 @@ export default function SuperAdminPage() {
       ]);
       setSihTeams(teamsData || []);
       setSihAnalytics(analyticsData || null);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to delete team.');
     }
   };
 
-  const handleStartEditTeam = (team: any) => {
+  const handleStartEditTeam = (team: Team) => {
     setEditingSihTeamId(team.id);
     setEditingSihTeamName(team.team_name);
     setEditingSihRoomNumber(team.room_number || '');
     
-    const leaderData = team.members.find((m: any) => m.is_leader);
-    const teammatesData = team.members.filter((m: any) => !m.is_leader);
+    const leaderData = team.members.find((m) => m.is_leader);
+    const teammatesData = team.members.filter((m) => !m.is_leader);
     
     if (leaderData) {
       setEditingSihLeader({ ...leaderData });
@@ -522,7 +524,8 @@ export default function SuperAdminPage() {
 
       const data = await apiRequest(`/api/admin/events/${eventId}/registrations`);
       setEventRegistrations(data);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       console.error(err);
     } finally {
       setRegsLoading(false);
@@ -548,7 +551,8 @@ export default function SuperAdminPage() {
         password: ''
       });
       fetchSuperAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to add Super Admin.');
     } finally {
       setActionLoading(false);
@@ -565,7 +569,8 @@ export default function SuperAdminPage() {
       });
       setActionSuccess('Super Admin removed successfully.');
       fetchSuperAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to remove Super Admin.');
     }
   };
@@ -582,7 +587,8 @@ export default function SuperAdminPage() {
       });
       setActionSuccess(`Student "${studentName}" deleted successfully.`);
       fetchStudentsDirectory();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to delete student.');
     }
   };
@@ -644,6 +650,22 @@ export default function SuperAdminPage() {
     return list;
   };
 
+  const fetchStudentsDirectory = useCallback(async () => {
+    try {
+      let url = '/api/admin/students';
+      const params = [];
+      if (searchQuery) params.push(`search=${encodeURIComponent(searchQuery)}`);
+      if (selectedBranch) params.push(`branch=${encodeURIComponent(selectedBranch)}`);
+      if (selectedYear) params.push(`year=${selectedYear}`);
+
+      if (params.length > 0) url += `?${params.join('&')}`;
+      const data = await apiRequest(url);
+      setStudents(data);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [searchQuery, selectedBranch, selectedYear]);
+
   useEffect(() => {
     if (!isAdmin) return;
     
@@ -666,7 +688,7 @@ export default function SuperAdminPage() {
     } else if (activeTab === 'events') {
       fetchEvents();
     }
-  }, [activeTab, isAdmin, searchQuery, selectedBranch, selectedYear]);
+  }, [activeTab, isAdmin, fetchStudentsDirectory]);
 
   useEffect(() => {
     setDirectoryPage(1);
@@ -729,7 +751,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export feedback.');
     }
   };
@@ -753,7 +776,8 @@ export default function SuperAdminPage() {
         password: ''
       });
       fetchScanAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to add Scan Admin.');
     } finally {
       setActionLoading(false);
@@ -770,26 +794,13 @@ export default function SuperAdminPage() {
       });
       setActionSuccess('Scan Admin removed successfully.');
       fetchScanAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to remove Scan Admin.');
     }
   };
 
-  const fetchStudentsDirectory = async () => {
-    try {
-      let url = '/api/admin/students';
-      const params = [];
-      if (searchQuery) params.push(`search=${encodeURIComponent(searchQuery)}`);
-      if (selectedBranch) params.push(`branch=${encodeURIComponent(selectedBranch)}`);
-      if (selectedYear) params.push(`year=${selectedYear}`);
-      
-      if (params.length > 0) url += `?${params.join('&')}`;
-      const data = await apiRequest(url);
-      setStudents(data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
+
 
   const fetchProblems = async () => {
     try {
@@ -832,7 +843,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export students.');
     }
   };
@@ -849,7 +861,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export SIH teams.');
     }
   };
@@ -869,7 +882,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export SIH judging sheet.');
     }
   };
@@ -889,7 +903,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export SIH room allocations.');
     }
   };
@@ -905,7 +920,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export full leaderboard.');
     }
   };
@@ -921,7 +937,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export Top-50 shortlist.');
     }
   };
@@ -938,7 +955,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export event registrations.');
     }
   };
@@ -960,7 +978,8 @@ export default function SuperAdminPage() {
       setActionSuccess('Problem added successfully.');
       setNewProblem({ title: '', topic: '', difficulty: 'Easy', leetcode_link: '' });
       fetchProblems();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to add problem.');
     } finally {
       setActionLoading(false);
@@ -984,7 +1003,8 @@ export default function SuperAdminPage() {
       setActionSuccess('Problem updated successfully.');
       setEditingProblem(null);
       fetchProblems();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to update problem.');
     } finally {
       setActionLoading(false);
@@ -1004,7 +1024,8 @@ export default function SuperAdminPage() {
       
       setActionSuccess('Problem deleted successfully.');
       fetchProblems();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to delete problem.');
     }
   };
@@ -1028,7 +1049,8 @@ export default function SuperAdminPage() {
       
       setActionSuccess('CodeChef weekly challenge updated successfully.');
       setCodechefForm({ week_number: '', contest_link: '', deadline: '' });
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to update contest link.');
     } finally {
       setActionLoading(false);
@@ -1043,7 +1065,7 @@ export default function SuperAdminPage() {
     setActionSuccess(null);
 
     try {
-      const payload: any = {
+      const payload: { subject: string; body: string; filter_type: string; student_ids?: string[] } = {
         subject: emailForm.subject,
         body: emailForm.body,
         filter_type: emailForm.filter_type
@@ -1064,7 +1086,8 @@ export default function SuperAdminPage() {
       setActionSuccess(`Bulk email broadcast complete! Simulated sending to ${res.recipient_count} student(s). Logs saved to debug outbox.`);
       setEmailForm({ subject: '', body: '', filter_type: 'all' });
       setSelectedStudentIds([]);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to send bulk email.');
     } finally {
       setActionLoading(false);
@@ -1642,7 +1665,7 @@ export default function SuperAdminPage() {
                   <select
                     value={editingProblem ? editingProblem.difficulty : newProblem.difficulty}
                     onChange={(e) => {
-                      if (editingProblem) setEditingProblem({ ...editingProblem, difficulty: e.target.value as any });
+                      if (editingProblem) setEditingProblem({ ...editingProblem, difficulty: e.target.value as Problem['difficulty'] });
                       else setNewProblem({ ...newProblem, difficulty: e.target.value });
                     }}
                     className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2.5 text-white focus:border-[#d4af37] focus:outline-none"
@@ -1830,7 +1853,7 @@ export default function SuperAdminPage() {
                     className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2.5 text-white focus:border-[#d4af37] focus:outline-none"
                   >
                     <option value="all">Broadcast to All Students</option>
-                    <option value="missed_codechef">Students who missed this week's CodeChef</option>
+                    <option value="missed_codechef">Students who missed this week&apos;s CodeChef</option>
                     <option value="inactive">Inactive Students (0 Solved Problems)</option>
                     <option value="custom">Custom Selection (Select Specific Warriors Below)</option>
                   </select>
@@ -2768,7 +2791,7 @@ export default function SuperAdminPage() {
                               if (tab === 'marks' || tab === 'leaderboard') {
                                 setSihMarksLoading(true);
                                 apiRequest('/api/admin/sih/marks')
-                                  .then((d:any) => setSihMarks(d || []))
+                                  .then((d) => setSihMarks(d || []))
                                   .finally(() => setSihMarksLoading(false));
                               }
                               if (tab === 'email') {
@@ -2777,7 +2800,7 @@ export default function SuperAdminPage() {
                               if (tab === 'feedback_sih') {
                                 setSihFeedbacksLoading(true);
                                 apiRequest('/api/admin/sih/feedback')
-                                  .then((d:any) => setSihFeedbacks(d || []))
+                                  .then((d) => setSihFeedbacks(d || []))
                                   .catch(() => {})
                                   .finally(() => setSihFeedbacksLoading(false));
                               }
@@ -2876,7 +2899,7 @@ export default function SuperAdminPage() {
                           <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-5 space-y-3">
                             <h3 className="text-xs font-bold uppercase tracking-widest text-[#d4af37] border-b border-zinc-900 pb-2">Branch Distribution</h3>
                             <div className="grid grid-cols-2 gap-2 text-xs text-zinc-300">
-                              {Object.entries(sihAnalytics.branch_breakdown).map(([br, count]: any) => (
+                              {Object.entries(sihAnalytics.branch_breakdown).map(([br, count]) => (
                                 <div key={br} className="flex justify-between p-1 bg-zinc-900/40 rounded border border-zinc-900">
                                   <span>{br}</span>
                                   <span className="font-bold text-white">{count}</span>
@@ -2891,7 +2914,7 @@ export default function SuperAdminPage() {
                           <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-5 space-y-3">
                             <h3 className="text-xs font-bold uppercase tracking-widest text-[#d4af37] border-b border-zinc-900 pb-2">Study Year Distribution</h3>
                             <div className="grid grid-cols-2 gap-2 text-xs text-zinc-300">
-                              {Object.entries(sihAnalytics.year_breakdown).map(([yr, count]: any) => (
+                              {Object.entries(sihAnalytics.year_breakdown).map(([yr, count]) => (
                                 <div key={yr} className="flex justify-between p-1 bg-zinc-900/40 rounded border border-zinc-900">
                                   <span>Year {yr}</span>
                                   <span className="font-bold text-white">{count}</span>
@@ -2929,7 +2952,7 @@ export default function SuperAdminPage() {
                             <div className="rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/5 p-4 flex flex-col max-h-[140px]">
                               <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-2 flex-shrink-0">PS Choice Distribution (All Chose Counts)</p>
                               <div className="flex-1 overflow-y-auto pr-1 space-y-1.5 scrollbar-thin">
-                                {psAnalytics.ps_distribution.map((row: any, idx: number) => (
+                                {psAnalytics.ps_distribution.map((row, idx: number) => (
                                   <div key={idx} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-zinc-900 last:border-0">
                                     <div className="min-w-0">
                                       <p className="text-zinc-300 font-mono font-semibold">{row.ps_number}</p>
@@ -2980,7 +3003,7 @@ export default function SuperAdminPage() {
                           <p className="text-sm text-zinc-500 text-center py-6">No teams match the filter.</p>
                         ) : (
                           <div className="space-y-2">
-                            {psTeams.map((team: any) => (
+                            {psTeams.map((team) => (
                               <div key={team.id} className="rounded-xl border border-zinc-900/60 bg-zinc-950/30 p-4 flex items-start gap-4 flex-wrap">
                                 <div className="flex-1 min-w-0">
                                   <p className="text-xs font-bold text-white">{team.team_name}</p>
@@ -3011,13 +3034,14 @@ export default function SuperAdminPage() {
                                             alert('PS selection removed successfully!');
                                             
                                             // Refresh ps teams list
-                                            const d: any = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
+                                            const d = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
                                             setPsTeams(d.items); 
                                             setPsTeamsTotal(d.total);
                                             
-                                            const a: any = await apiRequest('/api/admin/sih/ps-analytics');
+                                            const a = await apiRequest('/api/admin/sih/ps-analytics');
                                             setPsAnalytics(a);
-                                          } catch (err: any) {
+                                          } catch (cause) {
+                                            const err = asError(cause);
                                             alert(err.message || 'Failed to remove PS selection.');
                                           }
                                         }
@@ -3083,7 +3107,7 @@ export default function SuperAdminPage() {
                                     if (e.key === 'Enter') {
                                       setPsOverrideLoading(true);
                                       try {
-                                        const d: any = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
+                                        const d = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
                                         setPsOverrideList(d.items);
                                       } finally { setPsOverrideLoading(false); }
                                     }
@@ -3094,7 +3118,7 @@ export default function SuperAdminPage() {
                                   onClick={async () => {
                                     setPsOverrideLoading(true);
                                     try {
-                                      const d: any = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
+                                      const d = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
                                       setPsOverrideList(d.items);
                                     } finally { setPsOverrideLoading(false); }
                                   }}
@@ -3105,7 +3129,7 @@ export default function SuperAdminPage() {
                               </div>
                               {psOverrideLoading && <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#d4af37]"></div></div>}
                               <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
-                                {psOverrideList.map((ps: any) => (
+                                {psOverrideList.map((ps) => (
                                   <div
                                     key={ps.id}
                                     onClick={() => setPsOverrideSelected(psOverrideSelected?.id === ps.id ? null : ps)}
@@ -3139,11 +3163,12 @@ export default function SuperAdminPage() {
                                       });
                                       setPsOverrideMsg(`✅ PS updated to ${psOverrideSelected.ps_number}`);
                                       // Refresh ps teams list
-                                      const d: any = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
+                                      const d = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
                                       setPsTeams(d.items); setPsTeamsTotal(d.total);
-                                      const a: any = await apiRequest('/api/admin/sih/ps-analytics');
+                                      const a = await apiRequest('/api/admin/sih/ps-analytics');
                                       setPsAnalytics(a);
-                                    } catch (err: any) {
+                                    } catch (cause) {
+                                      const err = asError(cause);
                                       setPsOverrideMsg('❌ ' + (err.message || 'Failed to update PS.'));
                                     } finally {
                                       setPsOverrideSubmitting(false);
@@ -3168,7 +3193,7 @@ export default function SuperAdminPage() {
                           <h3 className="text-sm font-bold text-white font-serif tracking-wide flex-shrink-0">
                             Registered Teams &amp; Rosters
                             <span className="ml-2 text-xs font-extrabold text-zinc-500 uppercase tracking-widest">
-                              ({sihTeams.filter((t: any) => {
+                              ({sihTeams.filter((t) => {
                                 const q = sihSearch.toLowerCase();
                                 const matchName = !q || t.team_name?.toLowerCase().includes(q) || t.leader_name?.toLowerCase().includes(q);
                                 const matchRoom = !sihRoomFilter || (t.room_number || '').toLowerCase() === sihRoomFilter.toLowerCase();
@@ -3201,7 +3226,7 @@ export default function SuperAdminPage() {
                             className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-xs text-white focus:outline-none focus:border-[#d4af37]/50 w-32 flex-shrink-0"
                           >
                             <option value="">All Rooms</option>
-                            {Array.from(new Set(sihTeams.map((t: any) => t.room_number).filter(Boolean))).sort().map((room: any) => (
+                            {Array.from(new Set(sihTeams.map((t) => t.room_number).filter((room): room is string => !!room))).sort().map((room) => (
                               <option key={room} value={room}>{room}</option>
                             ))}
                           </select>
@@ -3226,7 +3251,7 @@ export default function SuperAdminPage() {
 
                         {(() => {
                           const q = sihSearch.toLowerCase();
-                          const filtered = sihTeams.filter((t: any) => {
+                          const filtered = sihTeams.filter((t) => {
                             const matchName = !q || t.team_name?.toLowerCase().includes(q) || t.leader_name?.toLowerCase().includes(q);
                             const matchRoom = !sihRoomFilter || (t.room_number || '').toLowerCase() === sihRoomFilter.toLowerCase();
                             return matchName && matchRoom;
@@ -3245,9 +3270,9 @@ export default function SuperAdminPage() {
                           return (
                             <>
                               <div className="space-y-4">
-                                {paginated.map((team: any) => {
+                                {paginated.map((team) => {
                                   const isExpanded = sihExpandedTeamId === team.id;
-                                  const womanCount = team.members.filter((m: any) => m.gender === 'Woman').length;
+                                  const womanCount = team.members.filter((m) => m.gender === 'Woman').length;
                                   return (
                                     <div key={team.id} className="rounded-lg border border-zinc-900 bg-zinc-950 overflow-hidden text-[11px]">
                                       {/* Header */}
@@ -3293,7 +3318,7 @@ export default function SuperAdminPage() {
                                                 </tr>
                                               </thead>
                                               <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
-                                                {team.members.map((m: any, idx: number) => (
+                                                {team.members.map((m, idx: number) => (
                                                   <tr key={idx} className="hover:bg-zinc-900/10">
                                                     <td className="py-2.5 px-3">
                                                       {m.is_leader ? (
@@ -3421,16 +3446,16 @@ export default function SuperAdminPage() {
                               className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-xs text-white focus:outline-none focus:border-[#d4af37]/50 w-36"
                             >
                               <option value="">All Rooms</option>
-                              {Array.from(new Set(sihTeams.map((t:any)=>t.room_number).filter(Boolean))).sort().map((r:any)=>(
+                              {Array.from(new Set(sihTeams.map((t)=>t.room_number).filter((room): room is string => !!room))).sort().map((r)=>(
                                 <option key={r} value={r}>{r}</option>
                               ))}
                             </select>
                           </div>
                           <div className="space-y-2">
                             {sihTeams
-                              .filter((t:any) => !marksRoomFilter || (t.room_number||'').toLowerCase()===marksRoomFilter.toLowerCase())
-                              .map((team:any) => {
-                                const existingScore = sihMarks.find((m:any)=>m.team_id===team.id);
+                              .filter((t) => !marksRoomFilter || (t.room_number||'').toLowerCase()===marksRoomFilter.toLowerCase())
+                              .map((team) => {
+                                const existingScore = sihMarks.find((m)=>m.team_id===team.id);
                                 return (
                                   <div key={team.id} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-900 bg-zinc-950 p-3">
                                     <div className="flex-1 min-w-0">
@@ -3449,7 +3474,7 @@ export default function SuperAdminPage() {
                                       <button
                                         onClick={() => {
                                           setMarksModalTeam(team);
-                                          const FIELDS = ['j1_problem_understanding','j1_innovation','j1_technical_feasibility','j1_scalability_impact','j1_presentation_qa','j2_problem_understanding','j2_innovation','j2_technical_feasibility','j2_scalability_impact','j2_presentation_qa'];
+                                          const FIELDS = ['j1_problem_understanding','j1_innovation','j1_technical_feasibility','j1_scalability_impact','j1_presentation_qa','j2_problem_understanding','j2_innovation','j2_technical_feasibility','j2_scalability_impact','j2_presentation_qa'] as const;
                                           const init: Record<string,number> = {};
                                           FIELDS.forEach(f => init[f] = existingScore?.[f] ?? 0);
                                           setMarksForm(init);
@@ -3466,7 +3491,7 @@ export default function SuperAdminPage() {
                                           <div className="flex gap-1">
                                             <button onClick={async()=>{
                                               await apiRequest(`/api/admin/sih/marks/${team.id}`,{method:'DELETE'});
-                                              setSihMarks(p=>p.filter((m:any)=>m.team_id!==team.id));
+                                              setSihMarks(p=>p.filter((m)=>m.team_id!==team.id));
                                               setDeleteMarksConfirm(null);
                                             }} className="px-2 py-1 rounded text-xs font-bold bg-red-900/60 border border-red-800 text-red-300 hover:bg-red-900">Yes</button>
                                             <button onClick={()=>setDeleteMarksConfirm(null)} className="px-2 py-1 rounded text-xs font-bold bg-zinc-800 text-zinc-400 hover:text-white">No</button>
@@ -3528,7 +3553,7 @@ export default function SuperAdminPage() {
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-zinc-900/40">
-                                  {sihMarks.map((row:any, idx:number) => {
+                                  {sihMarks.map((row, idx:number) => {
                                     const medal = idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':null;
                                     const rowBg = idx===0?'bg-yellow-950/20':idx===1?'bg-zinc-800/20':idx===2?'bg-orange-950/20':'';
                                     return (
@@ -3620,7 +3645,7 @@ export default function SuperAdminPage() {
                               {/* Search Input & Batch Controls */}
                               {(() => {
                                 const q = sihParticipantSearch.toLowerCase().trim();
-                                const filtered = sihParticipants.filter((m: any) => {
+                                const filtered = sihParticipants.filter((m) => {
                                   if (!q) return true;
                                   return (
                                     (m.full_name || '').toLowerCase().includes(q) ||
@@ -3631,7 +3656,7 @@ export default function SuperAdminPage() {
                                   );
                                 });
 
-                                const allFilteredSelected = filtered.length > 0 && filtered.every((m: any) => sihSelectedMemberIds.includes(m.id));
+                                const allFilteredSelected = filtered.length > 0 && filtered.every((m) => sihSelectedMemberIds.includes(m.id));
 
                                 return (
                                   <>
@@ -3658,10 +3683,10 @@ export default function SuperAdminPage() {
                                         <button
                                           onClick={() => {
                                             if (allFilteredSelected) {
-                                              const filteredIds = new Set(filtered.map((m: any) => m.id));
+                                              const filteredIds = new Set(filtered.map((m) => m.id));
                                               setSihSelectedMemberIds(prev => prev.filter(id => !filteredIds.has(id)));
                                             } else {
-                                              const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m: any) => m.id)]);
+                                              const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m) => m.id)]);
                                               setSihSelectedMemberIds(Array.from(newIds));
                                             }
                                           }}
@@ -3682,7 +3707,7 @@ export default function SuperAdminPage() {
                                         </div>
                                         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
                                           {sihSelectedMemberIds.map((id: number) => {
-                                            const member = sihParticipants.find((m: any) => m.id === id);
+                                            const member = sihParticipants.find((m) => m.id === id);
                                             if (!member) return null;
                                             return (
                                               <span
@@ -3722,10 +3747,10 @@ export default function SuperAdminPage() {
                                                   checked={allFilteredSelected}
                                                   onChange={() => {
                                                     if (allFilteredSelected) {
-                                                      const filteredIds = new Set(filtered.map((m: any) => m.id));
+                                                      const filteredIds = new Set(filtered.map((m) => m.id));
                                                       setSihSelectedMemberIds(prev => prev.filter(id => !filteredIds.has(id)));
                                                     } else {
-                                                      const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m: any) => m.id)]);
+                                                      const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m) => m.id)]);
                                                       setSihSelectedMemberIds(Array.from(newIds));
                                                     }
                                                   }}
@@ -3740,7 +3765,7 @@ export default function SuperAdminPage() {
                                             </tr>
                                           </thead>
                                           <tbody className="divide-y divide-zinc-900/60 bg-zinc-950/40">
-                                            {filtered.map((m: any) => {
+                                            {filtered.map((m) => {
                                               const isSelected = sihSelectedMemberIds.includes(m.id);
                                               const isPreviewing = sihPreviewMember?.id === m.id;
 
@@ -3901,7 +3926,7 @@ export default function SuperAdminPage() {
                                   </div>
                                 </div>
                               )}
-                              {sihEmailResult.errors?.length > 0 && (
+                              {!!sihEmailResult.errors?.length && (
                                 <div className="mt-2 text-orange-400 text-xs">
                                   <strong>Errors:</strong> {sihEmailResult.errors.join(', ')}
                                 </div>
@@ -3946,8 +3971,9 @@ export default function SuperAdminPage() {
                                     body: JSON.stringify(payload)
                                   });
                                   setSihEmailResult(result);
-                                } catch (err: any) {
-                                  setSihEmailResult({ success: false, error: err.message });
+                                } catch (cause) {
+                                  const err = asError(cause);
+                                  setSihEmailResult({ success: false, errors: [err.message] });
                                 } finally {
                                   setSihEmailSending(false);
                                 }
@@ -4005,7 +4031,7 @@ export default function SuperAdminPage() {
                                       'Q11 Future Interest', 'Q12 Recommend to Juniors',
                                       'Q13 General Feedback'
                                     ];
-                                    const rows = sihFeedbacks.map((f: any) => [
+                                    const rows = sihFeedbacks.map((f) => [
                                       `"${(f.student_name || '').replace(/"/g, '""')}"`,
                                       `"${(f.roll_number || '').replace(/"/g, '""')}"`,
                                       `"${(f.student_email || '').replace(/"/g, '""')}"`,
@@ -4043,7 +4069,7 @@ export default function SuperAdminPage() {
                                 onClick={() => {
                                   setSihFeedbacksLoading(true);
                                   apiRequest('/api/admin/sih/feedback')
-                                    .then((d: any) => setSihFeedbacks(d || []))
+                                    .then((d) => setSihFeedbacks(d || []))
                                     .catch(() => {})
                                     .finally(() => setSihFeedbacksLoading(false));
                                 }}
@@ -4142,10 +4168,10 @@ export default function SuperAdminPage() {
                               {/* Summary Stats */}
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 {[
-                                  { label: 'Q1. Overall Experience', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q1_overall_experience || 0), 0) / sihFeedbacks.length).toFixed(1) },
-                                  { label: 'Q2. Event Organisation', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q2_event_organisation || 0), 0) / sihFeedbacks.length).toFixed(1) },
-                                  { label: 'Q3. Judging Fairness', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q3_judging_fairness || 0), 0) / sihFeedbacks.length).toFixed(1) },
-                                  { label: 'Q7. Venue & Facilities', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q7_venue_facilities || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q1. Overall Experience', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q1_overall_experience || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q2. Event Organisation', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q2_event_organisation || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q3. Judging Fairness', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q3_judging_fairness || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q7. Venue & Facilities', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q7_venue_facilities || 0), 0) / sihFeedbacks.length).toFixed(1) },
                                 ].map(s => (
                                   <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3.5 text-center">
                                     <p className="text-2xl font-bold text-[#d4af37]">{s.val}<span className="text-xs text-zinc-500">/5</span></p>
@@ -4176,7 +4202,7 @@ export default function SuperAdminPage() {
                               {/* Individual Responses with Question Labels */}
                               <div className="space-y-4 max-h-[700px] overflow-y-auto pr-1">
                                 {sihFeedbacks
-                                  .filter((fb: any) => {
+                                  .filter((fb) => {
                                     if (!sihFeedbackSearch) return true;
                                     const q = sihFeedbackSearch.toLowerCase();
                                     return (
@@ -4185,7 +4211,7 @@ export default function SuperAdminPage() {
                                       (fb.roll_number || '').toLowerCase().includes(q)
                                     );
                                   })
-                                  .map((fb: any, idx: number) => (
+                                  .map((fb, idx: number) => (
                                     <div key={fb.id || idx} className="rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-4 space-y-4 hover:border-zinc-700/80 transition">
                                       {/* Participant Header */}
                                       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-zinc-800/60 gap-2">
@@ -4304,12 +4330,12 @@ export default function SuperAdminPage() {
 
                 const totalRegs = eventRegistrations?.students?.length || 0;
                 const avgSolved = totalRegs > 0 
-                  ? (eventRegistrations.students.reduce((acc: number, curr: any) => acc + (curr.problems_solved || 0), 0) / totalRegs).toFixed(1)
+                  ? (eventRegistrations.students.reduce((acc: number, curr) => acc + (curr.problems_solved || 0), 0) / totalRegs).toFixed(1)
                   : 0;
                 const avgStreak = totalRegs > 0
-                  ? (eventRegistrations.students.reduce((acc: number, curr: any) => acc + (curr.streak_count || 0), 0) / totalRegs).toFixed(1)
+                  ? (eventRegistrations.students.reduce((acc: number, curr) => acc + (curr.streak_count || 0), 0) / totalRegs).toFixed(1)
                   : 0;
-                const totalAttendanceLogs = eventRegistrations?.students?.reduce((acc: number, curr: any) => acc + (curr.attendance_count || 0), 0) || 0;
+                const totalAttendanceLogs = eventRegistrations?.students?.reduce((acc: number, curr) => acc + (curr.attendance_count || 0), 0) || 0;
 
                 const filteredRegs = getFilteredEventRegistrations();
                 const totalFilteredCount = filteredRegs.length;
@@ -4436,7 +4462,7 @@ export default function SuperAdminPage() {
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-zinc-900/50 text-xs text-zinc-300">
-                                {paginatedRegs.map((std: any) => (
+                                {paginatedRegs.map((std) => (
                                   <tr key={std.student_id} className="hover:bg-zinc-900/20 transition-colors">
                                     <td className="py-3.5 px-4 font-semibold text-white">
                                       {std.full_name}
@@ -4905,21 +4931,22 @@ export default function SuperAdminPage() {
                     onClick={async () => {
                       setMarksSaving(true); setMarksError(null);
                       try {
-                        const payload: Record<string,any> = { team_id: marksModalTeam.id };
+                        const payload: Record<string,number> = { team_id: marksModalTeam.id };
                         ['problem_understanding','innovation','technical_feasibility','scalability_impact','presentation_qa'].forEach(c => {
                           payload[`j1_${c}`] = marksForm[`j1_${c}`] || 0;
                           payload[`j2_${c}`] = marksForm[`j2_${c}`] || 0;
                         });
                         const saved = await apiRequest('/api/admin/sih/marks', { method: 'POST', body: JSON.stringify(payload) });
                         setSihMarks(prev => {
-                          const idx = prev.findIndex((m:any) => m.team_id === marksModalTeam.id);
+                          const idx = prev.findIndex((m) => m.team_id === marksModalTeam.id);
                           if (idx >= 0) { const n=[...prev]; n[idx]=saved; return n; }
                           return [...prev, saved];
                         });
                         // Refresh full leaderboard for updated normalization
-                        apiRequest('/api/admin/sih/marks').then((d:any) => setSihMarks(d || []));
+                        apiRequest('/api/admin/sih/marks').then((d) => setSihMarks(d || []));
                         setMarksModalOpen(false);
-                      } catch(e:any) {
+                      } catch (cause) {
+                        const e = asError(cause);
                         setMarksError(e.message || 'Failed to save marks.');
                       } finally { setMarksSaving(false); }
                     }}
@@ -5036,9 +5063,9 @@ export default function SuperAdminPage() {
                     const isLeaderTab = editSihActiveTab === 0;
                     const data = isLeaderTab ? editingSihLeader : editingSihMembers[editSihActiveTab - 1];
                     
-                    const handleChange = (field: string, val: any) => {
+                    const handleChange = (field: string, val: string | number) => {
                       if (isLeaderTab) {
-                        setEditingSihLeader((prev: any) => ({ ...prev, [field]: val }));
+                        setEditingSihLeader((prev) => ({ ...prev, [field]: val }));
                       } else {
                         const updated = [...editingSihMembers];
                         updated[editSihActiveTab - 1] = { ...updated[editSihActiveTab - 1], [field]: val };
@@ -5193,7 +5220,8 @@ export default function SuperAdminPage() {
                       setSihTeams(teamsData || []);
                       setSihAnalytics(analyticsData || null);
                       setTimeout(() => setEditSihTeamModalOpen(false), 1500);
-                    } catch (err: any) {
+                    } catch (cause) {
+                      const err = asError(cause);
                       setEditSihError(err.message || 'Failed to update team details.');
                     } finally {
                       setEditSihSubmitting(false);
@@ -5311,9 +5339,9 @@ export default function SuperAdminPage() {
                     const isLeaderTab = addSihActiveTab === 0;
                     const data = isLeaderTab ? addSihLeader : addSihMembers[addSihActiveTab - 1];
 
-                    const handleChange = (field: string, val: any) => {
+                    const handleChange = (field: string, val: string | number) => {
                       if (isLeaderTab) {
-                        setAddSihLeader((prev: any) => ({ ...prev, [field]: val }));
+                        setAddSihLeader((prev) => ({ ...prev, [field]: val }));
                       } else {
                         const updated = [...addSihMembers];
                         updated[addSihActiveTab - 1] = { ...updated[addSihActiveTab - 1], [field]: val };
@@ -5468,7 +5496,8 @@ export default function SuperAdminPage() {
                       setSihTeams(teamsData || []);
                       setSihAnalytics(analyticsData || null);
                       setTimeout(() => setAddSihTeamModalOpen(false), 2500);
-                    } catch (err: any) {
+                    } catch (cause) {
+                      const err = asError(cause);
                       setAddSihError(err.message || 'Failed to register team.');
                     } finally {
                       setAddSihSubmitting(false);

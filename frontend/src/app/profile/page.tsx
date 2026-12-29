@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Mail, Award, Phone, BookOpen, Calendar, Trophy, ShieldAlert, Sparkles, Loader2, Pencil, X } from 'lucide-react';
-import { apiRequest, getAuthToken } from '@/utils/api';
+import { asError, apiRequest, getAuthToken } from '@/utils/api';
 
 interface ProfileData {
   id: string;
@@ -48,7 +48,8 @@ export default function Profile() {
     try {
       const data = await apiRequest('/api/dsa/profile');
       setProfile(data);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Failed to load profile details.');
     } finally {
       setLoading(false);
@@ -123,7 +124,8 @@ export default function Profile() {
 
       // Close modal after 1.5 seconds
       setTimeout(() => setShowEditModal(false), 1500);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setEditError(err.message || 'Failed to update credentials.');
     } finally {
       setEditLoading(false);
@@ -330,10 +332,12 @@ export default function Profile() {
       </div>
       {/* Edit modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75  p-4">
+        <dialog aria-label="Edit profile" onCancel={() => setShowEditModal(false)}
+          ref={node => { if (node && !node.open) node.showModal(); }}
+          className="w-full max-w-lg bg-transparent text-white backdrop:bg-black/70 p-3">
           <div className="w-full max-w-md border border-[#8c7030]/30 bg-zinc-950 p-6 rounded-xl shadow-2xl glass-panel relative animate-fade-in text-xs text-left">
             <button 
-              onClick={() => setShowEditModal(false)}
+              aria-label="Close profile editor" onClick={() => setShowEditModal(false)}
               className="absolute top-4 right-4 text-zinc-500 hover:text-white"
             >
               <X className="h-5 w-5" />
@@ -356,8 +360,8 @@ export default function Profile() {
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
-                <input
+                <label htmlFor="profile-name" className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
+                <input id="profile-name"
                   type="text"
                   required
                   value={editForm.name}
@@ -367,8 +371,8 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">College or Personal Email</label>
-                <input
+                <label htmlFor="profile-email" className="block text-xs text-zinc-500 uppercase font-semibold mb-1">College or Personal Email</label>
+                <input id="profile-email"
                   type="email"
                   required
                   value={editForm.email}
@@ -378,8 +382,8 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Roll Number (Starts with AV)</label>
-                <input
+                <label htmlFor="profile-roll" className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Roll Number (Starts with AV)</label>
+                <input id="profile-roll"
                   type="text"
                   value={editForm.roll_number}
                   onChange={(e) => setEditForm({ ...editForm, roll_number: e.target.value })}
@@ -389,8 +393,8 @@ export default function Profile() {
               </div>
 
               <div>
-                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
-                <input
+                <label htmlFor="profile-phone" className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
+                <input id="profile-phone"
                   type="text"
                   required
                   value={editForm.phone}
@@ -401,8 +405,8 @@ export default function Profile() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Branch</label>
-                  <select
+                  <label htmlFor="profile-branch" className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Branch</label>
+                  <select id="profile-branch"
                     value={editForm.branch}
                     onChange={(e) => setEditForm({ ...editForm, branch: e.target.value })}
                     className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2 text-white focus:border-[#d4af37] focus:outline-none"
@@ -417,8 +421,8 @@ export default function Profile() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Year</label>
-                  <select
+                  <label htmlFor="profile-year" className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Year</label>
+                  <select id="profile-year"
                     value={editForm.year}
                     onChange={(e) => setEditForm({ ...editForm, year: parseInt(e.target.value, 10) })}
                     className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2 text-white focus:border-[#d4af37] focus:outline-none"
@@ -449,7 +453,7 @@ export default function Profile() {
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       )}
 
     </div>

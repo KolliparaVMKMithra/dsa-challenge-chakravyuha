@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
@@ -98,7 +100,7 @@ export default function Header() {
         {/* Logo and Branding */}
         <Link href="/" className="flex items-center gap-3">
           <div className="relative h-10 w-10 overflow-hidden rounded-full border border-[#d4af37]/60 bg-zinc-900">
-            <img 
+            <Image width={40} height={40} priority
               src="/club_logo.jpg" 
               alt="Chakravyuha Logo" 
               className="h-full w-full object-cover"
@@ -174,9 +176,6 @@ export default function Header() {
 
         {/* Mobile Menu Button */}
         <div className="flex xl:hidden">
-            <button aria-label="Toggle theme" className="p-2" onClick={toggleTheme}>
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
           <button
             aria-label="Toggle navigation" aria-expanded={isMobileMenuOpen}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -189,7 +188,7 @@ export default function Header() {
 
       {/* Mobile Menu Dropdown */}
       {isMobileMenuOpen && (
-        <div className="xl:hidden border-t border-[#8c7030]/20 bg-zinc-950/95 px-4 py-4 space-y-3">
+        <div className="xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#8c7030]/20 bg-zinc-950/95 px-4 py-4 space-y-3">
           {navLinks.filter(link => link.show).map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;

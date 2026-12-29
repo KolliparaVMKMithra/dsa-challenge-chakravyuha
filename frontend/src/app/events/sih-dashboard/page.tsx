@@ -1,5 +1,6 @@
 'use client';
 
+import type { MyTeam, Selection } from '@/utils/contracts';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,7 +9,7 @@ import {
   BookOpen, Star, Globe, MapPin, Search, CheckCircle, Lock,
   ChevronLeft, ChevronDown, ChevronUp, Building2
 } from 'lucide-react';
-import { apiRequest, getAuthToken } from '@/utils/api';
+import { asError, apiRequest, getAuthToken } from '@/utils/api';
 
 const REGISTRATION_DEADLINE = new Date('2026-08-20T20:20:00+05:30');
 const PS_SELECTION_DEADLINE = new Date('2026-08-25T12:00:00+05:30'); // 25 Aug 2026, 12:00 PM IST
@@ -96,22 +97,22 @@ function PSSelectionCountdown() {
         <div className="flex items-center justify-center gap-4 text-white">
           <div className="text-center">
             <span className="text-2xl font-bold font-mono">{timeLeft.days}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Days</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Days</span>
           </div>
           <span className="text-xl font-bold text-zinc-600">:</span>
           <div className="text-center">
             <span className="text-2xl font-bold font-mono">{timeLeft.hours.toString().padStart(2, '0')}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Hours</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Hours</span>
           </div>
           <span className="text-xl font-bold text-zinc-600">:</span>
           <div className="text-center">
             <span className="text-2xl font-bold font-mono">{timeLeft.minutes.toString().padStart(2, '0')}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Mins</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Mins</span>
           </div>
           <span className="text-xl font-bold text-zinc-600">:</span>
           <div className="text-center">
             <span className="text-2xl font-bold font-mono">{timeLeft.seconds.toString().padStart(2, '0')}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Secs</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Secs</span>
           </div>
         </div>
       ) : (
@@ -245,7 +246,7 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
         if (isBullet) {
           return (
             <div key={index} className="flex items-start gap-2 pl-4 my-1">
-              <span className="text-[#d4af37] flex-shrink-0 mt-1.5 text-[8px]">•</span>
+              <span className="text-[#d4af37] flex-shrink-0 mt-1.5 text-[11px]">•</span>
               <span className="text-zinc-300 font-medium">{content}</span>
             </div>
           );
@@ -272,8 +273,8 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
   );
 }
 
-function PSTab({ teamData }: { teamData: any }) {
-  const [myPS, setMyPS] = useState<any | null | undefined>(undefined);
+function PSTab({ teamData }: { teamData: MyTeam | null }) {
+  const [myPS, setMyPS] = useState<Selection | null | undefined>(undefined);
   const [psList, setPsList] = useState<PSItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -294,7 +295,7 @@ function PSTab({ teamData }: { teamData: any }) {
 
   const fetchMyPS = useCallback(() => {
     apiRequest('/api/dsa/events/sih/my-ps')
-      .then((data: any) => setMyPS(data.selection))
+      .then((data) => setMyPS(data.selection))
       .catch(() => setMyPS(null));
   }, []);
 
@@ -305,8 +306,8 @@ function PSTab({ teamData }: { teamData: any }) {
     if (isDeadlinePassed) return;
     setLoadingPS(true);
     apiRequest(`/api/dsa/events/sih/ps-list?search=${encodeURIComponent(search)}&page=${page}&limit=${LIMIT}`)
-      .then((data: any) => { setPsList(data.items); setTotal(data.total); })
-      .catch((err: any) => setError(err.message))
+      .then((data) => { setPsList(data.items); setTotal(data.total); })
+      .catch((err) => setError(err.message))
       .finally(() => setLoadingPS(false));
   }, [search, page, myPS, isDeadlinePassed]);
 
@@ -324,7 +325,8 @@ function PSTab({ teamData }: { teamData: any }) {
       setSuccessMsg(`✅ ${selectedPS.ps_number} confirmed successfully!`);
       setConfirmModal(false);
       fetchMyPS();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Failed to confirm PS. Please try again.');
       setConfirmModal(false);
     } finally {
@@ -390,7 +392,7 @@ function PSTab({ teamData }: { teamData: any }) {
               <Calendar className="h-4 w-4 text-zinc-600" />
               <span>Confirmed on {new Date(myPS.selected_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
               {myPS.last_edited_by_admin && (
-                <span className="ml-2 px-2 py-0.5 rounded text-[8px] font-bold uppercase bg-blue-950/60 border border-blue-800/40 text-blue-400">Admin Override</span>
+                <span className="ml-2 px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-blue-950/60 border border-blue-800/40 text-blue-400">Admin Override</span>
               )}
             </div>
           </div>
@@ -513,11 +515,11 @@ function PSTab({ teamData }: { teamData: any }) {
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <span className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">{ps.ps_number}</span>
                       {ps.category && (
-                        <span className={`text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${ps.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
+                        <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${ps.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
                           {ps.category}
                         </span>
                       )}
-                      {ps.theme && <span className="text-[8px] font-bold uppercase px-2 py-0.5 rounded bg-zinc-800/40 border border-zinc-700/40 text-zinc-400">{ps.theme}</span>}
+                      {ps.theme && <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-zinc-800/40 border border-zinc-700/40 text-zinc-400">{ps.theme}</span>}
                     </div>
                     <p className="text-base font-extrabold text-white leading-snug group-hover:text-[#d4af37] transition">{ps.title}</p>
                     <p className="text-xs text-zinc-400 flex items-center gap-1.5">
@@ -614,7 +616,7 @@ function SIHFeedbackForm() {
 
   useEffect(() => {
     apiRequest('/api/dsa/sih/feedback/status')
-      .then((d: any) => { if (d?.submitted) setAlreadySubmitted(true); })
+      .then((d) => { if (d?.submitted) setAlreadySubmitted(true); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -661,7 +663,8 @@ function SIHFeedbackForm() {
         body: JSON.stringify({ q1_overall_experience: q1, q2_event_organisation: q2, q3_judging_fairness: q3, q4_ps_relevance: q4, q5_team_collaboration: q5, q6_mentorship_quality: q6, q7_venue_facilities: q7, q8_time_management: q8, q9_best_part: q9, q10_improvement: q10, q11_future_interest: q11, q12_recommend: q12, q13_general_feedback: q13 }),
       });
       setSubmitted(true);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Failed to submit feedback. Please try again.');
     } finally {
       setSubmitting(false);
@@ -757,14 +760,14 @@ function SIHFeedbackForm() {
 
 export default function SihDashboard() {
   const router = useRouter();
-  const [teamData, setTeamData] = useState<any>(null);
+  const [teamData, setTeamData] = useState<MyTeam | null>(null);
   const [loadingTeam, setLoadingTeam] = useState(true);
   const [teamError, setTeamError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [comingSoonModal, setComingSoonModal] = useState<string | null>(null);
   const [expandedStep, setExpandedStep] = useState<number | null>(2);
   const [registrationClosed] = useState(new Date() >= REGISTRATION_DEADLINE);
-  const [myPS, setMyPS] = useState<any | null>(null);
+  const [myPS, setMyPS] = useState<Selection | null>(null);
 
   useEffect(() => {
     const token = getAuthToken();
@@ -774,11 +777,11 @@ export default function SihDashboard() {
       apiRequest('/api/dsa/events/sih/my-team'),
       apiRequest('/api/dsa/events/sih/my-ps').catch(() => ({ selection: null }))
     ])
-      .then(([teamRes, psRes]: [any, any]) => {
+      .then(([teamRes, psRes]) => {
         setTeamData(teamRes);
         setMyPS(psRes?.selection || null);
       })
-      .catch((err: any) => {
+      .catch((err) => {
         const msg = (err.message || '').toLowerCase();
         if (msg.includes('not found') || msg.includes('no team') || msg.includes('not registered') || msg.includes('404')) {
           router.push('/events');
@@ -801,11 +804,11 @@ export default function SihDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="sih-workspace min-h-screen bg-black text-white">
       <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-amber-950/10 rounded-full blur-[120px] pointer-events-none" />
-      <nav className="sticky top-0 z-50 border-b border-zinc-900/80 backdrop-blur-xl" style={{ background: 'rgba(5,4,0,0.92)' }}>
+      <nav aria-label="SIH dashboard" className="sticky top-16 z-40 border-b border-zinc-900/80 backdrop-blur-xl" style={{ background: 'var(--panel)' }}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14">
+          <div className="flex flex-wrap items-center justify-between min-h-14 gap-2 py-2">
             <div className="flex items-center gap-3">
               <button aria-label="Back to events" onClick={() => router.push('/events')} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-white/5 transition">
                 <ArrowLeft className="h-4 w-4" />
@@ -817,7 +820,7 @@ export default function SihDashboard() {
                 <p className="text-sm font-extrabold text-white leading-none font-serif">SIH 2026 Internal</p>
               </div>
             </div>
-            <div className="hidden md:flex items-center gap-1">
+            <div className="hidden lg:flex items-center gap-1">
               {(['home', 'ps', 'feedback'] as ActiveTab[]).map(t => (
                 <button key={t}
                   onClick={() => setActiveTab(t)}
@@ -840,7 +843,7 @@ export default function SihDashboard() {
             )}
           </div>
         </div>
-        <div className="md:hidden flex overflow-x-auto border-t border-zinc-900/40 px-4">
+        <div className="lg:hidden flex overflow-x-auto border-t border-zinc-900/40 px-4">
           {(['home', 'ps', 'feedback'] as ActiveTab[]).map(t => (
             <button key={t} onClick={() => setActiveTab(t)}
               className={`flex-shrink-0 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider transition ${activeTab === t ? 'text-[#d4af37] border-b-2 border-[#d4af37]/70' : 'text-zinc-500 hover:text-white'}`}
@@ -876,8 +879,8 @@ export default function SihDashboard() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold uppercase tracking-widest" style={{ color: step.color }}>Step {step.num}</span>
-                          {isDone && <span className="text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">Completed</span>}
-                          {step.status === 'current' && <span className="text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">Current Phase</span>}
+                          {isDone && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">Completed</span>}
+                          {step.status === 'current' && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">Current Phase</span>}
                         </div>
                         <p className="text-sm font-extrabold text-white">{step.title}</p>
                         <p className="text-[11px] text-zinc-500">{step.dates}</p>
@@ -932,12 +935,12 @@ export default function SihDashboard() {
                       </p>
                       <div className="flex gap-2 flex-wrap pt-1">
                         {myPS.category && (
-                          <span className={`text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${myPS.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
+                          <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${myPS.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
                             {myPS.category}
                           </span>
                         )}
                         {myPS.theme && (
-                          <span className="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800/60 border border-zinc-700/40 text-zinc-300">
+                          <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800/60 border border-zinc-700/40 text-zinc-300">
                             {myPS.theme}
                           </span>
                         )}
@@ -1067,13 +1070,13 @@ export default function SihDashboard() {
                             {(() => {
                               const allMembers = [
                                 ...(teamData.leader ? [{ ...teamData.leader, is_leader: true }] : []),
-                                ...(teamData.members || []).map((m: any) => ({ ...m, is_leader: false }))
+                                ...(teamData.members || []).map((m) => ({ ...m, is_leader: false }))
                               ];
-                              return allMembers.map((m: any, idx: number) => (
+                              return allMembers.map((m, idx: number) => (
                                 <tr key={idx} className="hover:bg-zinc-900/10">
                                   <td className="py-2.5 px-3">
                                     {m.is_leader ? (
-                                      <span className="px-1.5 py-0.5 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-[8px] font-bold uppercase">
+                                      <span className="px-1.5 py-0.5 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-[11px] font-bold uppercase">
                                         Leader
                                       </span>
                                     ) : (

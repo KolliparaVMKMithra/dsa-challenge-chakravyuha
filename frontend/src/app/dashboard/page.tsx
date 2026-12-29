@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import Image from 'next/image';
+
+import type { Ranking } from '@/utils/contracts';
+import { useCallback, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Trophy, QrCode, Calendar, Sparkles, CheckCircle2, Flame, RefreshCw, Download, ArrowRight, UserCheck, Award, Map, Compass, X } from 'lucide-react';
-import { apiRequest, getAuthToken, clearAuth } from '@/utils/api';
+import { Trophy, QrCode, Calendar, Sparkles, CheckCircle2, Flame, RefreshCw, Download, ArrowRight, UserCheck, Award, Compass, X } from 'lucide-react';
+import { asError, apiRequest, getAuthToken, clearAuth } from '@/utils/api';
 
 interface StudentInfo {
   name: string;
@@ -39,7 +42,7 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<'stats' | 'leaderboard'>('stats');
-  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [leaderboard, setLeaderboard] = useState<Ranking[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [certificateDownloading, setCertificateDownloading] = useState(false);
 
@@ -55,7 +58,8 @@ export default function Dashboard() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to download certificate.');
     } finally {
       setCertificateDownloading(false);
@@ -64,8 +68,8 @@ export default function Dashboard() {
 
   // Leaderboard pagination and detail states
   const [leaderboardPage, setLeaderboardPage] = useState(1);
-  const [selectedStudentDetail, setSelectedStudentDetail] = useState<any | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedStudentDetail, setSelectedStudentDetail] = useState<{ student: { name: string; roll_number: string; branch: string; year: number; streak: number }; submissions: { title: string; topic: string; date: string; difficulty: string }[] } | null>(null);
+  const [, setDetailLoading] = useState(false);
 
   const handleLeaderboardStudentClick = async (studentId: string) => {
     setDetailLoading(true);
@@ -91,7 +95,7 @@ export default function Dashboard() {
     }
   };
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
       const token = getAuthToken();
       if (!token) {
@@ -117,7 +121,8 @@ export default function Dashboard() {
 
       setStats(statsData);
       setError(null);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       console.error(err);
       setError(err.message || 'Failed to load dashboard data. Please try logging in again.');
       if (err.message === 'Could not validate credentials') {
@@ -128,11 +133,11 @@ export default function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [router]);
 
   useEffect(() => {
     fetchDashboardData();
-  }, [router]);
+  }, [fetchDashboardData]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -262,7 +267,7 @@ export default function Dashboard() {
             
             {/* QR Container */}
             <div className="bg-white p-4 rounded-lg shadow-inner border border-[#d4af37]/40 mb-4 transition-transform hover:scale-105 duration-300 relative group">
-               {qrCodeUrl ? <img src={qrCodeUrl} alt="Student QR Code" width={160} height={160} /> : (
+               {qrCodeUrl ? <Image unoptimized src={qrCodeUrl} alt="Student QR Code" width={160} height={160} /> : (
                 <p role="status" className="text-black text-sm">{qrFailed ? 'QR unavailable. Refresh to retry.' : 'Preparing QR…'}</p>
               )}
             </div>
@@ -644,7 +649,7 @@ export default function Dashboard() {
                     <div className="flex items-center justify-between border-b border-zinc-900 pb-3">
                       <div>
                         <h3 className="text-md font-bold text-white font-serif tracking-wide">
-                          {selectedStudentDetail.student.name}'s Profile
+                          {selectedStudentDetail.student.name}&apos;s Profile
                         </h3>
                         <span className="text-xs text-zinc-500 uppercase tracking-widest font-semibold">
                           {selectedStudentDetail.student.roll_number} | {selectedStudentDetail.student.branch} - Yr {selectedStudentDetail.student.year}
@@ -675,7 +680,7 @@ export default function Dashboard() {
                         <p className="text-xs text-zinc-550 italic">No problems solved yet.</p>
                       ) : (
                         <div className="max-h-60 overflow-y-auto pr-1 space-y-2 scrollbar-thin">
-                          {selectedStudentDetail.submissions.map((sub: any, idx: number) => (
+                          {selectedStudentDetail.submissions.map((sub, idx: number) => (
                             <div key={idx} className="flex items-center justify-between border-b border-zinc-900/50 pb-2 text-xs">
                               <div>
                                 <div className="font-semibold text-zinc-200">{sub.title}</div>
