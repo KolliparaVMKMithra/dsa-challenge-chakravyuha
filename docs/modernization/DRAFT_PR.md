@@ -4,4 +4,4 @@ This branch retains the routes, club content, assets, database and integrations.
 
 [Before and after screenshots](IMPLEMENTATION_REPORT.md) · [Checks and API coverage](TESTING_REPORT.md) · [Review risks](KNOWN_ISSUES.md)
 
-Clean npm install, lint, TypeScript, standalone Next build, six browser cases and the schema test passed locally. Keep this draft pending recovery-flow review, Linux and PostgreSQL staging, camera and mail checks. No infrastructure, workflow, credentials or migrations changed. Production uses the existing EC2 workflow on main.
+Clean npm install, lint, TypeScript, standalone Next build, nine browser cases and the schema test passed locally. Keep this draft pending recovery-flow review, Linux and PostgreSQL staging, camera and mail checks. No infrastructure, workflow, credentials or migrations changed. Production uses the existing EC2 workflow on main.

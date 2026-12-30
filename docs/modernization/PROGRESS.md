@@ -7,3 +7,10 @@
 6 · Final build, clean install, type checks, lint and six UI regressions passed. Admin roll number serialization fixed and verified on local SQLite. Photo review caught and removed a remaining auth blur. GitHub still denied dry-run push.
 
 7 · README and release reports complete. Final lint has zero errors or warnings. Browser suite includes HTTP 200 checks for nine admin tabs. Remaining work is documented in KNOWN_ISSUES.md. Publication requires an authorized GitHub repository account.
+
+## Second visual pass
+
+- Preserved the seven original branch commits through 5c4e778. Captured the 12 starting routes in local Chrome on desktop and phone before changing the UI.
+- b24bd15 introduced the interactive cover, film, photo archive and people directory. abc8eda introduced role navigation and reworked page layouts. Isolated SQLite remained the only review database.
+- Reviewed the tablet and mobile layouts, corrected footer width and light theme contrast, added a phone shortcut to the pass and adjusted the form and progress chart. Rebuilt with the corrected SIH selection label. See TESTING_REPORT for verification.
+- Final standalone checks passed on the reviewed revision 2947a94. Nine browser tests, 12 routes and eight widths. Pushed the four implementation commits to the existing feature branch and prepared the screenshot comparison. No merge or deployment.

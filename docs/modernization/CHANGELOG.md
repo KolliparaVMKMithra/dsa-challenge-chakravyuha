@@ -1,5 +1,12 @@
 # Unreleased modernization
 
+## Second visual pass
+
+- Introduced the interactive brass formation, photographic archive, department directory, new authentication layout and responsive role navigation.
+- Reorganized member and admin workflows, added topic and survey indexes, corrected selection labels and expanded the browser suite to nine tests.
+
+## First modernization
+
 - Added the club formation, explicit film playback, local fonts and responsive photography.
 - Unified navigation, typography, focus styles and light/dark surfaces. Improved mobile admin navigation, event layouts, feedback ratings and profile editing.
 - Added DSA search, unsolved filtering, responsive solution rows and API-aligned counts and submission guidance.

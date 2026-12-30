@@ -2,7 +2,7 @@
 
 The original Next.js 14 and FastAPI application serves the public club site, campus resources, member accounts, YUKTI and CodeChef activity, QR attendance, verification, SIH team registration, feedback, judging and administrative reporting. See [architecture](REPOSITORY_AUDIT.md), [routes](FEATURE_INVENTORY.md), [dependencies](FEATURE_DEPENDENCY_MAP.md), [79 operations](API_INVENTORY.md) and [assets](ASSET_INVENTORY.md).
 
-## Changes
+## First modernization through 5c4e778
 
 The home page keeps the club copy, team biographies, logos, gallery, growth information, campus links and intro film. A CSS-driven SVG formation responds to hover. Playback starts only on request. Existing Geist fonts and responsive Next images replace remote font fetching and full-resolution gallery transfers. No 3D library was added.
 
@@ -10,19 +10,31 @@ The shared layout now uses a skip link, role-aware navigation, updated typograph
 
 Signup now opens registration. Profile and event background effects no longer widen phones. The attendance key stays local for QR rendering. The scanner module loads on launch. Existing API routes, role requirements, exports, webhooks, event dates, judging logic, assets and data files remain. Admin list serialization alone changed server-side. Null roll numbers now produce an empty string for the existing response field. No migration or record updates are required.
 
+## Second visual pass
+
+The landing page now pairs the existing mark and copy with a projected brass Chakravyuha. Rotate turns nine concentric paths in place. The intro uses a user-initiated film dialog. A captioned archive, growth chart and department selector lead to biographies and a split login and registration section. The original photographs, portraits, figures, film and account fields remain. See [design research and motion decisions](DESIGN_REFERENCES.md).
+
+The desktop rail adapts to the signed-in role and collapses to a menu on smaller screens. The dashboard separates progress, history and keyboard-accessible standings from the attendance pass. Phones get a direct link to the QR. An index links to actual sheet topics. Event rows pair archive photographs with the existing actions. The SIH roadmap uses the selection deadline to avoid conflicting labels. The profile, indexed survey, campus directory, certificate, scanner and administration workspaces use the same typography with layouts specific to their tasks.
+
+The second pass changed no backend files, request contracts, packages, lockfiles, source assets, migrations or deployment settings. The first seven commits are intact. The browser tests still check each admin response.
+
 ## Visual comparisons
 
-Screen | Baseline | Updated
----|---|---
-Home | ![Original home](screens/before-home.jpg) | ![Updated home](screens/after-home.jpg)
-Phone | ![Original phone](screens/before-home-mobile.jpg) | ![Updated phone](screens/after-home-mobile.jpg)
-Sheet | ![Original sheet](screens/before-dsa.jpg) | ![Updated sheet](screens/after-dsa.jpg)
-Phone sheet | ![Original phone sheet](screens/before-dsa-mobile.jpg) | ![Updated phone sheet](screens/after-dsa-mobile.jpg)
+View the linked files at full size to compare typography and spacing. The first two columns preserve the original report captures. The last column uses the Windows standalone build with isolated accounts.
+
+Screen | Original | First modernization | Second visual pass
+---|---|---|---
+Home | ![Original Home](screens/before-home.jpg) | ![First Home](screens/after-home.jpg) | ![Second Home](screens/phase2-home.jpg)
+Phone | ![Original Phone](screens/before-home-mobile.jpg) | ![First Phone](screens/after-home-mobile.jpg) | ![Second Phone](screens/phase2-home-mobile.jpg)
+Sheet | ![Original Sheet](screens/before-dsa.jpg) | ![First Sheet](screens/after-dsa.jpg) | ![Second Sheet](screens/phase2-dsa.jpg)
+Phone sheet | ![Original Phone sheet](screens/before-dsa-mobile.jpg) | ![First Phone sheet](screens/after-dsa-mobile.jpg) | ![Second Phone sheet](screens/phase2-dsa-mobile.jpg)
+
+[Events before this pass](screens/after-events.jpg) · [Events now](screens/phase2-events.jpg) · [Phone events](screens/phase2-events-mobile.jpg) · [Photo archive](screens/phase2-gallery.jpg)
 
 ## Validation and handoff
 
-Clean installation, production build, lint, type checking, six Playwright cases and schema regression passed. Initial scanner JS fell from 203 to 95.8 kB. Home JS increased 5 kB. See [test results](TESTING_REPORT.md) for measured transfers, API probes and coverage boundaries.
+See the [testing report](TESTING_REPORT.md) for all nine browser checks, measurements, responsive widths and verification limits. Start at the homepage and try Rotate, Watch intro and the archive. Sign in with a disposable student for the sheet, pass and rankings. Use separate role sessions for scanner and administration.
 
-Branch `feature/complete-ui-ux-modernization-v2` started at `38d702d`. The requested name was already present. Backend fix `8f4eef7`, final UI changes `88ab3b1`, latest test commit `f6b89cf`. Run `git log -1 --oneline` for the final documentation commit. Origin is the organization fork of KolliparaVMKMithra/dsa-challenge-chakravyuha. No GitHub PR or preview URL exists. Push was denied with HTTP 403. No production release was attempted.
+Branch `feature/complete-ui-ux-modernization-v2` started at 38d702d. The first pass ended at 5c4e778. The second includes b24bd15 (cover and archive), abc8eda (workspaces), 33293b6 (deadline and regression tests) and 2947a94 (phone chart layout and regression). Use [branch history](https://github.com/chakravyuha-club/dsa-challenge-chakravyuha/commits/feature/complete-ui-ux-modernization-v2) for the documentation commit.
 
-Before release resolve the [open risks](KNOWN_ISSUES.md), obtain repository access, push only the feature branch and open a draft against the organization’s main branch using [the review summary](DRAFT_PR.md). Verify staging on the existing standalone Next, FastAPI and PostgreSQL stack. Merging main triggers EC2 deployment.
+Review [open risks](KNOWN_ISSUES.md) before release, particularly account recovery. Validate the Linux and PostgreSQL environment separately. No PR or hosted preview was created in this pass. Merging main triggers the existing EC2 deployment.

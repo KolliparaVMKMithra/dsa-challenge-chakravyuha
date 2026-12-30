@@ -2,7 +2,7 @@
 
 Windows, Node 26.15.1, npm 11.10.1, Python 3.12.6 and Chrome 159. Production Next builds served on loopback. The API used an isolated SQLite file, disposable local accounts, an isolated signing secret and blocked Requests egress. Browser network traffic was limited to loopback. No production service was exercised.
 
-Check | Baseline 38d702d | Final
+Check | Baseline 38d702d | First modernization
 ---|---|---
 npm ci | passed | passed after stopping Windows processes holding the Sharp DLL
 npm run lint | 228 errors | zero errors and warnings
@@ -30,3 +30,12 @@ Playwright exercised the mobile menu, introductory video dialog, portal entry, r
 Health, signup, password login, current user, sheet retrieval, valid submission, eligible verification and PNG certificate returned 200. Invalid submission returned 422. Anonymous profile lookup returned 401 and a student directory request to the admin endpoint returned 403. Attendance accepted a local QR key. Attendance, student directory, feedback, judging, rooms, leaderboard and shortlist downloads returned 200 with ZIP signatures. Contents and scoring accuracy were not independently validated. These were integration probes, separate from the committed unit test.
 
 See README for commands and KNOWN_ISSUES for gaps.
+
+## Second visual pass at 2947a94
+
+- Lint and the separate TypeScript check passed. Next generated 15 static entries. Served the standalone server with its public and static directories on loopback. The schema regression passed. The unchanged dependency tree used the previous clean installation.
+- All nine Playwright tests passed in the standalone build. The three additions cover the formation, archive, team dialog, desktop width, mobile chart geometry, attendance link, menu dismissal and topic navigation. The admin test retains all nine HTTP checks with an indexed loop compatible with the TypeScript target.
+- Captured 24 starting images and 36 final images across 12 routes. Repeated the eight widths above on each route. No horizontal document overflow. Axe reported zero violations on the 12 resting views at 320px. Separate checks in the light theme covered the seven named member and directory pages plus home. Chrome tested rotation with regular and reduced motion. The regular motion run also exercised the archive, team dialog and rankings.
+- The first desktop pass caught a footer width error. Visual review subsequently found the progress ring touching chart labels at 375px even with no document overflow. The final test checks that the dial ends above the bars.
+- Next reported 123 kB home first-load JS, 99.1 kB DSA and 95.8 kB scanner. The home resource snapshot was 368 KiB at 1440px versus 328 KiB in the first report. This single sample varies with image selection and cache state.
+- Confirmed local authentication for two student accounts and both administrative roles. The broader write and export probes above belong to the first pass. No production connections or live event operations were used for this review.

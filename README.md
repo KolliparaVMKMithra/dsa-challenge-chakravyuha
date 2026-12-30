@@ -2,9 +2,9 @@
 
 Amrita Amaravati's coding and DSA platform brings the club's projects, campus resources, challenges, attendance and events together. Students can search problems, submit LeetCode solution links, record CodeChef participation, review progress and download eligible certificates. Administrators manage attendance, member directories, event teams, SIH selections, judging and reports.
 
-![Club landing page](docs/modernization/screens/after-home.jpg)
+![Club landing page](docs/modernization/screens/phase2-home.jpg)
 
-[Before and after](docs/modernization/IMPLEMENTATION_REPORT.md) · [Route inventory](docs/modernization/FEATURE_INVENTORY.md) · [API inventory](docs/modernization/API_INVENTORY.md) · [Test results](docs/modernization/TESTING_REPORT.md) · [Release limitations](docs/modernization/KNOWN_ISSUES.md)
+[Original, first and second designs](docs/modernization/IMPLEMENTATION_REPORT.md) · [Route inventory](docs/modernization/FEATURE_INVENTORY.md) · [API inventory](docs/modernization/API_INVENTORY.md) · [Test results](docs/modernization/TESTING_REPORT.md) · [Release limitations](docs/modernization/KNOWN_ISSUES.md)
 
 ## Architecture
 
