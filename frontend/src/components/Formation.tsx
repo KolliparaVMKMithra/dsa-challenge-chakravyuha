@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { RotateCw } from 'lucide-react';
 
 const tau = 2 * Math.PI;
@@ -72,19 +73,19 @@ function draw(canvas: HTMLCanvasElement, angle: number) {
     ctx.fillStyle = z >= 70-step ? top : edge;
     ctx.fill();
   }
-  ctx.strokeStyle = '#402608';
-  ctx.lineWidth = 3;
-  ctx.stroke(new Path2D('M-9 -10L-19 0L-9 10 M9 -10L19 0L9 10 M4 -14L-4 14'));
 }
 
 export default function Formation() {
+  const [illustrating, setIllustrating] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const rotate = useRef(() => {});
   useEffect(() => {
     const node = canvas.current!;
     let angle = 0;
     let frame = 0;
-    const resize = new ResizeObserver(() => draw(node, angle));
+    const resize = new ResizeObserver(() => {
+      if (node.parentElement?.dataset.illustrating === 'true') draw(node, angle);
+    });
     resize.observe(node);
     rotate.current = () => {
       cancelAnimationFrame(frame);
@@ -102,11 +103,18 @@ export default function Formation() {
     return () => { resize.disconnect(); cancelAnimationFrame(frame); };
   }, []);
   return (
-    <figure className="formation">
+    <figure className="formation" data-illustrating={illustrating}>
       <div className="blueprint" aria-hidden="true" />
-      <canvas ref={canvas} role="img" aria-label="A tiered brass Chakravyuha with nine concentric passages" />
-      <figcaption><span>Fig. 01 &nbsp; / &nbsp; Chakravyuha</span>
-        <button onClick={() => rotate.current()}><RotateCw size={15}/> Rotate</button>
+      <Image className="hero-emblem" src="/brand/emblem.webp" alt="Chakravyuha Club emblem"
+        width={621} height={694} priority sizes="(max-width: 767px) 72vw, 38vw" />
+      <canvas width={720} height={720} ref={canvas} role="img" aria-label="Illustration of a nine-ring maze" />
+      <figcaption>
+        {illustrating
+          ? <button onClick={() => setIllustrating(false)}>Show emblem</button>
+          : <span>Club emblem</span>}
+        <button onClick={() => { setIllustrating(true); rotate.current(); }}>
+          <RotateCw size={15}/> Rotate formation
+        </button>
       </figcaption>
     </figure>
   );
