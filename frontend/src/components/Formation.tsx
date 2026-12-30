@@ -12,8 +12,13 @@ function draw(canvas: HTMLCanvasElement, angle: number) {
   if (!ctx) return;
   const size = Math.min(1440, Math.ceil(canvas.clientWidth * Math.min(devicePixelRatio, 2)));
   if (!size) return;
-  canvas.width = size;
-  canvas.height = size;
+  if (canvas.width !== size || canvas.height !== size) {
+    canvas.width = size;
+    canvas.height = size;
+  } else {
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, size, size);
+  }
   const scale = size / 720;
   ctx.setTransform(scale, 0, 0, scale, size / 2, size * .536);
   ctx.rotate(-.23);

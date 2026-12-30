@@ -1182,14 +1182,15 @@ export default function SuperAdminPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="desk control mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* Title Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
+      <div className="masthead flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
         <div>
+          <p className="route-label">Administration</p>
           <h1 className="text-2xl font-bold tracking-tight text-white font-serif flex items-center gap-2">
             <ShieldCheck className="h-6.5 w-6.5 text-[#d4af37]" />
-            Super Admin Control Center
+            Super Admin <em>Control Center</em>
           </h1>
           <p className="text-xs text-zinc-500">
             Complete platform oversight: detailed student tracking, sheet controls, and messaging gateways.
@@ -1198,7 +1199,7 @@ export default function SuperAdminPage() {
       </div>
 
       {/* Tabs Row */}
-      <div className="flex border-b border-zinc-900 bg-zinc-950/40 p-1 rounded-lg flex-wrap gap-1 border border-[#8c7030]/15 overflow-x-auto">
+      <div className="control-tabs" role="group" aria-label="Administration sections">
         <button
           aria-pressed={activeTab === 'analytics'} onClick={() => setActiveTab('analytics')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
@@ -1300,9 +1301,9 @@ export default function SuperAdminPage() {
       
       {/* 1. ANALYTICS TAB */}
       {activeTab === 'analytics' && analytics && (
-        <div className="space-y-8">
+        <div className="report space-y-8">
           {/* Key Aggregates Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="measures grid grid-cols-1 md:grid-cols-3 gap-6">
             
             {/* Registered Solvers */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-5 glass-panel flex items-center justify-between">
@@ -1346,7 +1347,7 @@ export default function SuperAdminPage() {
 
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="report-grid grid grid-cols-1 lg:grid-cols-2 gap-8">
             
             {/* Topic-Wise Solve Rates */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">

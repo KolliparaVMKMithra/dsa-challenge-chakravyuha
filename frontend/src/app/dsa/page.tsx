@@ -195,7 +195,7 @@ export default function DsaSheet() {
   })).filter(topic => topic.problems.length);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="desk practice mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* CodeChef Weekly Challenge Banner (Mandatory - impossible to miss) */}
       {codechef && codechef.contest && (
@@ -284,11 +284,12 @@ export default function DsaSheet() {
       )}
 
       {/* Sheet Summary */}
-      <div className="flex items-center justify-between border-b border-[#8c7030]/20 pb-4">
+      <div className="masthead flex items-center justify-between border-b border-[#8c7030]/20 pb-4">
         <div>
+          <p className="route-label">Problem library</p>
           <h1 className="text-2xl font-bold tracking-tight text-white font-serif flex items-center gap-2">
             <ClipboardList className="h-6 w-6 text-[#d4af37]" />
-            DSA Challenge Sheet
+            DSA <em>Challenge Sheet</em>
           </h1>
           <p className="text-xs text-zinc-500">
              {topics.length > 0 && topics.every(topic => topic.total_count === 6 &&
@@ -308,7 +309,7 @@ export default function DsaSheet() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="sheet-filter flex flex-wrap items-center gap-4">
         <input type="search" aria-label="Search topics and problems"
           value={query} onChange={event => setQuery(event.target.value)}
           placeholder="Search topics and problems" className="flex-1 basis-60 px-4 text-sm" />
@@ -319,9 +320,22 @@ export default function DsaSheet() {
       </div>
       {visibleTopics.length === 0 && <p role="status">No matching problems.</p>}
       {/* Topic Sheets List */}
-      <div className="space-y-8">
+      <div className="problem-layout">
+        {visibleTopics.length > 0 && (
+          <nav aria-label="Topic index" className="topic-index">
+            <p className="route-label">Topics</p>
+            {visibleTopics.map((topic, i) => (
+              <a key={topic.name} href={'#topic-' + encodeURIComponent(topic.name)}>
+                <span>{String(i + 1).padStart(2, '0')}</span>
+                {topic.name}
+                <small>{topic.solved_count}/{topic.total_count}</small>
+              </a>
+            ))}
+          </nav>
+        )}
+        <div className="topic-list">
         {visibleTopics.map(topic => (
-          <div key={topic.name} className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-6 shadow-md glass-panel space-y-4">
+          <div key={topic.name} id={'topic-' + topic.name} className="topic-block space-y-4">
             
             {/* Topic Header & Progress */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-900 pb-3">
@@ -433,6 +447,7 @@ export default function DsaSheet() {
             
           </div>
         ))}
+        </div>
       </div>
 
       {/* Solution Submission Drawer Modal Overlay */}

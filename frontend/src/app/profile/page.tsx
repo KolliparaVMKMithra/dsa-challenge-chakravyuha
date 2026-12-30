@@ -162,25 +162,25 @@ export default function Profile() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white py-12 px-4 sm:px-6 lg:px-8 relative">
+    <div className="member-page min-h-screen bg-black text-white py-12 px-4 sm:px-6 lg:px-8 relative">
       {/* Background glow */}
 
 
-      <div className="max-w-4xl mx-auto space-y-8 relative z-10">
+      <div className="desk member-file">
         
         {/* Banner Card */}
-        <div className="relative rounded-xl border border-[#8c7030]/25 bg-gradient-to-r from-zinc-950 via-zinc-950 to-[#8c7030]/10 p-8 overflow-hidden shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="file-cover">
           <div className="flex flex-col md:flex-row items-center gap-6 text-center md:text-left">
-            <div className="h-20 w-20 rounded-full border-2 border-[#d4af37] bg-zinc-900 flex items-center justify-center shadow-lg gold-border-glow flex-shrink-0">
-              <User className="h-10 w-10 text-[#d4af37]" />
+            <div className="monogram" aria-hidden="true">
+              {profile.name.slice(0, 1)}
             </div>
             <div className="space-y-1.5">
-              <div className="flex items-center justify-center md:justify-start gap-2.5">
+              <div className="file-name flex items-center justify-center md:justify-start gap-2.5">
                 <h1 className="text-2xl font-bold font-serif tracking-wide text-white">
                   {profile.name}
                 </h1>
                 {profile.streak !== undefined && profile.streak > 0 && (
-                  <span className="flex items-center gap-1 bg-amber-950/40 text-[#d4af37] px-2.5 py-0.5 rounded-full text-xs font-bold border border-[#d4af37]/35">
+                  <span className="flex items-center gap-1 review-streak bg-amber-950/40 text-[#d4af37] px-2.5 py-0.5 rounded-full text-xs font-bold border border-[#d4af37]/35">
                     <Sparkles className="h-3 w-3" />
                     Streak: {profile.streak} Days
                   </span>
@@ -192,7 +192,7 @@ export default function Profile() {
             </div>
           </div>
           
-          <div className="bg-zinc-950/80 border border-zinc-800 rounded-xl px-6 py-4 text-center shadow-md min-w-[150px]">
+          <div className="registration-total">
             <span className="block text-2xl font-bold text-[#d4af37]">
               {profile.is_admin ? '∞' : profile.registered_events.length}
             </span>
@@ -203,10 +203,10 @@ export default function Profile() {
         </div>
 
         {/* Profile Details & Registered Events Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="file-columns">
           
           {/* Left: General Stats / Profile Info (5 Cols) */}
-          <div className="min-w-0 lg:col-span-5 rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-none  space-y-6">
+          <div className="file-data space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-y-2 border-b border-zinc-900 pb-3">
               <h2 className="text-sm font-extrabold uppercase tracking-widest text-[#c5a059] flex items-center gap-2">
                 <User className="h-4 w-4 text-[#d4af37]" /> Profile Credentials
@@ -266,7 +266,7 @@ export default function Profile() {
           </div>
 
           {/* Right: Registered Events List (7 Cols) */}
-          <div className="min-w-0 lg:col-span-7 rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-none  space-y-6">
+          <div className="file-events space-y-6">
             <h2 className="text-sm font-extrabold uppercase tracking-widest text-[#c5a059] border-b border-zinc-900 pb-3 flex items-center gap-2">
               <Trophy className="h-4 w-4 text-[#d4af37]" /> Registered Events
             </h2>

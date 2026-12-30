@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trophy, Calendar, Sparkles, CheckCircle2, ChevronRight, Loader2, ShieldAlert, X, User, Mail, Phone, BookOpen, AlertCircle, Download } from 'lucide-react';
@@ -907,15 +908,16 @@ export default function Events() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white py-12 px-4 sm:px-6 lg:px-8 relative">
+    <div className="event-page min-h-screen bg-black text-white py-12 px-4 sm:px-6 lg:px-8 relative">
 
 
-      <div className="max-w-5xl mx-auto space-y-10 relative z-10">
+      <div className="desk event-desk">
 
         {/* Header */}
-        <div className="space-y-2 border-b border-zinc-900 pb-5">
+        <div className="masthead space-y-2 border-b border-zinc-900 pb-5">
+          <p className="route-label">Calendar</p>
           <h1 className="text-3xl font-extrabold font-serif text-white tracking-wide flex items-center gap-3">
-            <Trophy className="h-8 w-8 text-[#d4af37]" /> Club Events Arena
+            <Trophy className="h-8 w-8 text-[#d4af37]" /> Club <em>Events Arena</em>
           </h1>
           <p className="text-sm text-zinc-400 font-medium">
             Discover, register, and enter active event dashboards and challenges conducted by Chakravyuha.
@@ -934,8 +936,8 @@ export default function Events() {
         )}
 
         {/* Events Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {events.map((event) => {
+        <div className="event-ledger">
+          {events.map((event, index) => {
             const isYukti = event.name.toUpperCase().includes('YUKTI');
             const isSih = event.name.toUpperCase().includes('SMART INDIA HACKATHON');
             const isOrientation = event.year_restricted === 1;
@@ -946,18 +948,22 @@ export default function Events() {
               <div
                 key={event.id}
                 onClick={isSih ? (event.is_registered ? () => router.push('/events/sih-dashboard') : (!registrationClosed ? () => openSihModal() : undefined)) : undefined}
-                className="rounded-xl border border-zinc-900 bg-zinc-950/40 backdrop-blur-md p-6 shadow-none flex flex-col justify-between hover:border-[#8c7030]/30 transition group relative overflow-hidden"
+                className="event-entry"
                 style={{ cursor: isSih && (event.is_registered || !registrationClosed) ? 'pointer' : 'default' }}
               >
-                {!isUpcoming && (
-                  <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-[#d4af37] to-[#8c7030]" />
-                )}
-                {isSih && (
-                  <div
-                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-xl"
-                    style={{ boxShadow: 'inset 0 0 0 1.5px rgba(212,175,55,0.25), inset 0 0 32px rgba(212,175,55,0.04)' }}
-                  />
-                )}
+                <div className="event-print">
+                  <Image src={isSih ? '/DSC07025.JPG' : isYukti ? '/DSC01551.JPG' : '/DSC07187.JPG.jpeg'}
+                    fill sizes="(max-width: 760px) 88vw, 240px" alt="" />
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                </div>
+
+
+
+
+
+
+
+
 
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-4">
@@ -992,7 +998,7 @@ export default function Events() {
                 </div>
 
                 {/* Footer */}
-                <div className="mt-8 pt-4 border-t border-zinc-900/60 flex items-center justify-between gap-4">
+                <div className="event-tools">
                   <div className="flex items-center gap-2 text-xs text-zinc-500 font-medium">
                     <Calendar className="h-4 w-4 text-[#d4af37]" />
                     {isYukti ? 'Live Active Session' : isSih ? '29 Aug 2026 — Internal Hackathon' : 'Orientation / TBD'}

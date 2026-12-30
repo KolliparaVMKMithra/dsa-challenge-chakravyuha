@@ -577,7 +577,7 @@ export default function Home() {
       <section className="club-totals">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            
+
             <div className="space-y-1.5">
               <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
               <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
@@ -1374,13 +1374,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Symmetrical Vertical line separator (only visible on lg screens) */}
-          <div className="hidden lg:flex lg:col-span-1 justify-center h-96 relative">
-            <div className="w-[1px] glowing-portal-line h-full"></div>
-          </div>
-
-          {/* Right Column: Tabbed Auth Card */}
-          <div className="lg:col-span-5 flex flex-col justify-center w-full">
+          <div className="lg:col-span-6 w-full">
             <div className="club-auth relative w-full p-5 sm:p-8">
               
               {/* Tab Selector */}
@@ -1480,7 +1474,7 @@ export default function Home() {
 
               {/* REGISTER FORM */}
               {activeTab === 'register' && (
-                <form onSubmit={handleRegister} className="space-y-4">
+                <form onSubmit={handleRegister} className="join-form">
                   <div>
                     <label htmlFor="full-name" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Full Name *

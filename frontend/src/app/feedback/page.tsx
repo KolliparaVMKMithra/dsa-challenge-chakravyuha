@@ -212,11 +212,12 @@ export default function FeedbackPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-black text-white">
-      <div className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="response-page flex min-h-screen flex-col bg-black text-white">
+      <div className="desk questionnaire">
         
         {/* Banner Card */}
-        <div className="rounded-lg border border-[#8c7030]/25 bg-gradient-to-r from-[#8c7030]/10 to-zinc-950/80 p-6 mb-8 glass-panel shadow-md">
+        <div className="questionnaire-intro">
+          <p className="route-label">Member feedback</p>
           <div className="flex items-center gap-3.5 mb-2">
             <ClipboardCheck className="h-6 w-6 text-[#d4af37]" />
             <h1 className="text-xl font-serif font-bold text-white uppercase tracking-wide">Daily Challenge & Event Feedback</h1>
@@ -237,6 +238,11 @@ export default function FeedbackPage() {
               </div>
             </div>
           )}
+          {!success && <nav aria-label="Survey sections">
+            <a href="#experience">01 &nbsp; Event experience</a>
+            <a href="#concepts">02 &nbsp; DSA concepts</a>
+            <a href="#platform">03 &nbsp; Platform &amp; outreach</a>
+          </nav>}
         </div>
 
         {error && (
@@ -264,7 +270,7 @@ export default function FeedbackPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             
             {/* Section 1: Event Experience */}
-            <div className="rounded-lg border border-zinc-900 bg-zinc-950/45 p-6 space-y-6">
+          <div id="experience" className="survey-part space-y-6">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
                 <Terminal className="h-4.5 w-4.5" />
                 Section 1: Event Experience & Satisfaction
@@ -328,7 +334,7 @@ export default function FeedbackPage() {
             </div>
 
             {/* Section 2: DSA Concepts & Learning */}
-            <div className="rounded-lg border border-zinc-900 bg-zinc-950/45 p-6 space-y-6">
+          <div id="concepts" className="survey-part space-y-6">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
                 <Terminal className="h-4.5 w-4.5" />
                 Section 2: DSA Understanding & AI Assistance
@@ -379,7 +385,7 @@ export default function FeedbackPage() {
             </div>
 
             {/* Section 3: Platform & Future Outreach */}
-            <div className="rounded-lg border border-zinc-900 bg-zinc-950/45 p-6 space-y-6">
+          <div id="platform" className="survey-part space-y-6">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] border-b border-zinc-900 pb-2 flex items-center gap-2">
                 <Terminal className="h-4.5 w-4.5" />
                 Section 3: Platform Experience & Future Events

@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import '@/app/globals.css';
 import './system.css';
 import './club.css';
+import './workspace.css';
 import Header from '@/components/Header';
 
 const geist = localFont({ src: './fonts/GeistVF.woff', variable: '--club-sans', weight: '100 900' });
@@ -26,7 +27,7 @@ export default function RootLayout({
         <main id="content" tabIndex={-1} className="min-w-0 flex-1">
           {children}
         </main>
-        <footer className="w-full py-6 text-center border-t border-[#8c7030]/15 bg-black/40 text-xs text-zinc-500 font-medium">
+        <footer className="py-6 text-center border-t border-[#8c7030]/15 bg-black/40 text-xs text-zinc-500 font-medium">
           <p>© 2026 Chakravyuha Club. All Rights Reserved. Prepared for Battle.</p>
         </footer>
       </body>

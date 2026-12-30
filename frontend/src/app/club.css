@@ -112,6 +112,17 @@
 .club-auth { border-top:3px solid var(--gold); background:var(--panel) }
 #membership .grid.lg\:grid-cols-12 { align-items:start }
 #membership .club-auth input,#membership .club-auth select { min-height:48px; border-radius:2px }
+.join-form { display:grid; gap:18px 16px }
+.join-form > * { min-width:0 }
+#membership .club-auth button[aria-pressed] { padding:12px 0; border-radius:0; min-height:44px; font-size:14px; letter-spacing:.01em }
+#membership .club-auth label { font-weight:550; text-transform:none; font-size:14px; letter-spacing:0; color:var(--ink) }
+@media(min-width:640px) {
+  .join-form { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .join-form > :is(.grid,button,div:has(#roll-number),div:has(#phone)) { grid-column:1/-1 }
+}
+@media(min-width:1024px) and (min-height:760px) {
+  #membership > div > :first-child { position:sticky; top:130px }
+}
 #portal,#join-club { scroll-margin:18vh }
 @media(prefers-reduced-motion:no-preference) {
   @supports(animation-timeline:view()) {

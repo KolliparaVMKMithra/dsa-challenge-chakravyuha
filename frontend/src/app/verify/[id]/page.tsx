@@ -51,10 +51,11 @@ export default function VerificationPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-[#8c7030]/25 bg-gradient-to-b from-[#8c7030]/10 to-zinc-950/90 p-8 shadow-2xl glass-panel relative overflow-hidden animate-fade-in">
+            <div className="credential rounded-lg border border-[#8c7030]/25 bg-gradient-to-b from-[#8c7030]/10 to-zinc-950/90 p-8 shadow-2xl glass-panel relative overflow-hidden animate-fade-in">
               {/* Background watermark icon */}
               <Award className="absolute -right-10 -bottom-10 h-44 w-44 text-[#d4af37]/5 pointer-events-none" />
 
+              <p className="route-label">Chakravyuha / Amrita Amaravati</p>
               <div className="text-center space-y-4">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-2">
                   <CheckCircle2 className="h-4.5 w-4.5" />

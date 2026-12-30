@@ -199,37 +199,41 @@ export default function Dashboard() {
 
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="desk overview mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* Header Widget */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
+      <div className="masthead flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
         <div>
+          <p className="route-label">Member overview</p>
           <h1 className="text-2xl font-bold tracking-tight text-white font-serif flex items-center gap-2">
-            Warrior Dashboard
+            Warrior <em>Dashboard</em>
             <Sparkles className="h-5 w-5 text-[#d4af37] animate-pulse" />
           </h1>
           <p className="text-xs text-zinc-500">
             Welcome back, <span className="font-semibold text-white">{student.name}</span>. Maintain your streak and sharpen your weapons.
           </p>
         </div>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="flex items-center gap-2 rounded border border-[#8c7030]/30 bg-zinc-900/60 px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? 'Refreshing...' : 'Sync Progress'}
-        </button>
+        <div className="flex flex-wrap items-center gap-4">
+          <a className="pass-link" href="#attendance-pass">Attendance QR</a>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="flex items-center gap-2 rounded border border-[#8c7030]/30 bg-zinc-900/60 px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Sync Progress'}
+          </button>
+        </div>
       </div>
 
       {/* Grid of Contents */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="overview-grid">
         
         {/* Left Column: Profile Card & QR Code */}
-        <div className="space-y-8">
+        <div className="member-column">
           
           {/* Warrior Profile Card */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center text-center relative overflow-hidden">
+          <div className="member-name rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center text-center relative overflow-hidden">
             <div className="absolute top-0 right-0 bg-[#d4af37] text-black font-bold text-xs uppercase px-3 py-1 rounded-bl">
               Active Warrior
             </div>
@@ -259,7 +263,7 @@ export default function Dashboard() {
           </div>
 
           {/* QR Code Attendance Badge */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center text-center">
+          <div id="attendance-pass" tabIndex={-1} className="qr-pass rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center text-center">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 flex items-center gap-1.5">
               <QrCode className="h-4 w-4 text-[#d4af37]" />
               Attendance QR Code
@@ -333,10 +337,10 @@ export default function Dashboard() {
         </div>
 
         {/* Center & Right Column: Analytics & Progress & History */}
-        <div className="lg:col-span-2 space-y-8">
+        <div className="performance">
           
           {/* Tab Toggle Navigation */}
-          <div className="flex border-b border-[#8c7030]/20 pb-px mb-6">
+          <div className="switch-view flex border-b border-[#8c7030]/20 pb-px mb-6">
             <button
               onClick={() => setActiveTab('stats')}
               className={`pb-4 text-xs font-bold uppercase tracking-wider border-b-2 px-4 transition-all focus:outline-none ${
@@ -365,7 +369,7 @@ export default function Dashboard() {
           {activeTab === 'stats' ? (
             <>
               {/* Stats Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="measures grid grid-cols-1 sm:grid-cols-3 gap-4">
             
             {/* Stat 1: Solved Problems */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/50 p-5 glass-panel flex items-center justify-between">
@@ -409,7 +413,15 @@ export default function Dashboard() {
           </div>
 
           {/* Difficulty Progression Breakdown */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
+          <div className="distribution rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
+                <div className="progress-dial" aria-hidden="true">
+                  <svg viewBox="0 0 120 120" fill="none" strokeWidth="8">
+                    <circle cx="60" cy="60" r="52" stroke="var(--rule)"/>
+                    <circle cx="60" cy="60" r="52" stroke="var(--gold)" pathLength="100"
+                      strokeDasharray={stats.completion_percentage + ' 100'} transform="rotate(-90 60 60)"/>
+                  </svg>
+                  <strong>{stats.solved_count}<span> / {stats.total_problems}</span></strong>
+                </div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#d4af37]" />
               Difficulty Solve Distribution
@@ -471,7 +483,7 @@ export default function Dashboard() {
           </div>
 
           {/* History Sections Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="history grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Attendance Logs */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
@@ -539,7 +551,7 @@ export default function Dashboard() {
           </div>
           </>
           ) : (
-            <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
+            <div className="standings rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
                 <Trophy className="h-4.5 w-4.5 text-[#d4af37]" />
                 Global Solver Rankings
@@ -575,11 +587,15 @@ export default function Dashboard() {
                         </thead>
                         <tbody className="divide-y divide-zinc-900/50 text-xs">
                           {paginatedLeaderboard.map((row) => {
-                            const isMe = row.roll_number === student.roll_number;
+                            const isMe = !!student.roll_number && row.roll_number === student.roll_number;
                             return (
                               <tr 
                                 key={row.id} 
                                 className={`transition-colors hover:bg-zinc-900/20 cursor-pointer ${isMe ? 'bg-[#d4af37]/5 border-y border-[#d4af37]/25' : ''}`}
+                                tabIndex={0}
+                                onKeyDown={event => {
+                                  if (event.key === 'Enter') handleLeaderboardStudentClick(row.id);
+                                }}
                                 onClick={() => handleLeaderboardStudentClick(row.id)}
                               >
                                 <td className="py-3 px-4 text-center font-bold">

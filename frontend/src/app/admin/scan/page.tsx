@@ -413,11 +413,12 @@ export default function QrScannerPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="desk scanner mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* Title Widget */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
+      <div className="masthead flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
         <div>
+          <p className="route-label">Attendance desk</p>
           <h1 className="text-2xl font-bold tracking-tight text-white font-serif flex items-center gap-2">
             <QrCode className="h-6 w-6 text-[#d4af37]" />
             Attendance Marker Scanner
@@ -428,7 +429,7 @@ export default function QrScannerPage() {
         </div>
 
         {/* Session / Event Selector */}
-        <div className="flex flex-col sm:flex-row items-end gap-4">
+        <div className="scan-options flex flex-col sm:flex-row items-end gap-4">
           <div className="flex flex-col">
             <span className="text-xs text-zinc-500 font-bold uppercase tracking-wider mb-1">Attendance Type</span>
             <select
@@ -488,18 +489,18 @@ export default function QrScannerPage() {
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="scan-columns grid grid-cols-1 lg:grid-cols-12 gap-8">
         
         {/* Left Column: QR Code webcam scanner container (L: 5 cols) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center">
+          <div className="camera rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 w-full text-center flex items-center justify-center gap-2">
               <ClipboardCheck className="h-4.5 w-4.5 text-[#d4af37]" />
               Battlefield Scanner
             </h2>
             
             {/* Webcam Window Panel */}
-            <div className="relative w-full aspect-square max-w-[320px] rounded-lg border-2 border-dashed border-zinc-800 bg-black flex items-center justify-center overflow-hidden mb-6">
+            <div className="finder relative w-full aspect-square max-w-[320px] rounded-lg border-2 border-dashed border-zinc-800 bg-black flex items-center justify-center overflow-hidden mb-6">
               
               {isScanning ? (
                 <div id="scanner-container" className="w-full h-full object-cover"></div>
@@ -596,7 +597,7 @@ export default function QrScannerPage() {
         <div className="lg:col-span-7 space-y-6">
           
           {/* Styled Excel Report Exporter */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
+          <div className="exports rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-2">
               <FileSpreadsheet className="h-4.5 w-4.5 text-[#d4af37]" />
               Export Attendance Reports
@@ -632,7 +633,7 @@ export default function QrScannerPage() {
           </div>
 
           {/* Today's Check-ins Roster */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
+          <div className="attendance-log rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
             <div className="flex items-center justify-between border-b border-zinc-900 pb-3 mb-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-2">
                 <Users className="h-4.5 w-4.5 text-[#d4af37]" />

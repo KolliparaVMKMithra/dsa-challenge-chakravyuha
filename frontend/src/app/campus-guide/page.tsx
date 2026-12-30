@@ -57,16 +57,16 @@ export default function CampusGuide() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0b0b0c] text-zinc-100 tech-dot-grid relative pb-20">
+    <div className="guide">
       
       {/* Symmetrical Hero / Event Banner */}
-      <div className="relative overflow-hidden border-b border-[#8c7030]/20 bg-zinc-950/60 py-16 sm:py-24">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#d4af37]/5 via-transparent to-transparent"></div>
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center relative z-10 space-y-6">
+      <div className="guide-heading">
+
+        <div className="desk space-y-6">
           
           <Link 
             href={isLoggedIn ? "/dashboard" : "/"}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-zinc-800 bg-zinc-900/80 text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
+            className="guide-return inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-zinc-800 bg-zinc-900/80 text-xs font-semibold text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#d4af37]" />
             {isLoggedIn ? "Back to Dashboard" : "Back to Home"}
@@ -86,7 +86,7 @@ export default function CampusGuide() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-16">
+      <div className="desk space-y-16">
         
         {/* SECTION 1: AWARD WINNING PORTALS */}
         <div className="space-y-8">
@@ -98,12 +98,13 @@ export default function CampusGuide() {
             <p className="text-xs text-zinc-400 mt-1">Sleek guidelines & digital platforms built by code warriors to help newcomers settle in.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="guide-index">
             {studentProjects.map((proj, idx) => (
               <div 
                 key={idx} 
-                className={`flex flex-col justify-between rounded-xl border bg-gradient-to-b ${proj.color} p-6 transition-all hover:scale-[1.02] hover:-translate-y-1 shadow-lg ${proj.borderColor}`}
+                className="guide-row"
               >
+                <span className="guide-number">0{idx + 1}</span>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${proj.badgeColor}`}>
