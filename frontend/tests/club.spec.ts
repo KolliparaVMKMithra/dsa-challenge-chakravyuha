@@ -98,14 +98,10 @@ test('super admin can switch workspaces', async ({ page }) => {
   }
 });
 
-test('formation, archive and team directory work with reduced motion', async ({ page }) => {
+test('the emblem stays still with reduced motion and the archive and team remain accessible', async ({ page }) => {
   await page.goto('/');
-  const canvas = page.locator('.formation canvas');
-  const snapshot = () => canvas.evaluate(node => (node as HTMLCanvasElement).toDataURL().length);
-  await expect.poll(() => canvas.evaluate(node => (node as HTMLCanvasElement).width)).toBeGreaterThan(300);
-  const initial = await snapshot();
-  await page.getByRole('button', { name: 'Rotate' }).click();
-  await expect.poll(snapshot).not.toBe(initial);
+  await page.evaluate(() => window.scrollTo(0, 160));
+  await expect(page.locator('.hero-emblem')).toHaveCSS('transform', 'none');
   const photo = page.locator('.gallery-spread button').last();
   await photo.click();
   await expect(photo).toHaveAttribute('aria-pressed', 'true');
@@ -142,16 +138,31 @@ test('topic navigation moves to the selected group', async ({ page }) => {
   await expect(page.locator('.topic-block').last()).toBeInViewport();
 });
 
-test('official branding is the default and the formation is optional', async ({ page }) => {
+test('only the official emblem responds to scroll, with no rotation controls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const emblem = page.getByAltText('Chakravyuha Club emblem');
+  const brand = page.locator('.club-mark img');
   await expect(emblem).toBeVisible();
-  await expect(page.locator('.club-mark img')).toHaveAttribute('src', '/brand/horizontal.webp');
-  await expect(page.locator('.formation canvas')).toBeHidden();
-  await page.getByRole('button', { name: 'Rotate formation' }).click();
-  await expect(page.locator('.formation canvas')).toBeVisible();
-  await page.getByRole('button', { name: 'Show emblem' }).click();
-  await expect(emblem).toBeVisible();
+  await expect(emblem).toHaveAttribute('src', /emblem\.webp/);
+  await expect(brand).toHaveAttribute('src', '/brand/horizontal.webp');
+  await expect(page.locator('.club-intro canvas')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /rotate|show emblem/i })).toHaveCount(0);
+
+  const move = (top: number) => page.evaluate(y => {
+    window.scrollTo({ top: y, behavior: 'instant' });
+  }, top);
+  const angle = () => emblem.evaluate(node => {
+    const matrix = new DOMMatrix(getComputedStyle(node).transform);
+    return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+  });
+  await move(150);
+  await expect.poll(angle).toBeCloseTo(48, 2);
+  await expect(brand).toHaveCSS('transform', 'none');
+  await move(50);
+  await expect.poll(angle).toBeCloseTo(16, 2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(emblem).toHaveCSS('transform', 'none');
 });
 
 test('theme survives mobile navigation, reload and browser storage restoration', async ({ page }) => {
