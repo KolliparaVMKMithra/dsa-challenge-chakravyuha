@@ -79,7 +79,7 @@ class ProblemResponse(ProblemBase):
 
 class SubmissionCreate(BaseModel):
     problem_id: int
-    submission_link: str
+    submission_link: str = Field(max_length=500)
 
     @field_validator("submission_link")
     @classmethod
@@ -116,9 +116,14 @@ class AttendanceResponse(BaseModel):
         from_attributes = True
 
 class CodeChefContestCreate(BaseModel):
-    week_number: int
-    contest_link: str
+    week_number: int = Field(ge=1)
+    contest_link: str = Field(max_length=500)
     deadline: datetime.datetime
+
+    @field_validator("deadline")
+    @classmethod
+    def utc_deadline(cls, v):
+        return v.astimezone(datetime.timezone.utc).replace(tzinfo=None) if v.tzinfo else v
 
     @field_validator("contest_link")
     @classmethod
@@ -236,7 +241,19 @@ class SIHTeamRegistration(BaseModel):
     team_name: str = Field(..., min_length=2, max_length=100)
     leader: SIHTeamMemberCreate
     members: list[SIHTeamMemberCreate]
-    room_number: Optional[str] = None
+    room_number: Optional[str] = Field(None, max_length=20)
+
+    @field_validator("members")
+    @classmethod
+    def unique_members(cls, members, info):
+        people = members + ([info.data["leader"]] if "leader" in info.data else [])
+        seen = set()
+        for person in people:
+            addresses = {person.college_email.strip().lower(), person.personal_email.strip().lower()}
+            if addresses & seen:
+                raise ValueError("Each person must use distinct email addresses")
+            seen.update(addresses)
+        return members
 
     class Config:
         from_attributes = True

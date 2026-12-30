@@ -1,3 +1,4 @@
+from backend.progress import active_solve, current_streak, rankings
 from backend.routes.auth import generate_qr_base64
 import datetime
 import os
@@ -28,10 +29,10 @@ def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_curren
     session = payload.get("session", "forenoon")
     event_id = payload.get("event_id")
     
-    if not qr_key:
+    if not isinstance(qr_key, str) or not qr_key:
         raise HTTPException(status_code=400, detail="qr_key is required")
         
-    student = db.query(Student).filter(Student.qr_key == qr_key).first()
+    student = db.query(Student).filter(Student.qr_key == qr_key, Student.is_admin.is_(False)).with_for_update().first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found with this QR code")
         
@@ -42,7 +43,12 @@ def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_curren
         except ValueError:
             pass
 
+    if event_id is None and session not in ("forenoon", "afternoon"):
+        raise HTTPException(400, "Invalid attendance session.")
     if event_id is not None:
+        if not str(event_id).isascii() or not str(event_id).isdigit() or len(str(event_id)) > 9:
+            raise HTTPException(400, "Invalid event identifier.")
+        event_id = int(event_id)
         event = db.query(Event).filter(Event.id == event_id).first()
         if not event:
             raise HTTPException(status_code=404, detail="Event not found.")
@@ -327,17 +333,17 @@ def get_students_directory(
     if year:
         query = query.filter(Student.year == year)
         
-    students = query.order_by(Student.roll_number).all()
+    students = query.order_by(Student.roll_number, Student.id).all()
+    solved_by_id = dict(db.query(Submission.student_id, func.count(Submission.id))
+                        .filter(active_solve()).group_by(Submission.student_id).all())
+    streaks = dict(db.query(Student.id, current_streak()).all())
     
     result = []
     # Fetch problem count for percentage calculations
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
     
     for s in students:
-        solved_count = db.query(func.count(Submission.id)).filter(
-            Submission.student_id == s.id,
-            Submission.solved == True
-        ).scalar() or 0
+        solved_count = solved_by_id.get(s.id, 0)
         
         attendance_count = db.query(func.count(Attendance.id)).filter(Attendance.student_id == s.id).scalar() or 0
         
@@ -349,7 +355,7 @@ def get_students_directory(
             "phone": s.phone_number,
             "branch": s.branch,
             "year": s.year,
-            "streak": s.streak_count,
+            "streak": streaks[s.id],
             "solved": solved_count,
             "total_problems": total_problems,
             "percentage": round(solved_count / total_problems * 100, 1) if total_problems > 0 else 0,
@@ -380,7 +386,10 @@ def export_students_directory(
     if year:
         query = query.filter(Student.year == year)
         
-    students = query.order_by(Student.roll_number).all()
+    students = query.order_by(Student.roll_number, Student.id).all()
+    solved_by_id = dict(db.query(Submission.student_id, func.count(Submission.id))
+                        .filter(active_solve()).group_by(Submission.student_id).all())
+    streaks = dict(db.query(Student.id, current_streak()).all())
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
     
     wb = openpyxl.Workbook()
@@ -416,10 +425,7 @@ def export_students_directory(
         cell.border = thin_border
         
     for s in students:
-        solved_count = db.query(func.count(Submission.id)).filter(
-            Submission.student_id == s.id,
-            Submission.solved == True
-        ).scalar() or 0
+        solved_count = solved_by_id.get(s.id, 0)
         
         forenoon_count = db.query(func.count(Attendance.id)).filter(
             Attendance.student_id == s.id,
@@ -440,7 +446,7 @@ def export_students_directory(
             s.phone_number,
             s.branch,
             s.year,
-            s.streak_count,
+            streaks[s.id],
             forenoon_count,
             afternoon_count,
             solved_count,
@@ -517,7 +523,7 @@ def get_student_detail(student_id: str, current_admin: Student = Depends(get_cur
             "phone": student.phone_number,
             "branch": student.branch,
             "year": student.year,
-            "streak": student.streak_count,
+            "streak": db.query(current_streak()).filter(Student.id == student.id).scalar(),
             "qr_key": student.qr_key
         },
         "submissions": [
@@ -660,7 +666,7 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
                 
         elif filter_type == "inactive":
             # Students with 0 solved problems
-            active_sub = db.query(Submission.student_id).filter(Submission.solved == True).distinct()
+            active_sub = db.query(Submission.student_id).filter(active_solve()).distinct()
             query = query.filter(~Student.id.in_(active_sub))
             
         recipients = query.all()
@@ -696,37 +702,19 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
     
     # 2. Leaderboard (Top 10 solvers)
-    leaderboard_query = db.query(
-        Student.full_name,
-        Student.roll_number,
-        Student.branch,
-        Student.year,
-        Student.streak_count,
-        func.count(Submission.id).label("solved_count")
-    ).join(Submission, Student.id == Submission.student_id)\
-     .filter(Student.is_admin == False, Submission.solved == True)\
-     .group_by(Student.id)\
-     .order_by(func.count(Submission.id).desc(), Student.streak_count.desc())\
-     .limit(10).all()
-     
     leaderboard = [
-        {
-            "name": r[0],
-            "roll_number": r[1],
-            "branch": r[2],
-            "year": r[3],
-            "streak": r[4],
-            "solved": r[5]
-        } for r in leaderboard_query
+        {"name": r[1], "roll_number": r[2], "branch": r[3], "year": r[4],
+         "streak": r[5], "solved": r[6]}
+        for r in rankings(db).filter(Submission.id.isnot(None)).limit(10)
     ]
-    
+
     # 3. Topic-wise solve rates across the club
     # Number of students solved each topic
     topic_rates = db.query(
         Problem.topic,
         func.count(Submission.id).label("total_solved")
     ).join(Submission, Problem.id == Submission.problem_id)\
-     .filter(Submission.solved == True)\
+     .join(Student, Student.id == Submission.student_id).filter(active_solve(), Student.is_admin.is_(False))\
      .group_by(Problem.topic).all()
      
     # Active problems count per topic
@@ -739,8 +727,9 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     prob_counts = {t[0]: t[1] for t in topic_problems_count}
     
     topic_solve_stats = []
-    for topic, solved in topic_rates:
-        prob_count = prob_counts.get(topic, 0)
+    by_topic = dict(topic_rates)
+    for topic, prob_count in prob_counts.items():
+        solved = by_topic.get(topic, 0)
         max_possible_solved = total_students * prob_count if total_students > 0 else 0
         solve_rate = (solved / max_possible_solved * 100) if max_possible_solved > 0 else 0
         topic_solve_stats.append({
@@ -759,12 +748,12 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     compliance = {"week": None, "attended": 0, "missed": 0, "rate": 0}
     
     if latest_contest:
-        attended = db.query(func.count(CodeChefParticipation.id)).filter(
+        attended = db.query(func.count(CodeChefParticipation.id)).join(Student).filter(Student.is_admin.is_(False),
             CodeChefParticipation.contest_id == latest_contest.id,
             CodeChefParticipation.status == "attended"
         ).scalar() or 0
         
-        missed = total_students - attended
+        missed = total_students - attended if latest_contest.deadline < datetime.datetime.utcnow() else 0
         compliance = {
             "week": latest_contest.week_number,
             "attended": attended,
@@ -777,7 +766,7 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     attendance_trend = []
     for i in range(6, -1, -1):
         day = today - datetime.timedelta(days=i)
-        att_count = db.query(func.count(Attendance.id)).filter(Attendance.date == day).scalar() or 0
+        att_count = db.query(func.count(Attendance.student_id.distinct())).join(Student).filter(Student.is_admin.is_(False), Attendance.date == day).scalar() or 0
         attendance_trend.append({
             "date": day.strftime("%b %d"),
             "present": att_count,
@@ -1127,10 +1116,11 @@ def get_event_registrations(event_id: str, current_admin: Student = Depends(get_
         
     regs = db.query(EventRegistration).filter(EventRegistration.event_id == parsed_id).all()
     
+    streaks = dict(db.query(Student.id, current_streak()).all())
     # Pre-fetch solved counts and attendance counts to avoid N+1 database queries
     solved_counts = dict(
         db.query(Submission.student_id, func.count(Submission.id))
-        .filter(Submission.solved == True)
+        .filter(active_solve())
         .group_by(Submission.student_id).all()
     )
     
@@ -1150,7 +1140,7 @@ def get_event_registrations(event_id: str, current_admin: Student = Depends(get_
             "phone_number": r.student.phone_number,
             "branch": r.student.branch,
             "year": r.student.year,
-            "streak_count": r.student.streak_count,
+            "streak_count": streaks[student_id],
             "problems_solved": solved_counts.get(student_id, 0),
             "attendance_count": attendance_counts.get(student_id, 0),
             "registered_at": r.registered_at.isoformat() + "Z",
@@ -1305,8 +1295,8 @@ def create_sih_team_admin(
     # 5. Check all members are registered on the website
     all_college_emails = [m.college_email.lower().strip() for m in all_members]
     registered_students = db.query(Student).filter(
-        func.lower(Student.college_email).in_(all_college_emails)
-    ).all()
+        Student.is_admin.is_(False), func.lower(Student.college_email).in_(all_college_emails)
+    ).order_by(Student.id).with_for_update().all()
     registered_emails = {s.college_email.lower().strip() for s in registered_students}
 
     for m in all_members:
@@ -1347,8 +1337,7 @@ def create_sih_team_admin(
         room_number=team_data.room_number.strip() if team_data.room_number and team_data.room_number.strip() else None
     )
     db.add(team)
-    db.commit()
-    db.refresh(team)
+    db.flush()
 
     # 9. Save leader member
     leader_member = SIHTeamMember(
@@ -1381,7 +1370,7 @@ def create_sih_team_admin(
         )
         db.add(teammate)
 
-    db.commit()
+    db.flush()
 
     # 11. Auto-register all 6 members to the SIH event
     sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
@@ -1397,7 +1386,7 @@ def create_sih_team_admin(
                     event_id=sih_event.id
                 )
                 db.add(reg)
-        db.commit()
+    db.commit()
 
     # 12. Send confirmation email to every team member (same as student registration)
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
@@ -1567,8 +1556,8 @@ def update_sih_team_admin(
 
     all_college_emails = [m.college_email.lower().strip() for m in all_members]
     registered_students = db.query(Student).filter(
-        func.lower(Student.college_email).in_(all_college_emails)
-    ).all()
+        Student.is_admin.is_(False), func.lower(Student.college_email).in_(all_college_emails)
+    ).order_by(Student.id).with_for_update().all()
     registered_emails = {s.college_email.lower().strip() for s in registered_students}
 
     for m in all_members:
@@ -1633,7 +1622,7 @@ def update_sih_team_admin(
         )
         db.add(teammate)
 
-    db.commit()
+    db.flush()
 
     sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
     if sih_event:
@@ -1663,7 +1652,7 @@ def update_sih_team_admin(
                     event_id=sih_event.id
                 )
                 db.add(reg)
-        db.commit()
+    db.commit()
 
     return {"detail": "Team details updated successfully!"}
 
@@ -1915,8 +1904,8 @@ def get_sih_ps_analytics(
 def get_sih_teams_with_ps(
     ps_filter: str = "all",   # "all" | "confirmed" | "not_confirmed"
     search: str = "",
-    page: int = 1,
-    limit: int = 20,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=200),
     current_admin: Student = Depends(get_current_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -2023,8 +2012,8 @@ def delete_team_ps(
 @router.get("/sih/ps-list")
 def admin_get_ps_list(
     search: str = "",
-    page: int = 1,
-    limit: int = 50,
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=200),
     current_admin: Student = Depends(get_current_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -2152,7 +2141,7 @@ def upsert_sih_marks(
 ):
     """Create or update judging scores for a team. Payload: team_id + 10 score fields (0-10 each)."""
     team_id = payload.get("team_id")
-    if not team_id:
+    if type(team_id) is not int or team_id < 1:
         raise HTTPException(status_code=400, detail="team_id is required.")
     team = db.query(SIHTeam).filter(SIHTeam.id == team_id).first()
     if not team:
@@ -2165,8 +2154,8 @@ def upsert_sih_marks(
         "j2_scalability_impact", "j2_presentation_qa",
     ]
     for f in fields:
-        val = payload.get(f, 0)
-        if not isinstance(val, int) or val < 0 or val > 10:
+        val = payload.get(f)
+        if type(val) is not int or val < 0 or val > 10:
             raise HTTPException(status_code=400, detail=f"'{f}' must be an integer 0–10.")
 
     score = db.query(SIHJudgingScore).filter(SIHJudgingScore.team_id == team_id).first()
@@ -2205,6 +2194,9 @@ def delete_sih_marks(
     db: Session = Depends(get_db)
 ):
     """Delete judging scores for a team."""
+    score = db.query(SIHJudgingScore).filter_by(team_id=team_id).with_for_update().first()
+    if not score:
+        raise HTTPException(404, "No marks found for this team.")
     db.delete(score)
     db.commit()
     return {"detail": "Marks deleted successfully."}
@@ -2872,6 +2864,8 @@ def send_sih_participation_email(
 
     query = db.query(SIHTeamMember)
     if payload:
+        if payload.member_ids == [] or (payload.emails is not None and not any(e.strip() for e in payload.emails)):
+            raise HTTPException(400, "Empty recipient selection.")
         if payload.member_ids and len(payload.member_ids) > 0:
             query = query.filter(SIHTeamMember.id.in_(payload.member_ids))
         elif payload.emails and len(payload.emails) > 0:

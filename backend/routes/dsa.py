@@ -1,9 +1,10 @@
+from backend.progress import active_solve, current_streak, rankings
 from backend.routes.auth import generate_qr_base64
 import os
 import io
 import qrcode
 import datetime
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import Query, APIRouter, Depends, HTTPException, status, Request
 from fastapi.responses import StreamingResponse
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from sqlalchemy.orm import Session
@@ -15,6 +16,22 @@ from backend.schemas import StudentBase, SubmissionCreate, SubmissionResponse, C
 from backend.auth import get_current_active_student, get_current_user
 
 router = APIRouter(prefix="/api/dsa", tags=["dsa"])
+
+@router.get("/club-stats")
+def club_stats(db: Session = Depends(get_db)):
+    """Public aggregate counts only. Group retained SIH teams by registration month."""
+    months = {}
+    for created, in db.query(SIHTeam.created_at).order_by(SIHTeam.created_at):
+        month = created.strftime("%Y-%m")
+        months[month] = months.get(month, 0) + 1
+    return {
+        "students": db.query(Student).filter(Student.is_admin.is_(False)).count(),
+        "solves": db.query(Submission).join(Student).filter(Student.is_admin.is_(False), active_solve()).count(),
+        "teams": sum(months.values()),
+        "participants": db.query(SIHTeamMember).count(),
+        "months": months,
+    }
+
 
 @router.get("/sheet")
 def get_dsa_sheet(current_user: Student = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -87,18 +104,14 @@ def submit_solution(
                 detail=f"Incorrect submission link. The submitted link must belong to the problem '{problem.title}' (URL slug: {slug})."
             )
     
+    student = db.query(Student).filter(Student.id == current_user.id).populate_existing().with_for_update().one()
     # Check if submission already exists
     existing_sub = db.query(Submission).filter(
         Submission.student_id == current_user.id,
         Submission.problem_id == sub_data.problem_id
     ).first()
     
-    today = datetime.date.today()
-    
-    # Calculate streak
-    # Get student to update streak
-    student = db.query(Student).filter(Student.id == current_user.id).first()
-    
+    today = datetime.datetime.utcnow().date()
     if student.last_active_date is None:
         student.streak_count = 1
     else:
@@ -112,6 +125,7 @@ def submit_solution(
     student.last_active_date = today
     
     if existing_sub:
+        existing_sub.solved = True
         existing_sub.submission_link = sub_data.submission_link
         existing_sub.completed_at = datetime.datetime.utcnow()
         db.commit()
@@ -147,7 +161,7 @@ def get_codechef_contest(current_user: Student = Depends(get_current_user), db: 
     is_expired = now > contest.deadline
     
     # If no participation record and deadline passed, auto-create as 'missed'
-    if not participation and is_expired:
+    if not participation and is_expired and not current_user.is_admin:
         participation = CodeChefParticipation(
             student_id=current_user.id,
             contest_id=contest.id,
@@ -173,7 +187,8 @@ def submit_codechef_participation(
     contest_id = proof_data.get("contest_id")
     submission_proof = proof_data.get("submission_proof")
     
-    if not contest_id or not submission_proof:
+    if (type(contest_id) is not int or not isinstance(submission_proof, str)
+            or not submission_proof.startswith(("https://", "http://")) or len(submission_proof) > 500):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="contest_id and submission_proof are required"
@@ -222,14 +237,14 @@ def get_dashboard_stats(current_user: Student = Depends(get_current_user), db: S
     
     # 1. Streaks
     student = db.query(Student).filter(Student.id == student_id).first()
-    streak = student.streak_count
+    streak = db.query(current_streak()).filter(Student.id == student_id).scalar()
     
     # 2. Total solved breakdown by difficulty
     solved_difficulty = db.query(
         Problem.difficulty,
         func.count(Submission.id)
     ).join(Submission, Problem.id == Submission.problem_id)\
-     .filter(Submission.student_id == student_id, Submission.solved == True)\
+     .filter(Submission.student_id == student_id, active_solve())\
      .group_by(Problem.difficulty).all()
      
     difficulty_stats = {"Easy": 0, "Medium": 0, "Hard": 0}
@@ -284,25 +299,7 @@ def get_dashboard_stats(current_user: Student = Depends(get_current_user), db: S
 @router.get("/leaderboard")
 def get_leaderboard(db: Session = Depends(get_db)):
     """Fetches public leaderboard showing students only, ranked by solved count and streak."""
-    leaderboard_query = db.query(
-        Student.id,
-        Student.full_name,
-        Student.roll_number,
-        Student.branch,
-        Student.year,
-        Student.streak_count,
-        func.count(Submission.id).label("solved_count"),
-        func.max(Submission.completed_at).label("last_submission_time")
-    ).join(Submission, Student.id == Submission.student_id, isouter=True)\
-     .filter(Student.is_admin == False)\
-     .group_by(Student.id)\
-     .order_by(
-         func.count(Submission.id).desc(), 
-         Student.streak_count.desc(), 
-         func.max(Submission.completed_at).asc(),
-         Student.full_name.asc()
-     ).all()
-
+    leaderboard_query = rankings(db).all()
     CUTOFF_TIME = datetime.datetime(2026, 7, 10, 15, 0, 0)
     leaderboard = []
     for rank, r in enumerate(leaderboard_query, start=1):
@@ -337,7 +334,7 @@ def get_public_student_detail(student_id: str, current_user: Student = Depends(g
         Problem.topic,
         Problem.difficulty
     ).join(Problem, Submission.problem_id == Problem.id)\
-     .filter(Submission.student_id == student_id, Submission.solved == True)\
+     .filter(Submission.student_id == student_id, active_solve())\
      .order_by(Submission.completed_at.desc()).all()
      
     CUTOFF_TIME = datetime.datetime(2026, 7, 10, 15, 0, 0)
@@ -348,7 +345,7 @@ def get_public_student_detail(student_id: str, current_user: Student = Depends(g
             "roll_number": student.roll_number,
             "branch": student.branch,
             "year": student.year,
-            "streak": student.streak_count,
+            "streak": db.query(current_streak()).filter(Student.id == student.id).scalar(),
         },
         "submissions": [
             {
@@ -535,7 +532,7 @@ def get_certificate(request: Request, current_user: Student = Depends(get_curren
     draw.text((width // 2, 460), "CERTIFICATE OF COMPLETION", fill=(255, 255, 255), font=f_cert_title, anchor="mm")
     draw.text((width // 2, 540), "This is to certify that", fill=(200, 200, 200), font=f_cert_to, anchor="mm")
     draw.text((width // 2, 630), current_user.full_name.upper(), fill=gold_primary, font=f_student_name, anchor="mm")
-    draw.text((width // 2, 690), f"Roll Number: {current_user.roll_number}", fill=(180, 180, 180), font=f_student_roll, anchor="mm")
+    draw.text((width // 2, 690), f"Roll Number: {current_user.roll_number or 'Not provided'}", fill=(180, 180, 180), font=f_student_roll, anchor="mm")
     draw.text((width // 2, 770), "has successfully completed the challenges and projects of", fill=(200, 200, 200), font=f_cert_desc, anchor="mm")
     draw.text((width // 2, 850), "YUKTI - DSA & Prompt Engineering Challenge", fill=gold_primary, font=f_event_name, anchor="mm")
     draw.text((width // 2, 930), "held on 11/07/2026.", fill=(200, 200, 200), font=f_date, anchor="mm")
@@ -578,7 +575,7 @@ def get_certificate(request: Request, current_user: Student = Depends(get_curren
     img.save(stream, "PNG")
     stream.seek(0)
     
-    filename = f"Certificate_{current_user.roll_number}.png"
+    filename = f"Certificate_{current_user.roll_number or current_user.id}.png"
     return StreamingResponse(
         stream,
         media_type="image/png",
@@ -655,7 +652,7 @@ def get_my_details_for_event(current_user: Student = Depends(get_current_user), 
         "id": current_user.id,
         "full_name": current_user.full_name,
         "college_email": current_user.college_email,
-        "roll_number": current_user.roll_number or "N/A",
+        "roll_number": current_user.roll_number,
         "phone_number": current_user.phone_number,
         "branch": current_user.branch,
         "year": current_user.year,
@@ -721,6 +718,8 @@ def update_my_sih_team(
             detail="Only the Team Leader can edit the team details."
         )
 
+    if team_data.leader.college_email.strip().lower() != current_user.college_email.lower():
+        raise HTTPException(403, "Contact the club to transfer team leadership.")
     # Check team name uniqueness excluding this team
     existing_team = db.query(SIHTeam).filter(
         func.lower(SIHTeam.team_name) == func.lower(team_data.team_name.strip()),
@@ -760,8 +759,8 @@ def update_my_sih_team(
 
     all_college_emails = [m.college_email.lower().strip() for m in all_members]
     registered_students = db.query(Student).filter(
-        func.lower(Student.college_email).in_(all_college_emails)
-    ).all()
+        Student.is_admin.is_(False), func.lower(Student.college_email).in_(all_college_emails)
+    ).order_by(Student.id).with_for_update().all()
     registered_emails = {s.college_email.lower().strip() for s in registered_students}
 
     for m in all_members:
@@ -825,7 +824,7 @@ def update_my_sih_team(
         )
         db.add(teammate)
 
-    db.commit()
+    db.flush()
 
     sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
     if sih_event:
@@ -855,7 +854,7 @@ def update_my_sih_team(
                     event_id=sih_event.id
                 )
                 db.add(reg)
-        db.commit()
+    db.commit()
 
     return {"detail": "Team details updated successfully!"}
 
@@ -944,8 +943,8 @@ def register_sih_team(
 
     all_college_emails = [m.college_email.lower().strip() for m in all_members]
     registered_students = db.query(Student).filter(
-        func.lower(Student.college_email).in_(all_college_emails)
-    ).all()
+        Student.is_admin.is_(False), func.lower(Student.college_email).in_(all_college_emails)
+    ).order_by(Student.id).with_for_update().all()
     registered_emails = {s.college_email.lower().strip() for s in registered_students}
 
     for m in all_members:
@@ -979,8 +978,7 @@ def register_sih_team(
         leader_student_id=current_user.id
     )
     db.add(team)
-    db.commit()
-    db.refresh(team)
+    db.flush()
 
     # 8. Save leader member
     leader_member = SIHTeamMember(
@@ -1013,7 +1011,7 @@ def register_sih_team(
         )
         db.add(teammate)
 
-    db.commit()
+    db.flush()
 
     # 10. Auto-register all 6 team members to the SIH event
     sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
@@ -1029,7 +1027,7 @@ def register_sih_team(
                     event_id=sih_event.id
                 )
                 db.add(reg)
-        db.commit()
+    db.commit()
 
     # 11. Send a premium HTML email confirmation to EVERY team member
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
@@ -1126,10 +1124,8 @@ def register_event(
     event_id: str,
     current_user: Student = Depends(get_current_user),
     db: Session = Depends(get_db),
-    background_tasks: "BackgroundTasks" = None,
 ):
     """Registers the student for a specific event. For orientation events, enforces year restriction and sends confirmation email."""
-    from fastapi import BackgroundTasks as BT
     try:
         parsed_id = int(str(event_id).strip())
     except ValueError:
@@ -1144,6 +1140,8 @@ def register_event(
         
     if "smart india hackathon" in event.name.lower():
         raise HTTPException(400, "Use SIH team registration.")
+    if event.status == "upcoming" and "|year_restricted:" not in event.description:
+        raise HTTPException(400, "Registration is not open yet.")
     if event.status == "completed":
         raise HTTPException(status_code=400, detail="Cannot register for a completed event.")
 
@@ -1326,7 +1324,7 @@ def get_profile(current_user: Student = Depends(get_current_user), db: Session =
         "year": current_user.year,
         "is_admin": False,
         "registered_events": registered_events,
-        "streak": current_user.streak_count
+        "streak": db.query(current_streak()).filter(Student.id == current_user.id).scalar()
     }
 
 from pydantic import BaseModel
@@ -1377,8 +1375,8 @@ def update_profile(data: ProfileUpdate, current_user: Student = Depends(get_curr
 @router.get("/events/sih/ps-list")
 def get_ps_list(
     search: str = "",
-    page: int = 1,
-    limit: int = 20,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=200),
     current_user: Student = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -1472,7 +1470,7 @@ def select_ps(
         raise HTTPException(status_code=404, detail="You are not registered in any SIH team.")
 
     # Must be team leader
-    if not member.is_leader:
+    if not member.is_leader or member.team.leader_student_id != current_user.id:
         raise HTTPException(status_code=403, detail="Only the Team Leader can select the Problem Statement.")
 
     # Check if already selected (irreversible)
@@ -1541,10 +1539,10 @@ def submit_sih_feedback(
 
     for field in required_int:
         val = payload.get(field)
-        if not isinstance(val, int) or val < 1 or val > 5:
+        if type(val) is not int or val < 1 or val > 5:
             raise HTTPException(status_code=400, detail=f"'{field}' must be an integer between 1 and 5.")
     for field in required_str:
-        if not payload.get(field, "").strip():
+        if not isinstance(payload.get(field), str) or not payload[field].strip():
             raise HTTPException(status_code=400, detail=f"'{field}' is required.")
 
     fb = _SIHFeedback(
