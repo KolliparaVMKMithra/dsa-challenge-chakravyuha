@@ -16,6 +16,23 @@ interface TeamMember {
   title?: string; // optional special title shown in modal
 }
 
+const gallery = [
+  { src: '/DSC01551.JPG', category: 'Competitive Coding', title: 'High-Octane Coding Wars', description: 'Students testing their algorithms in local club battlegrounds and mock runs.' },
+  { src: '/DSC01678.JPG', category: 'Founders', title: 'Chakravyuha Founders', description: 'The builders who laid down the initial blueprints of algorithmic and coding mentorship at Amrita.' },
+  { src: '/DSC07025.JPG', category: 'Brainstorming', title: 'Hackathon Warfare Room', description: 'Cross-functional teams designing blueprints to solve national challenges for SIH.' },
+  { src: '/DSC07187.JPG.jpeg', category: 'Core Team', title: 'Chakravyuha Core Team', description: 'The elite squad coordinating sheets, contests, and hackathons for all club members.' },
+];
+
+const departments = [
+  { id: 'founders', label: 'Founders & Co-Founders' },
+  { id: 'core', label: 'Core Secretariat' },
+  { id: 'tech', label: 'Tech Leads' },
+  { id: 'design', label: 'Design Leads' },
+  { id: 'events', label: 'Events & PR Leads' },
+  { id: 'content', label: 'Content Leads' },
+  { id: 'community', label: 'Community Leads' },
+] as const;
+
 const graphMilestones = [
   {
     era: "Early 2024 (Pre-Chakravyuha)",
@@ -356,6 +373,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
 export default function Home() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
+  const [photo, setPhoto] = useState(0);
+  const slide = gallery[photo];
   const [selectedDept, setSelectedDept] = useState<'founders' | 'core' | 'tech' | 'design' | 'events' | 'content' | 'community'>('founders');
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   
@@ -393,6 +412,9 @@ export default function Home() {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
+    if (window.location.hash === '#portal') {
+      document.getElementById('portal')?.focus();
+    }
     if (window.location.hash === '#register') {
       setActiveTab('register');
       const frame = requestAnimationFrame(() => {
@@ -551,6 +573,36 @@ export default function Home() {
     <div className="club-home flex flex-col relative min-h-screen">
       
       <ClubIntro enter={scrollToAuth} />
+      {/* 4. CLUB STATS PILLARS */}
+      <section className="club-totals">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+            
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">5,000+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Problems Solved</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">10+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Hackathons Won</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">30+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Rankings Placed</span>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+
 
       {/* 2. ABOUT THE CLUB SECTION */}
       <section id="about-section" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative">
@@ -617,7 +669,7 @@ export default function Home() {
       </section>
 
       {/* 3. SHOWCASE GALLERY SECTION */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
+      <section id="gallery" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative ">
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
             <Trophy className="h-3.5 w-3.5" /> Club Showcase
@@ -630,76 +682,22 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
-          
-          {/* Photo 1 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <Image fill sizes="(max-width: 768px) 100vw, 600px"
-                  src="/DSC01551.JPG"
-                alt="Chakravyuha coding lab session" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-[#d4af37] tracking-widest bg-[#d4af37]/15 px-2 py-0.5 rounded border border-[#d4af37]/30">Competitive Coding</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">High-Octane Coding Wars</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">Students testing their algorithms in local club battlegrounds and mock runs.</p>
-              </div>
+        <div className="gallery-spread">
+          <figure>
+            <Image key={slide.src} fill sizes="(max-width: 800px) 100vw, 850px" src={slide.src} alt={slide.title} />
+          </figure>
+          <div>
+            <div className="photo-caption" aria-live="polite">
+              <small>0{photo + 1} / 04</small>
+              <h3>{slide.title}</h3>
+              <p>{slide.description}</p>
             </div>
+            {gallery.map((item, index) => (
+              <button key={item.src} aria-pressed={photo === index} onClick={() => setPhoto(index)}>
+                <span>0{index + 1}</span>{item.category}<ArrowRight size={18}/>
+              </button>
+            ))}
           </div>
-
-          {/* Photo 2 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <Image fill sizes="(max-width: 768px) 100vw, 600px"
-                  src="/DSC01678.JPG"
-                alt="Chakravyuha Founders" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-[#d4af37] tracking-widest bg-[#d4af37]/15 px-2 py-0.5 rounded border border-[#d4af37]/30">Founders</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">Chakravyuha Founders</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">The builders who laid down the initial blueprints of algorithmic and coding mentorship at Amrita.</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Photo 3 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <Image fill sizes="(max-width: 768px) 100vw, 600px"
-                  src="/DSC07025.JPG"
-                alt="Hackathon team whiteboarding" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-purple-400 tracking-widest bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">Brainstorming</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">Hackathon Warfare Room</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">Cross-functional teams designing blueprints to solve national challenges for SIH.</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Photo 4 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <Image fill sizes="(max-width: 768px) 100vw, 600px"
-                  src="/DSC07187.JPG.jpeg"
-                alt="Award ceremonies" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-emerald-400 tracking-widest bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Core Team</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">Chakravyuha Core Team</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">The elite squad coordinating sheets, contests, and hackathons for all club members.</p>
-              </div>
-            </div>
-          </div>
-
         </div>
       </section>
 
@@ -721,7 +719,7 @@ export default function Home() {
         </div>
 
         {/* 1. KEY METRICS & MILESTONE CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">
+        <div className="impact-index">
           
           <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4 text-[#d4af37] group-hover:scale-110 transition-transform">
@@ -774,7 +772,7 @@ export default function Home() {
         </div>
 
         {/* 2. INTERACTIVE HACKATHON PARTICIPATION GRAPH */}
-        <div className="mb-24 rounded-3xl border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+        <div className="mb-24 rounded-lg border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 border-b border-zinc-800/80 pb-6">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-1">
@@ -913,7 +911,7 @@ export default function Home() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
             {/* BEFORE CARD */}
-            <div className="p-8 rounded-3xl border border-red-950/60 bg-zinc-950/90 relative overflow-hidden shadow-xl group">
+            <div className="p-8 rounded-lg border border-red-950/60 bg-zinc-950/90 relative overflow-hidden shadow-xl group">
               <div className="absolute top-0 right-0 w-32 h-32 bg-red-900/10 rounded-full blur-3xl pointer-events-none"></div>
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-red-950/60">
                 <div className="flex items-center gap-2.5">
@@ -949,7 +947,7 @@ export default function Home() {
             </div>
 
             {/* AFTER CARD */}
-            <div className="p-8 rounded-3xl border border-[#d4af37]/40 bg-zinc-950/90 relative overflow-hidden shadow-2xl group shadow-[#d4af37]/5">
+            <div className="p-8 rounded-lg border border-[#d4af37]/40 bg-zinc-950/90 relative overflow-hidden shadow-2xl group shadow-[#d4af37]/5">
               <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#d4af37]/20">
                 <div className="flex items-center gap-2.5">
@@ -1025,7 +1023,7 @@ export default function Home() {
             {studentTestimonials.map((t, i) => (
               <div
                 key={i}
-                className="w-[320px] sm:w-[380px] flex-shrink-0 snap-start p-7 rounded-3xl border border-zinc-800 bg-zinc-950/70 backdrop-blur-xl hover:border-[#d4af37]/40 transition-all duration-500 flex flex-col justify-between shadow-xl hover:-translate-y-1 group"
+                className="w-[320px] sm:w-[380px] flex-shrink-0 snap-start p-7 rounded-lg border border-zinc-800 bg-zinc-950/70 backdrop-blur-xl hover:border-[#d4af37]/40 transition-all duration-500 flex flex-col justify-between shadow-xl hover:-translate-y-1 group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
@@ -1058,236 +1056,29 @@ export default function Home() {
       </section>
 
       {/* =================== TEAM SECTION =================== */}
-      <section id="team-section" className="relative z-10 overflow-hidden"
-        style={{background: 'linear-gradient(180deg, #050505 0%, #080600 50%, #050505 100%)'}}>
-        
-        {/* Cyber grid background */}
-        <div className="absolute inset-0 opacity-[0.025] pointer-events-none" style={{
-          backgroundImage: `linear-gradient(rgba(212,175,55,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(212,175,55,0.6) 1px, transparent 1px)`,
-          backgroundSize: '60px 60px'
-        }}></div>
-        
-        {/* Ambient glow orbs */}
-        <div className="absolute top-0 left-1/4 w-[600px] h-[400px] pointer-events-none opacity-[0.03]"
-          style={{background: 'radial-gradient(ellipse, #d4af37, transparent 70%)', filter: 'blur(80px)'}}></div>
-        <div className="absolute bottom-0 right-1/4 w-[500px] h-[300px] pointer-events-none opacity-[0.03]"
-          style={{background: 'radial-gradient(ellipse, #d4af37, transparent 70%)', filter: 'blur(60px)'}}></div>
-
-        <div className="max-w-[1500px] mx-auto px-6 lg:px-16 py-28">
-
-          {/* HEADER */}
-          <div className="mb-20">
-            <div className="flex items-center gap-4 mb-6">
-              <div className="h-px flex-1 max-w-[80px]" style={{background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.5))'}}></div>
-              <span className="text-[10px] uppercase tracking-[0.5em] font-black" style={{color: 'rgba(212,175,55,0.6)'}}>CHAKRAVYUHA · PERSONNEL DATABASE</span>
-              <div className="h-px flex-1" style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.5), transparent)'}}></div>
-            </div>
-            <h2 className="text-4xl md:text-6xl font-black leading-none tracking-tight mb-4" style={{
-              fontFamily: 'Georgia, serif',
-              background: 'linear-gradient(135deg, #ffffff 0%, #d4af37 40%, #8c7030 70%, #d4af37 100%)',
-              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-              letterSpacing: '-0.03em'
-            }}>
-              THE PANTHEON
-            </h2>
-            <p className="text-zinc-500 text-base max-w-lg font-light tracking-wide mt-4" style={{letterSpacing: '0.05em'}}>
-              Authorized Personnel Only — Chakravyuha Command Structure
-            </p>
+      <section id="team-section" className="roster">
+        <div>
+          <div className="chapter">Chakravyuha · Personnel Database</div>
+          <h2>The <em>Pantheon</em></h2>
+          <p>Authorized Personnel Only — Chakravyuha Command Structure</p>
+          <div className="departments" aria-label="Division select" role="group">
+            {departments.map(({id, label}) => (
+              <button key={id} aria-pressed={selectedDept === id} onClick={() => setSelectedDept(id)}>
+                {label} <sup>{teamMembers.filter(m => m.dept === id).length}</sup>
+              </button>
+            ))}
           </div>
-
-          {/* MAIN LAYOUT */}
-          <div className="flex flex-col lg:flex-row gap-12 items-start">
-
-            {/* LEFT: Sidebar */}
-            <div className="lg:w-64 flex-shrink-0">
-              <div className="lg:sticky lg:top-24 overflow-hidden" style={{
-                background: 'rgba(10,8,0,0.8)',
-                border: '1px solid rgba(212,175,55,0.08)',
-                backdropFilter: 'blur(30px)',
-                clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))'
-              }}>
-                {/* Sidebar header */}
-                <div className="px-5 py-4 flex items-center gap-2" style={{borderBottom: '1px solid rgba(212,175,55,0.06)'}}>
-                  <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{background: '#d4af37', boxShadow: '0 0 6px #d4af37'}}></div>
-                  <p className="text-[9px] uppercase tracking-[0.4em] font-black" style={{color: 'rgba(212,175,55,0.5)'}}>DIVISION SELECT</p>
-                </div>
-                {[
-                  { id: 'founders', label: 'Founders & Co-Founders', count: 7 },
-                  { id: 'core', label: 'Core Secretariat', count: 3 },
-                  { id: 'tech', label: 'Tech Leads', count: 5 },
-                  { id: 'design', label: 'Design Leads', count: 4 },
-                  { id: 'events', label: 'Events & PR Leads', count: 7 },
-                  { id: 'content', label: 'Content Leads', count: 2 },
-                  { id: 'community', label: 'Community Leads', count: 2 },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setSelectedDept(tab.id as typeof selectedDept)}
-                    className="w-full flex items-center gap-3 px-5 py-4 text-left transition-all duration-300 relative group"
-                    style={{
-                      borderBottom: '1px solid rgba(212,175,55,0.04)',
-                      borderLeft: selectedDept === tab.id ? '2px solid #d4af37' : '2px solid transparent',
-                      background: selectedDept === tab.id ? 'linear-gradient(90deg, rgba(212,175,55,0.07), transparent)' : 'transparent'
-                    }}
-                  >
-                    {/* Active scan line */}
-                    {selectedDept === tab.id && (
-                      <div className="absolute inset-0 pointer-events-none opacity-30"
-                        style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.1), transparent 60%)'}}></div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className={`font-bold text-xs uppercase tracking-wider truncate transition-colors ${selectedDept === tab.id ? 'text-[#d4af37]' : 'text-zinc-600 group-hover:text-zinc-300'}`}
-                        style={{letterSpacing: '0.12em'}}>
-                        {tab.label}
-                      </p>
-                    </div>
-                    <span className="text-[9px] font-black flex-shrink-0"
-                      style={{color: selectedDept === tab.id ? 'rgba(212,175,55,0.7)' : 'rgba(255,255,255,0.1)'}}>
-                      {String(tab.count).padStart(2, '0')}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* RIGHT: Cards */}
-            <div className="flex-1 min-w-0">
-              {/* Section title */}
-              <div className="mb-10 dept-slide-in" key={selectedDept}>
-                <div className="flex items-center gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-[9px] uppercase tracking-[0.5em] font-black mb-1" style={{color: 'rgba(212,175,55,0.4)'}}>
-                      DIVISION
-                    </span>
-                    <h3 className="text-3xl font-black text-white uppercase" style={{fontFamily: 'Georgia, serif', letterSpacing: '0.05em'}}>
-                      {selectedDept === 'founders' ? 'Founders & Co-Founders' :
-                       selectedDept === 'core' ? 'Core Secretariat' :
-                       selectedDept === 'tech' ? 'Tech Leads' :
-                       selectedDept === 'design' ? 'Design Leads' :
-                       selectedDept === 'events' ? 'Events & PR Leads' :
-                       selectedDept === 'content' ? 'Content Leads' : 'Community Leads'}
-                    </h3>
-                  </div>
-                  <div className="flex-1 h-px" style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.3), transparent)'}}></div>
-                </div>
-              </div>
-
-              {/* Member Cards — Futuristic Portrait Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-                {teamMembers
-                  .filter((m) => m.dept === selectedDept)
-                  .map((member, idx) => (
-                    <div
-                      key={`${selectedDept}-${idx}`}
-                      role="button" tabIndex={0}
-                      onKeyDown={event => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          setSelectedMember(member);
-                        }
-                      }}
-                      onClick={() => setSelectedMember(member)}
-                      className="group relative cursor-pointer overflow-hidden"
-                      style={{
-                        aspectRatio: (selectedDept === 'founders' || selectedDept === 'core') ? '1/1' : '4/5',
-                        background: '#0a0800',
-                        transition: 'all 0.5s cubic-bezier(0.23, 1, 0.32, 1)',
-                        clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'translateY(-10px) scale(1.03)';
-                        e.currentTarget.style.boxShadow = '0 40px 80px rgba(0,0,0,0.8), 0 0 0 1px rgba(212,175,55,0.4), 0 0 30px rgba(212,175,55,0.06)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'translateY(0px) scale(1)';
-                        e.currentTarget.style.boxShadow = '0 0 0 1px rgba(212,175,55,0.08)';
-                      }}
-                    >
-                      {/* Outer border via box-shadow on rest */}
-                      <div className="absolute inset-0" style={{boxShadow: 'inset 0 0 0 1px rgba(212,175,55,0.08)'}}></div>
-
-                      {/* Photo - Centered to match exact aspect ratio */}
-                      <Image fill sizes="(max-width: 640px) 50vw, 300px"
-                        src={member.img}
-                        alt={member.name}
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        style={{objectPosition: 'center center'}}
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          const p = e.currentTarget.parentElement!;
-                          p.style.background = 'linear-gradient(160deg, #1a1200 0%, #0a0800 100%)';
-                        }}
-                      />
-
-                      {/* Bottom gradient for text readability */}
-                      <div className="absolute inset-0" style={{
-                        background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.05) 50%, rgba(0,0,0,0.7) 75%, rgba(0,0,0,0.95) 100%)'
-                      }}></div>
-
-
-                      {/* Scan line effect */}
-                      <div className="absolute inset-0 opacity-[0.04] pointer-events-none group-hover:opacity-[0.07] transition-opacity" style={{
-                        backgroundImage: 'repeating-linear-gradient(0deg, rgba(212,175,55,0.8) 0px, rgba(212,175,55,0.8) 1px, transparent 1px, transparent 3px)',
-                        backgroundSize: '100% 3px'
-                      }}></div>
-
-                      {/* Hover neon border glow */}
-                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
-                        style={{boxShadow: 'inset 0 0 0 1px rgba(212,175,55,0.35), inset 0 0 20px rgba(212,175,55,0.05)'}}></div>
-
-                      {/* Top-right diagonal slash decoration */}
-                      <div className="absolute top-0 right-0 w-8 h-8 opacity-40 group-hover:opacity-80 transition-opacity duration-300"
-                        style={{background: 'linear-gradient(225deg, rgba(212,175,55,0.5) 0%, transparent 60%)'}}></div>
-
-                      {/* Index number — top left */}
-                      <div className="absolute top-3 left-3">
-                        <span className="text-[10px] font-black" style={{
-                          color: 'rgba(212,175,55,0.35)',
-                          fontFamily: 'monospace',
-                          letterSpacing: '0.1em'
-                        }}>{String(idx + 1).padStart(2, '0')}</span>
-                      </div>
-
-                      {/* Bottom info panel */}
-                      <div className="absolute bottom-0 left-0 right-0 p-4">
-                        {/* Role badge — appears on hover */}
-                        <div className="mb-2 overflow-hidden" style={{height: '0', transition: 'height 0.3s ease'}}>
-                          <span className="text-[8px] uppercase tracking-[0.25em] font-black px-2 py-0.5 block w-fit"
-                            style={{
-                              background: 'rgba(212,175,55,0.1)',
-                              border: '1px solid rgba(212,175,55,0.25)',
-                              color: '#d4af37',
-                              clipPath: 'polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%)'
-                            }}>
-                            {member.dept === 'founders' ? (member.role === 'Founder' ? 'FOUNDER' : 'CO-FOUNDER') : member.role.toUpperCase()}
-                          </span>
-                        </div>
-
-                        <p className="text-white font-black text-base leading-tight" style={{
-                          fontFamily: 'Georgia, serif',
-                          textShadow: '0 2px 20px rgba(0,0,0,1)',
-                          letterSpacing: '0.02em'
-                        }}>
-                          {member.name}
-                        </p>
-
-                        {/* Expandable role text on hover */}
-                        <p className="text-xs font-medium mt-0.5 translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300"
-                          style={{color: 'rgba(212,175,55,0.65)'}}>
-                          {member.role}
-                        </p>
-
-                        {/* CTA line */}
-                        <div className="flex items-center gap-2 mt-3 translate-y-2 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400">
-                          <div className="h-px w-4" style={{background: '#d4af37'}}></div>
-                          <span className="text-[8px] uppercase tracking-[0.3em] font-black" style={{color: 'rgba(212,175,55,0.5)'}}>VIEW FILE</span>
-                        </div>
-                      </div>
-
-                    </div>
-                  ))}
-              </div>
-            </div>
+          <div className="portraits" key={selectedDept}>
+            {teamMembers.filter(m => m.dept === selectedDept).map(member => (
+              <button key={member.img} onClick={() => setSelectedMember(member)}>
+                <span className="portrait">
+                  <Image fill sizes="(max-width: 700px) 45vw, 280px" src={member.img} alt={member.name} />
+                  <span>View file ↗</span>
+                </span>
+                <strong>{member.name}</strong>
+                <small>{member.role}</small>
+              </button>
+            ))}
           </div>
         </div>
       </section>
@@ -1438,37 +1229,8 @@ export default function Home() {
 
 
 
-      {/* 4. CLUB STATS PILLARS */}
-      <section className="py-20 border-y border-[#8c7030]/15 bg-zinc-950/30 backdrop-blur-md z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            
-            <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">5,000+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Problems Solved</span>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">10+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Hackathons Won</span>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">30+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Rankings Placed</span>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
       {/* 4.5 CAMPUS COMPASS SECTION */}
-      <section id="campus-guide-section" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid border-t border-[#8c7030]/10">
+      <section id="campus-guide-section" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative  border-t border-[#8c7030]/10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left: Card visual linking to Haseeb's, Karthi's, and Narendra's sites */}
@@ -1561,7 +1323,7 @@ export default function Home() {
       </section>
 
       {/* 5. MAIN REGISTRATION AND LOGIN SECTION */}
-      <section className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
+      <section id="membership" className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative ">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left Column: Descriptive info leading to registration */}
