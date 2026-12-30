@@ -1,8 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const failures = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  failures.set(page, errors);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('response', r => {
+    if (r.status() >= 400) errors.push(r.status() + ' ' + new URL(r.url()).pathname);
+  });
+  page.on('requestfailed', request => {
+    if (!request.failure()?.errorText.includes('ABORTED')) errors.push(new URL(request.url()).pathname);
+  });
   await page.route('**/*', route => ['localhost', '127.0.0.1'].includes(new URL(route.request().url()).hostname)
     ? route.continue() : route.abort());
+});
+
+test.afterEach(async ({ page }) => {
+  expect(failures.get(page)).toEqual([]);
 });
 
 test('mobile menu and dialogs close with Escape', async ({ page }) => {
@@ -190,4 +204,48 @@ test('theme remains available between the public and protected workspaces', asyn
     await expect(page.locator('.theme-toggle')).toHaveAccessibleName('Dark theme');
     await expect(page.locator('html')).toHaveClass(/light/);
   }
+});
+
+
+test('isolated signup, submission, profile and login persist across refresh', async ({ page }) => {
+  test.skip(process.env.TEST_ISOLATED !== '1', 'Only run against the disposable audit API');
+  const email = 'browser' + Date.now() + '@example.com';
+  const password = 'Local-' + Date.now();
+  await page.goto('/signup');
+  await page.locator('#full-name').fill('Browser Student');
+  await page.locator('#register-email').fill(email);
+  await page.locator('#phone').fill('9876543210');
+  await page.locator('#register-password').fill(password);
+  await page.locator('[name=confirm_password]').fill(password);
+  await page.locator('#register-password').press('Enter');
+  const solved = page.getByText('Total Solved', { exact: true }).locator('..').locator('p');
+  await expect(solved).toHaveText('0', { timeout: 10000 });
+  await page.goto('/dsa');
+  await page.locator('.sheet button').first().click();
+  const input = page.locator('#submission-url');
+  const link = await input.getAttribute('placeholder');
+  await input.fill(link!);
+  const submitted = page.waitForResponse(r => r.url().endsWith('/api/dsa/submit'));
+  await input.press('Enter');
+  expect((await submitted).status()).toBe(200);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/dashboard');
+  await expect(solved).toHaveText('1');
+  await page.reload();
+  await expect(solved).toHaveText('1');
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('#profile-name').fill('Updated Student');
+  const saved = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/api/dsa/profile'));
+  await page.getByRole('button', {name:'Save Changes'}).click();
+  expect((await saved).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText('Updated Student', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', {name:'Logout'}).click();
+  await expect(page.locator('#login-name')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
+  await page.locator('#login-name').fill(email);
+  await page.locator('#login-password').fill(password);
+  await page.locator('#login-password').press('Enter');
+  await expect(solved).toHaveText('1');
 });
