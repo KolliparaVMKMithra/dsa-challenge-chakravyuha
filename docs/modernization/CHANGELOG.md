@@ -19,3 +19,9 @@
 - Restored the original club artwork across headers, rail, homepage and favicon. The maze is an optional illustration.
 - Added shared light and dark palettes with a persistent, keyboard-accessible toggle and pre-paint restoration. Updated graph labels, account and event dialogs, forms, navigation and administration surfaces.
 - Added three Playwright cases for logo presentation and theme persistence.
+
+## Scroll-driven Chakra
+
+- Replaced the optional canvas illustration and manual rotation controls with scroll-responsive movement of the official emblem. Preserved the original images, film, description and portal access.
+- Rebalanced desktop and phone typography and actions. Added a photographic film preview and theme-specific ambient lighting.
+- Updated the two tests for the retired controls to cover native scroll direction, reduced motion and static navigation artwork.

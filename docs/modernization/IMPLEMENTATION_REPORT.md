@@ -4,14 +4,18 @@ The original Next.js 14 and FastAPI application serves the public club site, cam
 
 ## Official branding and themes
 
-The current website uses the club's original green and gold emblem. See [asset provenance](ASSET_INVENTORY.md#official-branding) for the source images. The header uses the horizontal wordmark, while the rail uses the stacked artwork. The homepage starts with the real chakra. Rotate formation opens the illustrative maze and Show emblem returns to the official mark.
+The current website uses the club's original green and gold emblem. See [asset provenance](ASSET_INVENTORY.md#official-branding) for the source images. The header uses the horizontal wordmark, while the rail uses the stacked artwork. The canvas maze, oversized repeated name, caption and rotation buttons have been removed. The hero leads with the official emblem on phones and pairs it with the club description on larger screens. The existing film opens from a thumbnail of the club photograph DSC01551.JPG.
+
+The original image rotates around its gold hub, which is slightly right of the image center. The target angle follows native vertical scrolling in both directions. A time-based animation eases to that angle and stops requesting frames. The navbar image is static. Reduced motion disables rotation, including when changed during a visit. No dependencies or source artwork changed.
 
 The sun or moon switches the whole site immediately. A root script restores the existing theme preference before paint. The shared provider handles switching and other tabs, and semantic CSS variables control both palettes. Dark is the initial default. The desktop workspace control is at the top of the rail. On mobile it sits alongside the menu. The content and API contracts are unchanged.
 
 View | Dark | Light
 ---|---|---
-Homepage | ![Dark homepage](screens/dark-home.jpg) | ![Light homepage](screens/light-home.jpg)
-Phone | ![Dark phone](screens/dark-home-mobile.jpg) | ![Light phone](screens/light-home-mobile.jpg)
+Desktop before | ![Previous dark desktop](screens/dark-home.jpg) | ![Previous light desktop](screens/light-home.jpg)
+Desktop now | ![Dark homepage](screens/chakra-dark.jpg) | ![Light homepage](screens/chakra-light.jpg)
+Phone before | ![Previous dark phone](screens/dark-home-mobile.jpg) | ![Previous light phone](screens/light-home-mobile.jpg)
+Phone now | ![Dark phone](screens/chakra-dark-mobile.jpg) | ![Light phone](screens/chakra-light-mobile.jpg)
 DSA | ![Dark DSA](screens/dark-dsa.jpg) | ![Light DSA](screens/light-dsa.jpg)
 Phone DSA | ![Dark mobile DSA](screens/dark-dsa-mobile.jpg) | ![Light mobile DSA](screens/light-dsa-mobile.jpg)
 
@@ -48,7 +52,7 @@ Phone sheet | ![Original Phone sheet](screens/before-dsa-mobile.jpg) | ![First P
 
 ## Validation and handoff
 
-See the [testing report](TESTING_REPORT.md) for all nine browser checks, measurements, responsive widths and verification limits. Start at the homepage and try Rotate, Watch intro and the archive. Sign in with a disposable student for the sheet, pass and rankings. Use separate role sessions for scanner and administration.
+See the [testing report](TESTING_REPORT.md) for all nine browser checks, measurements, responsive widths and verification limits. Start at the homepage and try scrolling in both directions, Watch intro and the archive. Sign in with a disposable student for the sheet, pass and rankings. Use separate role sessions for scanner and administration.
 
 Branch `feature/complete-ui-ux-modernization-v2` started at 38d702d. The first pass ended at 5c4e778. The second includes b24bd15 (cover and archive), abc8eda (workspaces), 33293b6 (deadline and regression tests) and 2947a94 (phone chart layout and regression). Use [branch history](https://github.com/chakravyuha-club/dsa-challenge-chakravyuha/commits/feature/complete-ui-ux-modernization-v2) for the documentation commit.
 

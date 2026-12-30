@@ -111,4 +111,4 @@ The original source pairs in photos and frontend/public are identical in the fea
 - logo1.png supplies the horizontal header wordmark. The lossless WebP derivative in frontend/public/brand removes transparent margins and resizes to 650 pixels wide.
 - logo2.png supplies the stacked sidebar lockup and homepage emblem. The full stacked mark is 300 pixels wide in the derivative. For the emblem only, the image is split at the transparent gap above the lettering, then trimmed with Sharp. Next serves responsive versions of this 621 by 694 source.
 - The four favicon sizes (16, 32, 48 and 64) use that same emblem centered on transparent square canvases, preserving its aspect ratio. The ICO replaces the previous app favicon.
-- The interactive nine-ring illustration appears only after selecting Rotate formation. It has no role in the identity assets.
+- The homepage uses the emblem image directly. The scroll interaction transforms the image around its gold hub. The canvas maze and its controls were retired.

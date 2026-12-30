@@ -48,3 +48,13 @@ See README for commands and KNOWN_ISSUES for gaps.
 - With external JavaScript bundles blocked, fresh contexts with preloaded preferences already showed the intended root class and background on the first animation frame. The favicon returned HTTP 200. Additional light contrast checks covered recovery, team details, profile editing, standings, DSA submission and the administrative tabs.
 - Review of the light verification screen revealed an opaque watermark caused by a broad gold text override. Scoped the recovery control color to its button, then repeated affected checks. Existing baseline limitations for browsers, physical hardware and live operations still apply.
 - The production build, separate lint and TypeScript gates, schema test and all 12 Playwright cases passed. Home first-load JS was 124 kB. No dependencies or backend files changed.
+
+## Scroll refinement at ee046d2
+
+The standalone Next build passed with 15 static entries and 123 kB of first-load JS for home (124 kB previously). Lint, separate TypeScript checking, all 12 Playwright cases and the backend schema unit test passed. The two tests that referenced the removed maze now check the scroll response, static wordmark and reduced motion. Archive and member dialog assertions remain.
+
+- Measured actual computed image transforms at 320, 375, 390, 768, 1024, 1280, 1440 and 1920px in Chrome. Checked an intermediate frame, the settled angle, a later stationary frame and a reversal. Changing to reduced motion cleared rotation. The navbar image stayed fixed.
+- Chromium touch emulation at 375 and 768px produced 46.4 degrees at 145px of document scroll and 16 degrees after returning to 50px. Desktop wheel input produced 51.2 degrees at 160px and returned to 16 degrees. These are emulations, not physical-device measurements.
+- Visited all 12 routes using isolated sessions. Checked keyboard and pointer switching, saved theme after refresh, navigation, logo decoding, target dimensions and horizontal overflow. No axe violations in the 48 settled page scans across two palettes and two widths (320 and 1440px). The root palette and background were also checked in fresh contexts with application JS bundles blocked.
+- Saved the before and after homepage in both themes. The local .qa/scroll-review.html gallery includes the four starting captures and all 48 final desktop and phone captures. The report includes only public homepage comparisons. QR and account screens remain local.
+- Coverage is limited to the states exercised in Chrome. The earlier staging, browser and account recovery caveats still apply. No production data was used.

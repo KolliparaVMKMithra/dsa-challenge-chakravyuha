@@ -18,3 +18,7 @@
 ## Branding correction and global theme support
 
 13fb136 restored the assets. cf39c9f added global theme controls and regression tests. After the first screenshot review the certificate watermark was corrected. See the latest testing report and the local 48-image gallery. No production access, merge or deployment.
+
+## Homepage scroll refinement
+
+Started at a0714b4 and captured the original hero in both palettes. The working tree matched the organization feature branch. ea8053c replaces the maze with the original emblem and ee046d2 updates browser assertions. The initial visual pass led to shifting the rotation pivot from the bounding box midpoint to the visible gold hub. See the latest comparison and test record. The existing theme provider and backend remain in place.
