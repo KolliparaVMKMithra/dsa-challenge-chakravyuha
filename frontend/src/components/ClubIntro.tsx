@@ -1,6 +1,7 @@
 'use client';
 
-import Formation from './Formation';
+import Image from 'next/image';
+import Chakra from './Chakra';
 import { ThemeToggle } from './Theme';
 import Brand from './Brand';
 
@@ -42,19 +43,24 @@ export default function ClubIntro({ enter }: { enter: () => void }) {
         </div>
       </header>
       <section id="club" className="club-intro">
-        <div>
-          <p className="club-kicker">Official Coding &amp; DSA Club of Amrita</p>
-          <h1 aria-label="Chakravyuha">Chakra<em>vyuha</em></h1>
+        <Chakra />
+        <div className="club-copy">
+          <h1>Amrita’s official <em>Coding &amp; DSA Club</em></h1>
           <p>We are the vanguard of competitive programmers, algorithmic thinkers, and software engineers. Join our ranks to conquer weekly challenges, construct production systems, and launch into national hackathons.</p>
           <div className="club-actions">
             <button onClick={enter}>Enter Club Portal <ArrowUpRight size={18} /></button>
             <button onClick={() => {
               film.current?.showModal();
               film.current?.querySelector('video')?.play().catch(() => {});
-            }}><Play size={16} /> Watch intro</button>
+            }}>
+              <span className="film-preview">
+                <Image src="/DSC01551.JPG" width={144} height={90} alt="" />
+                <Play aria-hidden="true" size={16} fill="currentColor" />
+              </span>
+              Watch intro
+            </button>
           </div>
         </div>
-        <Formation />
         <a href="#about-section">Learn More <ArrowDown size={16} /></a>
         <dialog ref={film} aria-label="Club introduction" onClose={e => e.currentTarget.querySelector('video')?.pause()}>
           <button aria-label="Close video" onClick={() => film.current?.close()}><X /></button>

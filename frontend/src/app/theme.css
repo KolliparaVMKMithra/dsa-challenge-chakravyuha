@@ -1,6 +1,7 @@
 /* Shared palette. The pre-paint script and provider only change the root class. */
 html {
   color-scheme:dark;
+  --emblem-light:#95722338; --film-surface:#071510; --film-ink:#fff;
   --paper:#101412; --panel:#191f1b; --raised:#242e28; --cover:#111713;
   --ink:#f7f4e9; --muted-ink:#bbc2b9; --rule:#354039; --line:#465449;
   --gold:#f1c875; --pine:#87d3aa; --success:#71dbad; --error:#ff98a4;
@@ -11,6 +12,7 @@ html {
 }
 html.light {
   color-scheme:light;
+  --emblem-light:#d4ae522b;
   --paper:#f7f5ed; --panel:#fffef9; --raised:#edece2; --cover:#f6f2e7;
   --ink:#19231c; --muted-ink:#50594f; --rule:#d7d7c9; --line:#cac6b6;
   --gold:#805108; --pine:#18523d; --success:#006143; --error:#a22740;
@@ -48,7 +50,6 @@ html.light .to-light,html:not(.light) .to-dark { display:none }
 @media(max-width:359px) {
   .club-mark { width:145px }
   .club-nav > div { gap:5px }
-  .formation figcaption button { font-size:9px; padding-inline:5px }
 }
 
 html.light body #content :is(.bg-black,.bg-zinc-950\/60,.bg-zinc-950\/90,.bg-zinc-950\/40,.bg-zinc-900\/50) { background:var(--panel) !important }
@@ -80,7 +81,6 @@ html.light body #content .photo-overlay { --gold:#ffdb8b }
 html.light body #content .photo-overlay p { color:white }
 html.light body #content .club-totals span:last-child { color:#fff7e3 }
 html.light body #content .club-totals span:first-child { color:#f6dfaf }
-html.light body #content .club-intro dialog { background:#10110f; color:white }
 
 html.light body .text-cyan-400 { color:var(--pine) }
 
