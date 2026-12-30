@@ -46,8 +46,12 @@ export default function Profile() {
 
   const fetchProfile = async () => {
     try {
+      const token = getAuthToken();
       const data = await apiRequest('/api/dsa/profile');
+      if (token !== getAuthToken()) return;
       setProfile(data);
+      localStorage.setItem('name', data.name);
+      window.dispatchEvent(new Event('auth-change'));
     } catch (cause) {
       const err = asError(cause);
       setError(err.message || 'Failed to load profile details.');
@@ -194,7 +198,7 @@ export default function Profile() {
           
           <div className="registration-total">
             <span className="block text-2xl font-bold text-[#d4af37]">
-              {profile.is_admin ? '∞' : profile.registered_events.length}
+              {profile.is_admin ? '—' : profile.registered_events.length}
             </span>
             <span className="text-xs uppercase tracking-widest font-bold text-zinc-500">
               Events Registered
@@ -309,7 +313,9 @@ export default function Profile() {
                       {event.status === 'active' && (
                         <button
                           onClick={() => {
-                            if (event.name.includes("DSA")) {
+                            if (event.name.toLowerCase().includes('smart india hackathon')) {
+                              router.push('/events/sih-dashboard');
+                            } else if (event.name.toUpperCase().includes("YUKTI")) {
                               router.push('/dsa');
                             } else {
                               router.push('/dashboard');

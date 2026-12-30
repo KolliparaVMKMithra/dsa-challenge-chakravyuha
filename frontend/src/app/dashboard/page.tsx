@@ -10,6 +10,7 @@ import { Trophy, QrCode, Calendar, Sparkles, CheckCircle2, Flame, RefreshCw, Dow
 import { asError, apiRequest, getAuthToken, clearAuth } from '@/utils/api';
 
 interface StudentInfo {
+  id: string;
   name: string;
   roll_number: string | null;
   email: string;
@@ -69,27 +70,32 @@ export default function Dashboard() {
   // Leaderboard pagination and detail states
   const [leaderboardPage, setLeaderboardPage] = useState(1);
   const [selectedStudentDetail, setSelectedStudentDetail] = useState<{ student: { name: string; roll_number: string; branch: string; year: number; streak: number }; submissions: { title: string; topic: string; date: string; difficulty: string }[] } | null>(null);
-  const [, setDetailLoading] = useState(false);
+  const [rankError, setRankError] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const handleLeaderboardStudentClick = async (studentId: string) => {
+    setRankError(false);
     setDetailLoading(true);
     try {
       const data = await apiRequest(`/api/dsa/students/${studentId}/detail`);
       setSelectedStudentDetail(data);
-    } catch (e) {
-      console.error(e);
+    } catch {
+      setRankError(true);
     } finally {
       setDetailLoading(false);
     }
   };
 
   const fetchLeaderboard = async () => {
+    setLeaderboardPage(1);
+    setRankError(false);
     setLeaderboardLoading(true);
     try {
       const data = await apiRequest('/api/dsa/leaderboard');
       setLeaderboard(data);
-    } catch (err) {
-      console.error('Failed to fetch leaderboard:', err);
+    } catch {
+      setRankError(true);
+      setLeaderboard([]);
     } finally {
       setLeaderboardLoading(false);
     }
@@ -109,6 +115,7 @@ export default function Dashboard() {
       ]);
 
       setStudent({
+        id: profileData.id,
         name: profileData.full_name,
         roll_number: profileData.roll_number,
         email: profileData.college_email,
@@ -557,12 +564,14 @@ export default function Dashboard() {
                 Global Solver Rankings
               </h3>
               
+              {detailLoading && <p role="status">Loading student progress…</p>}
+              {rankError && <p role="alert">Ranking data unavailable. Reopen rankings to retry.</p>}
               {leaderboardLoading ? (
                 <div className="text-center py-12">
                   <RefreshCw className="mx-auto h-8 w-8 text-[#d4af37] animate-spin mb-2" />
                   <span className="text-xs text-zinc-550 uppercase tracking-wider">Syncing Leaderboard Ranks...</span>
                 </div>
-              ) : leaderboard.length === 0 ? (
+              ) : rankError && !leaderboard.length ? null : leaderboard.length === 0 ? (
                 <div className="text-center py-12 text-zinc-550 text-xs">
                   No warriors on the leaderboard yet. Solve problems to enlist!
                 </div>
@@ -587,7 +596,7 @@ export default function Dashboard() {
                         </thead>
                         <tbody className="divide-y divide-zinc-900/50 text-xs">
                           {paginatedLeaderboard.map((row) => {
-                            const isMe = !!student.roll_number && row.roll_number === student.roll_number;
+                            const isMe = student.id === row.id;
                             return (
                               <tr 
                                 key={row.id} 

@@ -27,9 +27,15 @@ export default function Header() {
 
     checkAuth();
     
+    const syncSession = (event: StorageEvent) => {
+      if (event.key === 'token' || event.key === null) window.location.reload();
+      else checkAuth();
+    };
+    window.addEventListener('storage', syncSession);
     window.addEventListener('auth-change', checkAuth);
     return () => {
       window.removeEventListener('auth-change', checkAuth);
+      window.removeEventListener('storage', syncSession);
     };
   }, [pathname]);
 
@@ -49,13 +55,13 @@ export default function Header() {
     { href: '/feedback', label: 'Feedback', icon: MessageSquare, show: isLoggedIn && userType === 'student' },
     { href: '/campus-guide', label: 'Campus Guide', icon: Map, show: userType !== 'attendance_admin' },
     { href: '/profile', label: 'My Profile', icon: User, show: isLoggedIn && (userType === 'student' || userType === 'super_admin') },
-    { href: '/admin/scan', label: 'QR Scanner', icon: QrCode, show: isLoggedIn && userType === 'attendance_admin' },
+    { href: '/admin/scan', label: 'QR Scanner', icon: QrCode, show: isLoggedIn && (userType === 'attendance_admin' || userType === 'super_admin') },
     { href: '/admin/super', label: 'Super Admin', icon: ShieldAlert, show: isLoggedIn && userType === 'super_admin' },
   ];
 
   if (pathname === '/') return null;
   if (pathname === '/signup' || pathname === '/unauthorized'
-    || (pathname === '/admin/scan' && userType !== 'attendance_admin')
+    || (pathname === '/admin/scan' && userType !== 'attendance_admin' && userType !== 'super_admin')
     || (pathname === '/admin/super' && userType !== 'super_admin')) {
     return <header className="access-tools"><Link href="/"><Brand /></Link><ThemeToggle /></header>;
   }

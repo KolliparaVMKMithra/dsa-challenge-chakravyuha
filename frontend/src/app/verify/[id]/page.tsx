@@ -10,25 +10,30 @@ export default function VerificationPage() {
   const studentId = params.id as string;
   
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<{ date: string; event_name: string; organization: string; student_branch: string; student_name: string; student_roll: string; student_year: number } | null>(null);
+  const [data, setData] = useState<{ date: string; event_name: string; organization: string; student_branch: string; student_name: string; student_roll: string | null; student_year: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!studentId) return;
 
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    setData(null);
     const verifyCertificate = async () => {
       try {
-        const res = await apiRequest(`/api/dsa/verify/${studentId}`);
+        const res = await apiRequest(`/api/dsa/verify/${encodeURIComponent(studentId)}`, { signal: controller.signal });
         setData(res);
       } catch (cause) {
         const err = asError(cause);
-        setError(err.message || 'Verification failed. This certificate is invalid or does not exist.');
+        if (!controller.signal.aborted) setError(err.message || 'Verification failed. This certificate is invalid or does not exist.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     verifyCertificate();
+    return () => controller.abort();
   }, [studentId]);
 
   return (
@@ -78,7 +83,7 @@ export default function VerificationPage() {
                     <div>
                       <p className="text-xs text-zinc-550 uppercase tracking-widest font-semibold">Recipient Warrior</p>
                       <p className="text-md font-bold text-white">{data.student_name}</p>
-                      <p className="text-xs text-zinc-400 font-mono mt-0.5">Roll: {data.student_roll}</p>
+                      <p className="text-xs text-zinc-400 font-mono mt-0.5">Roll: {data.student_roll || 'Not provided'}</p>
                       <p className="text-xs text-zinc-500 mt-0.5">{data.student_branch} • Year {data.student_year}</p>
                     </div>
                   </div>

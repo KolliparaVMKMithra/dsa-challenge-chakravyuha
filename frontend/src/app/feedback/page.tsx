@@ -195,9 +195,9 @@ export default function FeedbackPage() {
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="max-w-md w-full rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-8 text-center shadow-lg glass-panel text-zinc-300">
             <Award className="mx-auto h-12 w-12 text-[#d4af37] mb-4 animate-bounce" />
-            <h2 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Feedback Logged!</h2>
+            <h1 className="text-lg font-serif font-bold text-white mb-2 uppercase tracking-wide">Feedback Logged!</h1>
             <p className="text-xs text-zinc-400 mb-6">
-              Thank you, warrior! You have already submitted your feedback for today&apos;s challenge. Your insights have been securely saved to the database.
+              Thank you, warrior! You have already submitted your feedback for this survey. Your insights have been securely saved to the database.
             </p>
             <button
               onClick={() => router.push('/dashboard')}
@@ -299,7 +299,7 @@ export default function FeedbackPage() {
               {/* Q3 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  3. Did today&apos;s challenge meet your expectations?
+                  3. Did this survey meet your expectations?
                 </label>
                 {renderRadio(q3, setQ3, [
                   { value: 'Yes, fully', label: 'Yes, fully' },
@@ -311,7 +311,7 @@ export default function FeedbackPage() {
               {/* Q4 */}
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  4. Did you learn anything new from today&apos;s challenge?
+                  4. Did you learn anything new from this survey?
                 </label>
                 {renderRadio(q4, setQ4, [
                   { value: 'Yes, a lot', label: 'Yes, a lot' },

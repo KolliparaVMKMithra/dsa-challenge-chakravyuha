@@ -33,48 +33,13 @@ const departments = [
   { id: 'community', label: 'Community Leads' },
 ] as const;
 
-const graphMilestones = [
-  {
-    era: "Early 2024 (Pre-Chakravyuha)",
-    year: "2024 Q1",
-    participants: 12,
-    teams: 2,
-    tag: "Isolated Era",
-    color: "#ef4444",
-    desc: "Individual coders working in silos without mentorship or structured DSA practice. Zero organized hackathon participation from Amrita Amaravati.",
-    highlights: ["No centralized DSA sheets", "Low contest participation", "Lack of team formation support"]
-  },
-  {
-    era: "Late 2024 (Club Inception)",
-    year: "2024 Q3",
-    participants: 48,
-    teams: 10,
-    tag: "Foundation Phase",
-    color: "#f59e0b",
-    desc: "Chakravyuha founded by Mithra & core team. Introduction of structured problem sets, weekly meetups, and initial team registration for hackathons.",
-    highlights: ["First YUKTI DSA sheets launched", "Weekly peer code reviews", "10 hackathon teams formed"]
-  },
-  {
-    era: "2025 (YUKTI & DSA Expansion)",
-    year: "2025 Q2",
-    participants: 180,
-    teams: 32,
-    tag: "Growth Surge",
-    color: "#3b82f6",
-    desc: "Daily attendance check-ins via QR scanner, live leaderboard rankings, and dedicated mentorship tracks for competitive coding platforms.",
-    highlights: ["Over 25,000+ DSA problems solved", "Daily attendance QR check-ins", "32 active hackathon squads"]
-  },
-  {
-    era: "2026 Present (National Dominance)",
-    year: "2026 Q1",
-    participants: 450,
-    teams: 65,
-    tag: "Golden Era",
-    color: "#d4af37",
-    desc: "65+ teams competing in SIH & national hackathons, 18 national finalists, student-developed campus compass portals, and 350+ daily active coders.",
-    highlights: ["65+ SIH & National Teams", "18+ National Finalist Teams", "45,000+ Lifetime DSA Solves"]
-  }
-];
+interface ClubStats {
+  students: number;
+  solves: number;
+  teams: number;
+  participants: number;
+  months: Record<string, number>;
+}
 
 const studentTestimonials = [
   {
@@ -381,7 +346,21 @@ export default function Home() {
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   
   // Growth section state & scroll ref
-  const [selectedGraphEra, setSelectedGraphEra] = useState<number>(3);
+  const [stats, setStats] = useState<ClubStats | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [month, setMonth] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest('/api/dsa/club-stats', { signal: controller.signal })
+      .then(data => {
+        setStats(data);
+        setMonth(Object.keys(data.months).pop() || '');
+      })
+      .catch(() => { if (!controller.signal.aborted) setUnavailable(true); });
+    return () => controller.abort();
+  }, []);
+  const pending = unavailable ? '—' : '…';
+  const peak = Math.max(1, ...Object.values(stats?.months || {}));
   const testimonialScrollRef = useRef<HTMLDivElement>(null);
 
   const scrollTestimonials = (direction: 'left' | 'right') => {
@@ -576,28 +555,29 @@ export default function Home() {
       
       <ClubIntro enter={scrollToAuth} />
       {/* 4. CLUB STATS PILLARS */}
-      <section className="club-totals">
+      <section className="club-totals" aria-label="Club statistics">
+        {unavailable && <p className="text-center p-3" role="alert">Club statistics unavailable</p>}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
 
             <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">{stats?.students ?? pending}</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Registered Students</span>
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">5,000+</span>
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">{stats?.solves ?? pending}</span>
               <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Problems Solved</span>
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">10+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Hackathons Won</span>
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">{stats?.teams ?? pending}</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">SIH Teams</span>
             </div>
 
             <div className="space-y-1.5">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">30+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Rankings Placed</span>
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">{stats?.participants ?? pending}</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">SIH Participants</span>
             </div>
 
           </div>
@@ -709,7 +689,7 @@ export default function Home() {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-20 space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#8c7030]/40 bg-zinc-950/90 text-[10px] font-black text-[#d4af37] uppercase tracking-[0.2em] shadow-lg">
-            <TrendingUp className="h-3.5 w-3.5 text-[#d4af37]" /> Exponential Growth & Impact
+            <TrendingUp className="h-3.5 w-3.5 text-[#d4af37]" /> Club Activity
           </div>
           <h2 className="text-4xl sm:text-5xl md:text-6xl font-black font-serif text-white tracking-tight leading-tight">
             How We Revolutionized <br />
@@ -728,11 +708,11 @@ export default function Home() {
               <Trophy className="h-6 w-6" />
             </div>
             <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-4xl font-black font-serif text-white tracking-tight">12x</span>
-              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Surge</span>
+              <span className="text-4xl font-black font-serif text-white tracking-tight">{stats?.teams ?? pending}</span>
+              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Teams</span>
             </div>
-            <p className="text-sm font-bold text-zinc-200 mb-1">Hackathon Participation</p>
-            <p className="text-xs text-zinc-400 font-light leading-relaxed">From 5 scattered entries to 65+ registered squads in SIH & national hackathons.</p>
+            <p className="text-sm font-bold text-zinc-200 mb-1">SIH Team Registrations</p>
+            <p className="text-xs text-zinc-400 font-light leading-relaxed">Teams currently registered for the internal hackathon.</p>
           </div>
 
           <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
@@ -740,11 +720,11 @@ export default function Home() {
               <Users className="h-6 w-6" />
             </div>
             <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-4xl font-black font-serif text-white tracking-tight">350+</span>
+              <span className="text-4xl font-black font-serif text-white tracking-tight">{stats?.students ?? pending}</span>
               <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">Warriors</span>
             </div>
-            <p className="text-sm font-bold text-zinc-200 mb-1">Daily Active Coders</p>
-            <p className="text-xs text-zinc-400 font-light leading-relaxed">Active student community solving YUKTI DSA sheets with live leaderboard tracking.</p>
+            <p className="text-sm font-bold text-zinc-200 mb-1">Registered Students</p>
+            <p className="text-xs text-zinc-400 font-light leading-relaxed">Student accounts across all branches and years, excluding administrators.</p>
           </div>
 
           <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
@@ -752,11 +732,11 @@ export default function Home() {
               <Terminal className="h-6 w-6" />
             </div>
             <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-4xl font-black font-serif text-white tracking-tight">45k+</span>
+              <span className="text-4xl font-black font-serif text-white tracking-tight">{stats?.solves ?? pending}</span>
               <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Submissions</span>
             </div>
             <p className="text-sm font-bold text-zinc-200 mb-1">DSA Problems Solved</p>
-            <p className="text-xs text-zinc-400 font-light leading-relaxed">Algorithmic submissions logged across LeetCode, CodeChef, and platform sheets.</p>
+            <p className="text-xs text-zinc-400 font-light leading-relaxed">Solved problems on the active YUKTI sheet, counted once per student.</p>
           </div>
 
           <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
@@ -764,141 +744,32 @@ export default function Home() {
               <Award className="h-6 w-6" />
             </div>
             <div className="flex items-baseline gap-2 mb-1">
-              <span className="text-4xl font-black font-serif text-white tracking-tight">18+</span>
-              <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">Finalists</span>
+              <span className="text-4xl font-black font-serif text-white tracking-tight">{stats?.participants ?? pending}</span>
+              <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">Participants</span>
             </div>
-            <p className="text-sm font-bold text-zinc-200 mb-1">National Finalist Teams</p>
-            <p className="text-xs text-zinc-400 font-light leading-relaxed">Teams selected for national stages in SIH and inter-collegiate hackathons.</p>
+            <p className="text-sm font-bold text-zinc-200 mb-1">SIH Participants</p>
+            <p className="text-xs text-zinc-400 font-light leading-relaxed">Leaders and teammates listed in registered SIH teams.</p>
           </div>
 
         </div>
 
-        {/* 2. INTERACTIVE HACKATHON PARTICIPATION GRAPH */}
-        <div className="mb-24 rounded-lg border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 border-b border-zinc-800/80 pb-6">
-            <div>
-              <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-1">
-                <Activity className="h-4 w-4" /> Interactive Growth Curve
-              </div>
-              <h3 className="text-2xl font-serif font-bold text-white">Hackathon Participation Skyrocket</h3>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-zinc-400">Click timeline node to inspect era:</span>
-            </div>
+        <section className="mb-24 rounded-lg border border-zinc-800 bg-zinc-950/80 p-6 sm:p-10">
+          <h3 className="font-serif text-2xl text-white">SIH team registrations by month</h3>
+          <p className="mt-2 text-sm text-zinc-400" aria-live="polite">
+            {unavailable ? 'Registration history unavailable' : !stats ? 'Loading registrations…'
+              : month ? month + ' · ' + stats.months[month] + ' registered' : 'No teams registered yet'}
+          </p>
+          <div className="flex gap-4 overflow-x-auto py-4">
+            {Object.entries(stats?.months || {}).map(([date, count]) => (
+              <button key={date} aria-pressed={date === month} onClick={() => setMonth(date)}
+                className="flex flex-col justify-end items-center gap-2 text-sm text-white p-2">
+                {count}
+                <span className="block w-14 rounded-t" style={{ height: 132 * count / peak, background: date === month ? 'var(--gold)' : 'var(--muted-ink)' }} />
+                {date}
+              </button>
+            ))}
           </div>
-
-          {/* SVG Vector Chart */}
-          <div tabIndex={0} className="relative w-full overflow-x-auto">
-            <div className="min-w-[650px]">
-              <svg viewBox="0 0 800 240" className="w-full h-auto overflow-visible select-none">
-                <defs>
-                  <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#d4af37" stopOpacity="0.35" />
-                    <stop offset="100%" stopColor="#d4af37" stopOpacity="0.0" />
-                  </linearGradient>
-                  <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#ef4444" />
-                    <stop offset="35%" stopColor="#f59e0b" />
-                    <stop offset="70%" stopColor="#3b82f6" />
-                    <stop offset="100%" stopColor="#d4af37" />
-                  </linearGradient>
-                </defs>
-
-                {/* Horizontal Grid lines */}
-                <line x1="40" y1="40" x2="760" y2="40" stroke="var(--rule)" strokeDasharray="4 4" />
-                <line x1="40" y1="100" x2="760" y2="100" stroke="var(--rule)" strokeDasharray="4 4" />
-                <line x1="40" y1="160" x2="760" y2="160" stroke="var(--rule)" strokeDasharray="4 4" />
-
-                {/* Y-Axis Labels */}
-                <text x="30" y="44" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">450+</text>
-                <text x="30" y="104" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">180</text>
-                <text x="30" y="164" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">48</text>
-                <text x="30" y="214" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">12</text>
-
-                {/* Area Fill Under Curve */}
-                <path
-                  d="M 60,195 L 60,195 Q 180,180 280,150 T 500,90 T 740,30 L 740,210 L 60,210 Z"
-                  fill="url(#chartGradient)"
-                />
-
-                {/* Smooth Curved Trend Line */}
-                <path
-                  d="M 60,195 Q 180,180 280,150 T 500,90 T 740,30"
-                  fill="none"
-                  stroke="url(#lineGrad)"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-
-                {/* Interactive Points / Nodes */}
-                {[
-                  { x: 60, y: 195, idx: 0 },
-                  { x: 280, y: 150, idx: 1 },
-                  { x: 500, y: 90, idx: 2 },
-                  { x: 740, y: 30, idx: 3 },
-                ].map((node) => {
-                  const item = graphMilestones[node.idx];
-                  const isSelected = selectedGraphEra === node.idx;
-                  return (
-                    <g role="button" tabIndex={0} aria-pressed={selectedGraphEra === node.idx}
-                      onKeyDown={event => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          setSelectedGraphEra(node.idx);
-                        }
-                      }} key={node.idx} className="cursor-pointer group" onClick={() => setSelectedGraphEra(node.idx)}>
-                      {isSelected && (
-                        <circle cx={node.x} cy={node.y} r="14" fill="none" stroke={item.color} strokeWidth="2" className="animate-ping opacity-75" />
-                      )}
-                      <circle
-                        cx={node.x}
-                        cy={node.y}
-                        r={isSelected ? "9" : "7"}
-                        fill="var(--panel)"
-                        stroke={item.color}
-                        strokeWidth="3"
-                        className="transition-all duration-300 group-hover:scale-125"
-                      />
-                      <text x={node.x} y={node.y - 16} fill={isSelected ? "var(--ink)" : "var(--muted-ink)"} fontSize="11" fontWeight="bold" textAnchor="middle">
-                        {item.participants} Warriors
-                      </text>
-                      <text x={node.x} y="230" fill={isSelected ? "var(--gold)" : "var(--muted-ink)"} fontSize="10" fontWeight="bold" textAnchor="middle">
-                        {item.year}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          </div>
-
-          {/* Selected Node Detailed Info Card */}
-          <div className="mt-8 p-6 rounded-2xl border border-zinc-800 bg-zinc-900/60 backdrop-blur-md transition-all duration-500">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-3">
-                <span className="w-3 h-3 rounded-full" style={{ background: graphMilestones[selectedGraphEra].color }}></span>
-                <p className="text-lg font-bold text-white font-serif">{graphMilestones[selectedGraphEra].era}</p>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border"
-                  style={{ color: 'var(--ink)', borderColor: `${graphMilestones[selectedGraphEra].color}40`, backgroundColor: `${graphMilestones[selectedGraphEra].color}15` }}>
-                  {graphMilestones[selectedGraphEra].tag}
-                </span>
-              </div>
-              <div className="text-xs font-mono text-zinc-400">
-                Teams Formed: <strong className="text-white">{graphMilestones[selectedGraphEra].teams} Teams</strong>
-              </div>
-            </div>
-            <p className="text-sm text-zinc-300 font-light leading-relaxed mb-4">
-              {graphMilestones[selectedGraphEra].desc}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {graphMilestones[selectedGraphEra].highlights.map((h, i) => (
-                <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-300 font-medium">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#d4af37]" /> {h}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
+        </section>
 
         {/* 3. BEFORE vs AFTER CHAKRAVYUHA COMPARISON */}
         <div className="mb-24">
@@ -931,8 +802,8 @@ export default function Home() {
               <ul className="space-y-5">
                 {[
                   { title: "Isolated Solo Coding", desc: "Students practiced individually in silos without code reviews or guidance." },
-                  { title: "Low Hackathon Turnout", desc: "Barely 1-2 teams attempting national hackathons like SIH without support." },
-                  { title: "Inconsistent Practice", desc: "High drop-off rate after 3 days of independent LeetCode practice." },
+                  { title: "Low Hackathon Turnout", desc: "Few teams attempted national hackathons like SIH without support." },
+                  { title: "Inconsistent Practice", desc: "High drop-off rate during independent LeetCode practice." },
                   { title: "Lack of Junior Roadmaps", desc: "Freshmen confused about tech stacks, rules, and contest preparations." },
                 ].map((item, idx) => (
                   <li key={idx} className="flex items-start gap-3.5">
@@ -967,8 +838,8 @@ export default function Home() {
               <ul className="space-y-5">
                 {[
                   { title: "Unified Vanguard Squads", desc: "Structured YUKTI DSA sheets, core lead mentorship, and peer debugging." },
-                  { title: "65+ Hackathon Teams", desc: "Systematic hackathon training blueprints resulting in 18+ national finalists!" },
-                  { title: "Gamified Streak Tracking", desc: "Daily QR scanner check-ins, live ranks, and continuous 45+ day solve streaks." },
+                  { title: "Hackathon Teams", desc: "Students form teams and prepare for the internal hackathon." },
+                  { title: "Gamified Streak Tracking", desc: "Daily QR scanner check-ins, live ranks, and daily solve streaks." },
                   { title: "Student-Built Campus Guides", desc: "Comprehensive student-developed Netlify compass portals guiding upcoming batches." },
                 ].map((item, idx) => (
                   <li key={idx} className="flex items-start gap-3.5">

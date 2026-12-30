@@ -123,7 +123,7 @@ function PSSelectionCountdown() {
   );
 }
 
-function ComingSoonModal({ title, onClose }: { title: string; onClose: () => void }) {
+function RoomModal({ title, room, onClose }: { title: string; room?: string | null; onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center p-4"
@@ -141,7 +141,7 @@ function ComingSoonModal({ title, onClose }: { title: string; onClose: () => voi
         <div className="p-8 text-center space-y-4">
           <div className="text-5xl">🔒</div>
           <h2 className="text-lg font-extrabold font-serif text-white">{title}</h2>
-          <p className="text-sm text-zinc-400">This section will be unlocked soon. Check back after PS selection closes on 25 Aug 2026.</p>
+          <p className="text-sm text-zinc-400">{room ? 'Assigned room · ' + room : 'No room assigned.'}</p>
           <button onClick={onClose} className="mt-2 px-6 py-2 rounded-lg border border-[#d4af37]/30 text-[#d4af37] text-xs font-bold uppercase tracking-wider hover:bg-[#d4af37]/10 transition">Got it</button>
         </div>
       </div>
@@ -296,7 +296,7 @@ function PSTab({ teamData }: { teamData: MyTeam | null }) {
   const fetchMyPS = useCallback(() => {
     apiRequest('/api/dsa/events/sih/my-ps')
       .then((data) => setMyPS(data.selection))
-      .catch(() => setMyPS(null));
+      .catch(cause => setError(asError(cause).message));
   }, []);
 
   useEffect(() => { fetchMyPS(); }, [fetchMyPS]);
@@ -334,6 +334,7 @@ function PSTab({ teamData }: { teamData: MyTeam | null }) {
     }
   };
 
+  if (myPS === undefined && error) return <p role="alert">{error}</p>;
   if (myPS === undefined) {
     return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 text-[#d4af37] animate-spin" /></div>;
   }
@@ -617,7 +618,7 @@ function SIHFeedbackForm() {
   useEffect(() => {
     apiRequest('/api/dsa/sih/feedback/status')
       .then((d) => { if (d?.submitted) setAlreadySubmitted(true); })
-      .catch(() => {})
+      .catch(cause => setError(asError(cause).message))
       .finally(() => setLoading(false));
   }, []);
 
@@ -765,7 +766,7 @@ export default function SihDashboard() {
   const [loadingTeam, setLoadingTeam] = useState(true);
   const [teamError, setTeamError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
-  const [comingSoonModal, setComingSoonModal] = useState<string | null>(null);
+  const [roomModal, setRoomModal] = useState<string | null>(null);
   const [expandedStep, setExpandedStep] = useState<number | null>(2);
   const [registrationClosed] = useState(new Date() >= REGISTRATION_DEADLINE);
   const [myPS, setMyPS] = useState<Selection | null>(null);
@@ -776,7 +777,7 @@ export default function SihDashboard() {
     
     Promise.all([
       apiRequest('/api/dsa/events/sih/my-team'),
-      apiRequest('/api/dsa/events/sih/my-ps').catch(() => ({ selection: null }))
+      apiRequest('/api/dsa/events/sih/my-ps')
     ])
       .then(([teamRes, psRes]) => {
         setTeamData(teamRes);
@@ -831,7 +832,7 @@ export default function SihDashboard() {
                 </button>
               ))}
               <button
-                onClick={() => setComingSoonModal('Internal Hackathon — Panel & Room Allocation')}
+                onClick={() => setRoomModal('Internal Hackathon — Panel & Room Allocation')}
                 className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition"
               >
                 Internal Hackathon
@@ -852,7 +853,7 @@ export default function SihDashboard() {
               {t === 'home' ? 'Home' : t === 'ps' ? 'PS Selection' : '📝 Feedback'}
             </button>
           ))}
-          <button onClick={() => setComingSoonModal('Internal Hackathon')} className="flex-shrink-0 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 hover:text-white transition">Hackathon</button>
+          <button onClick={() => setRoomModal('Internal Hackathon')} className="flex-shrink-0 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 hover:text-white transition">Hackathon</button>
         </div>
       </nav>
       <div className="roadmap max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 relative z-10">
@@ -860,17 +861,17 @@ export default function SihDashboard() {
         {/* Countdown Banner */}
         <PSSelectionCountdown />
 
-        {activeTab === 'home' && (
+        {teamError ? <p role="alert">{teamError}</p> : activeTab === 'home' && (
           <>
             <div className="roadmap-heading space-y-3">
-              <span className="inline-block text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8] px-3 py-1 rounded-full border border-[#818cf8]/20 bg-[#818cf8]/5">Phase 02: PS Selection</span>
+              <span className="inline-block text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8] px-3 py-1 rounded-full border border-[#818cf8]/20 bg-[#818cf8]/5">{isDeadlinePassed ? 'Selection closed' : 'Problem statement selection'}</span>
               <h1 className="text-3xl sm:text-4xl font-extrabold font-serif text-white tracking-wide">Chakravyuha SIH 2026 <em>Selection Roadmap</em></h1>
               <p className="text-sm text-zinc-400 max-w-2xl mx-auto">Follow the complete journey from team registration to the SIH Grand Finale</p>
             </div>
             <section className="timeline">
               {ROADMAP_STEPS.map((step) => {
                 const isOpen = expandedStep === step.num;
-                const isDone = step.status === 'done';
+                const isDone = (step.num === 1 && !!teamData) || (step.num === 2 && !!myPS);
                 return (
                   <div key={step.num} className="rounded-xl overflow-hidden transition-all" style={{ border: `1px solid ${isOpen ? step.color + '40' : isDone ? 'rgba(52,211,153,0.15)' : 'rgba(255,255,255,0.05)'}`, background: isOpen ? 'rgba(20,16,0,0.6)' : isDone ? 'rgba(5,20,10,0.4)' : 'rgba(10,10,10,0.4)' }}>
                     <button aria-expanded={isOpen} onClick={() => setExpandedStep(isOpen ? null : step.num)} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-white/[0.02] transition">
@@ -881,7 +882,7 @@ export default function SihDashboard() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold uppercase tracking-widest" style={{ color: step.color }}>Step {step.num}</span>
                           {isDone && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">Completed</span>}
-                          {step.status === 'current' && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">{isDeadlinePassed ? 'Selection closed' : 'Current Phase'}</span>}
+                          {step.status === 'current' && !isDone && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">{isDeadlinePassed ? 'Selection closed' : 'Current Phase'}</span>}
                         </div>
                         <p className="text-sm font-extrabold text-white">{step.title}</p>
                         <p className="text-[11px] text-zinc-500">{step.dates}</p>
@@ -904,7 +905,7 @@ export default function SihDashboard() {
                             {step.status === 'current' && (
                               <button onClick={() => setActiveTab('ps')} className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider bg-indigo-950/40 border border-indigo-800/40 text-indigo-300 hover:bg-indigo-900/40 transition">
                                 <BookOpen className="h-3 w-3" />
-                                Select Problem Statement →
+                                {isDeadlinePassed || myPS ? 'View selection' : 'Select Problem Statement →'}
                               </button>
                             )}
                           </div>
@@ -952,16 +953,16 @@ export default function SihDashboard() {
               ) : (
                 <div className="rounded-xl border border-zinc-900/60 bg-zinc-950/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-none">
                   <div className="space-y-1">
-                    <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#818cf8]">Status: Pending Selection</p>
+                    <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#818cf8]">{isDeadlinePassed ? 'Selection closed' : 'Selection pending'}</p>
                     <h2 className="text-base font-extrabold text-white">No Problem Statement Selected Yet</h2>
-                    <p className="text-xs text-zinc-500">Select and confirm your problem statement before the deadline to become eligible.</p>
+                    <p className="text-xs text-zinc-500">{isDeadlinePassed ? 'The selection window has ended.' : 'Confirm your selection before the deadline.'}</p>
                   </div>
                   {teamData?.is_leader ? (
                     <button onClick={() => setActiveTab('ps')} className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider hover:scale-105 active:scale-95 duration-200 transition" style={{ background: 'var(--action)', color: '#000' }}>
-                      Choose PS Now →
+                      {isDeadlinePassed ? 'View status' : 'Choose PS Now →'}
                     </button>
                   ) : (
-                    <span className="text-xs text-zinc-500 italic flex-shrink-0">🔒 Waiting for Team Leader to select PS</span>
+                    <span className="text-xs text-zinc-500 italic flex-shrink-0">{isDeadlinePassed ? 'Selection closed' : 'Waiting for Team Leader to select PS'}</span>
                   )}
                 </div>
               )}
@@ -1020,7 +1021,7 @@ export default function SihDashboard() {
                   <span className="text-2xl">🏛️</span>
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Room Allocation</p>
-                    <p className="text-[11px] text-zinc-600 mt-0.5">Room allocation will be announced soon. Check back later!</p>
+                    <p className="text-[11px] text-zinc-600 mt-0.5">No room has been assigned.</p>
                   </div>
                 </div>
               )}
@@ -1159,31 +1160,31 @@ export default function SihDashboard() {
             <section className="md:hidden grid grid-cols-2 gap-4">
               <button onClick={() => setActiveTab('ps')} className="flex flex-col items-center gap-3 p-5 rounded-xl border border-indigo-900/40 bg-indigo-950/10 hover:border-indigo-700 transition">
                 <BookOpen className="h-6 w-6 text-indigo-400" />
-                <div className="text-center"><p className="text-xs font-bold text-white uppercase tracking-wider">Problem Statements</p><p className="text-xs text-indigo-400 mt-0.5">Select Now →</p></div>
+                <div className="text-center"><p className="text-xs font-bold text-white uppercase tracking-wider">Problem Statements</p><p className="text-xs text-indigo-400 mt-0.5">{isDeadlinePassed ? 'View status' : 'View selection'}</p></div>
               </button>
-              <button onClick={() => setComingSoonModal('Internal Hackathon — Panel & Room Allocation')} className="flex flex-col items-center gap-3 p-5 rounded-xl border border-zinc-900 bg-zinc-950/40 hover:border-zinc-700 transition">
+              <button onClick={() => setRoomModal('Internal Hackathon — Panel & Room Allocation')} className="flex flex-col items-center gap-3 p-5 rounded-xl border border-zinc-900 bg-zinc-950/40 hover:border-zinc-700 transition">
                 <MapPin className="h-6 w-6 text-purple-400" />
-                <div className="text-center"><p className="text-xs font-bold text-white uppercase tracking-wider">Internal Hackathon</p><p className="text-xs text-zinc-500 mt-0.5">Panel & Room — Soon</p></div>
+                <div className="text-center"><p className="text-xs font-bold text-white uppercase tracking-wider">Internal Hackathon</p><p className="text-xs text-zinc-500 mt-0.5">{teamData?.room_number || 'No room assigned'}</p></div>
               </button>
             </section>
             <div className="text-center pb-4"><p className="text-[11px] text-zinc-600">SIH 2026 Internal Selection · Chakravyuha Coding Club</p></div>
           </>
         )}
-        {activeTab === 'ps' && (
+        {!teamError && activeTab === 'ps' && (
           <div className="space-y-6">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8]">Phase 02</p>
               <h1 className="text-2xl font-extrabold font-serif text-white mt-1">Problem Statement Selection</h1>
-              <p className="text-sm text-zinc-400 mt-1">Browse all official SIH 2026 problem statements. {teamData?.is_leader ? 'Select one and confirm — this cannot be changed.' : 'Only the Team Leader can confirm a selection.'}</p>
+              <p className="text-sm text-zinc-400 mt-1">Browse all official SIH 2026 problem statements. {isDeadlinePassed ? 'Selection has closed.' : teamData?.is_leader ? 'Select one and confirm — this cannot be changed.' : 'Only the Team Leader can confirm a selection.'}</p>
             </div>
             <PSTab teamData={teamData} />
           </div>
         )}
-        {activeTab === 'feedback' && (
+        {!teamError && activeTab === 'feedback' && (
           <SIHFeedbackForm />
         )}
       </div>
-      {comingSoonModal && <ComingSoonModal title={comingSoonModal} onClose={() => setComingSoonModal(null)} />}
+      {roomModal && <RoomModal room={teamData?.room_number} title={roomModal} onClose={() => setRoomModal(null)} />}
     </div>
   );
 }
