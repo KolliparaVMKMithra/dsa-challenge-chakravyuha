@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 import qrcode
 from backend.database import get_db
+from backend.progress import current_streak
 from backend.models import Student
 from backend.schemas import StudentSignUp, StudentLogin, Token, StudentResponse, ForgotPasswordVerifyEmail, ForgotPasswordReset
 from backend.auth import get_password_hash, verify_password, create_access_token, get_current_user, session_version, SECRET_KEY, ALGORITHM
@@ -43,6 +44,8 @@ def trigger_power_automate_signup_webhook(student: Student):
     This fires ONLY on first registration — the signup route itself prevents duplicates.
     """
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL")
+    if not webhook_url or not webhook_url.startswith("https://"):
+        return
     qr_image_url = generate_qr_base64(student.qr_key)
     roll = student.roll_number or "N/A"
     
@@ -157,17 +160,11 @@ def trigger_power_automate_signup_webhook(student: Student):
         "html_body": html_body
     }
     
-    # ── Fire webhook ─────────────────────────────────────────────────────
-    if not webhook_url:
-        logger.info("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL not configured. Skipping webhook trigger.")
-        return
-        
     try:
-        import requests
-        res = requests.post(webhook_url, json=payload, timeout=10)
+        res = requests.post(webhook_url, json=payload, timeout=10, allow_redirects=False)
         logger.info(f"Power Automate signup webhook triggered: status_code={res.status_code}")
-    except Exception as e:
-        logger.error(f"Failed to trigger Power Automate signup webhook")
+    except requests.RequestException:
+        logger.error("Failed to trigger signup webhook")
 
 @router.post("/signup", response_model=Token)
 def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
@@ -187,12 +184,8 @@ def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: S
                 detail="Roll number already registered"
             )
     
-    # Create student record
-    if student_data.roll_number:
-        qr_key = f"CHAKRA-{student_data.roll_number.upper()}-{uuid.uuid4().hex[:8].upper()}"
-    else:
-        email_prefix = student_data.college_email.split("@")[0].upper()
-        qr_key = f"CHAKRA-{email_prefix}-{uuid.uuid4().hex[:8].upper()}"
+    # Random, opaque QR identifiers fit the database even for long emails.
+    qr_key = f"CHAKRA-{uuid.uuid4().hex.upper()}"
     hashed_password = get_password_hash(student_data.password)
     
     new_student = Student(
@@ -251,8 +244,10 @@ def login(login_data: StudentLogin, db: Session = Depends(get_db)):
     }
 
 @router.get("/me", response_model=StudentResponse)
-def get_me(user: Student = Depends(get_current_user)):
-    return user
+def get_me(user: Student = Depends(get_current_user), db: Session = Depends(get_db)):
+    response = StudentResponse.model_validate(user)
+    response.streak_count = db.query(current_streak()).filter(Student.id == user.id).scalar()
+    return response
 
 
 # Bind recovery to both the current credential and address. The audience

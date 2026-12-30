@@ -13,6 +13,8 @@ import re
 import secrets
 import sys
 import tempfile
+import runpy
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import openpyxl
@@ -31,6 +33,8 @@ def run():
             del os.environ[key]
     os.environ.update(DATABASE_URL=url, JWT_SECRET_KEY=secrets.token_hex(32))
     from backend.main import app
+    if not __debug__:
+        raise RuntimeError("Run audit checks without Python optimization")
     with TestClient(app) as client:
         check(client, app, root, password_seed=secrets.token_hex(10))
 
@@ -78,6 +82,9 @@ def check(client, app, root, password_seed):
         db.get(Problem, ids[2]).is_active = False
         for pid in ids[1:]:
             db.add(Submission(student_id=uid, problem_id=pid, solved=pid == ids[2], submission_link="historical"))
+        peer = db.query(Student).filter_by(full_name="Fixture 1").one()
+        peer.last_active_date = datetime.datetime.utcnow().date() - datetime.timedelta(days=5)
+        peer.streak_count = 7
         db.commit()
         tokens["expired"] = create_access_token({"sub": uid, "version": session_version(student)},
                                                 datetime.timedelta(minutes=-5))
@@ -86,6 +93,7 @@ def check(client, app, root, password_seed):
         res = call("POST", "auth/login", {"username": f"s{i}@example.com", "password": password}, None)
         assert res["user_type"] == (role+"_admin" if i > 105 else "student")
         tokens[role] = res["access_token"]
+    assert call("GET", "auth/me", role="peer")["streak_count"] == 0
     call("GET", "auth/me", role="expired", status=401)
     call("POST", "auth/login", {"username": "missing", "password": "invalid"}, None, 401)
     for key, methods in ops.items():
@@ -113,6 +121,12 @@ def check(client, app, root, password_seed):
         assert response == call("POST", recover+"verify-email", {"email":"unknown@example.com"}, None)
         assert len(sent) == 1 and "reset_token" not in response
     reset = {"reset_token":sent[0], "new_password":secrets.token_hex(12)}
+    import jwt
+    expired = jwt.encode({"sub": new_id, "aud": "recovery", "version":"unused",
+                          "email": data["email"], "exp": 1}, auth._RESET_KEY, algorithm=auth.ALGORITHM)
+    call("POST", recover+"reset", dict(reset, reset_token=expired), None, 400)
+    tokens["recovery"] = sent[0]
+    call("GET", "auth/me", role="recovery", status=401)
     call("POST", recover+"reset", reset, None)
     call("POST", recover+"reset", reset, None, 400)
     call("GET", "auth/me", role="new", status=401)
@@ -124,6 +138,8 @@ def check(client, app, root, password_seed):
         return call(method, "admin/"+path, body, "super", status)
     for role in ["scan-admins", "super-admins"]:
         extra = admin("POST", role, dict(user, roll_number="auditextra"))
+        tokens["extra"] = call("POST", "auth/login", {"username":"auditextra", "password":password}, None)["access_token"]
+        assert call("GET", "auth/me", role="extra")["is_admin"]
         admin("DELETE", role+"/"+extra["id"])
         assert extra["id"] not in [u["id"] for u in admin("GET", role)]
     problem = dict(topic="Audit", title="Audit", difficulty="Easy", leetcode_link="https://leetcode.com/problems/audit/")
@@ -142,6 +158,9 @@ def check(client, app, root, password_seed):
     call("POST", "dsa/submit", payload, "super", 403)
     for _ in range(2):
         assert call("POST", "dsa/submit", payload)["solved"]
+    with ThreadPoolExecutor(2) as pool:
+        writes = list(pool.map(lambda _: call("POST","dsa/submit",payload), range(2)))
+    assert writes[0]["id"] == writes[1]["id"]
     assert call("GET", "dsa/dashboard-stats")["solved_count"] == 1
     assert call("GET", "dsa/leaderboard", role=None)[0]["solved_count"] == 1
     assert call("GET", "dsa/club-stats", role=None)["solves"] == 1
@@ -163,7 +182,36 @@ def check(client, app, root, password_seed):
     report = admin("GET","reports/dashboard")
     assert report["total_students"] == 106 and report["attendance_trend"][-1]["present"] == 1
     assert report["leaderboard"][0]["solved"] == 1
+    assert report["attendance_trend"][0]["absent"] == 0
+    assert len(admin("GET",f"students/{uid}/detail")["submissions"]) == 1
+    assert call("GET","auth/me")["streak_count"] == 1
+    assert call("GET","dsa/dashboard-stats")["codechef_history"] == [{"week":1,"status":"attended"}]
     admin("POST","bulk-email", {"subject":"test","body":"test"}, 503)
+    admin("POST","bulk-email", {"subject":"test","body":"test","filter_type":"custom"}, 400)
+    admin("POST","scan", {"qr_key":qr, "session":"invalid"}, 400)
+    call("PUT","dsa/profile",dict(user,year=10),status=422)
+    assert admin("GET",ep+"/registrations")["students"][0]["attended"]
+    assert call("GET","dsa/profile")["registered_events"][0]["id"] == event["id"]
+    call("POST","dsa/codechef/submit", {"contest_id": contest["id"],"submission_proof":"invalid"},status=400)
+    # Validate both surveys once the participant has joined a team.
+    people = [dict(full_name=f"Fixture {i}", college_email=f"s{i}@example.com", personal_email=f"p{i}@example.com",
+                   phone_number="1234567890", study_year=2, branch="CSE", roll_number=f"AV{i}", gender="Woman")
+              for i in range(6)]
+    team = dict(team_name="Local Audit", leader=people[0], members=people[1:], room_number="A1")
+    admin("GET","attendance/export?start_date=2026-08-01&end_date=2026-01-01",status=400)
+    admin("GET","sih/ps-list?limit=0",status=422)
+    call("GET","dsa/events/sih/ps-list?page=0",status=422)
+    call("GET","dsa/verify/missing",role=None,status=404)
+    call("POST","dsa/sih/feedback",{},status=403)
+    call("POST","dsa/events/sih/register",team,status=400)
+    with patch("backend.routes.dsa.sih_now", return_value=datetime.datetime(2026,8,15)):
+        call("POST","dsa/events/sih/register",team)
+        call("POST","dsa/events/sih/register",team,status=400)
+        member_team = call("GET","dsa/events/sih/my-team",role="peer")
+        assert not member_team["is_leader"] and len(member_team["members"]) == 5
+        admin("DELETE", "sih/teams/"+str(member_team["team_id"]))
+    assert call("GET","dsa/club-stats",role=None)["participants"] == 0
+    admin("POST","sih/teams", team)
     for path, fields in [("feedback", FeedbackCreate.model_fields),
                          ("sih/feedback", [c.name for c in SIHFeedback.__table__.columns if c.name.startswith("q")])]:
         data = {k:4 if k.split("_")[0] in (["q1","q6","q9","q10","q12"] if path=="feedback"
@@ -171,12 +219,15 @@ def check(client, app, root, password_seed):
         for status in [200,400]:
             call("POST","dsa/"+path, data, status=status)
         assert call("GET","dsa/"+path+"/status")["submitted"]
-    people = [dict(full_name=f"Fixture {i}", college_email=f"s{i}@example.com", personal_email=f"p{i}@example.com",
-                   phone_number="1234567890", study_year=2, branch="CSE", roll_number=f"AV{i}", gender="Woman")
-              for i in range(6)]
-    team = dict(team_name="Local Audit", leader=people[0], members=people[1:], room_number="A1")
-    call("POST","dsa/events/sih/register",team,status=400)
-    admin("POST","sih/teams", team)
+    assert admin("GET","sih/analytics")["total_students"] == 6
+    room_file = root/"rooms.xlsx"
+    book = openpyxl.Workbook()
+    book.active["A5"], book.active["C5"] = "B2", team["team_name"]
+    book.save(room_file)
+    with patch.dict(os.environ, SIH_ROOMS_WORKBOOK=str(room_file)):
+        runpy.run_module("backend.seed_room_allocation")
+    assert call("GET","dsa/events/sih/my-team")["room_number"] == "B2"
+    admin("DELETE","students/"+uid,status=409)
     tid = admin("GET","sih/teams")[0]["id"]
     tp = f"sih/teams/{tid}"
     call("PUT","dsa/events/sih/my-team",team,"peer",403)
@@ -185,12 +236,31 @@ def check(client, app, root, password_seed):
     ps = call("GET","dsa/events/sih/ps-list?limit=1&page=2")["items"][0]
     choice = {"problem_statement_id":ps["id"]}
     call("POST","dsa/events/sih/ps-select",choice,status=400)
+    with patch("backend.routes.dsa.sih_now", return_value=datetime.datetime(2026,8,21)):
+        call("POST","dsa/events/sih/ps-select",choice,"peer",403)
+        call("POST","dsa/events/sih/ps-select",choice)
+        call("POST","dsa/events/sih/ps-select",choice,status=400)
     admin("PUT",tp+"/ps",choice)
     assert call("GET","dsa/events/sih/my-ps")["selection"]["ps_number"] == ps["ps_number"]
     marks = {f"j{i}_{k}":7 for i in [1,2] for k in ["problem_understanding","innovation","technical_feasibility","scalability_impact","presentation_qa"]}
+    admin("POST","sih/marks",dict(marks, team_id=tid, j1_innovation=11),400)
     admin("POST","sih/marks",dict(marks, team_id=tid))
     assert admin("GET","sih/marks")[0]["raw_total"] == 70
     admin("POST","sih/send-participation-email", {}, 503)
+    with patch.dict(os.environ, POWER_AUTOMATE_WEBHOOK_URL="https://example.invalid",
+                    POWER_AUTOMATE_SIH_WEBHOOK_URL="https://example.invalid"), patch("requests.post") as post:
+        post.return_value.status_code = 202
+        group = {"subject":"Audit", "body":"Test", "filter_type":"custom", "student_ids":[uid]}
+        assert admin("POST","bulk-email",group)["recipient_count"] == 1
+        assert post.call_args.kwargs["json"]["emails"] == ["s0@example.com"]
+        selected = {"emails":["s0@example.com"]}
+        assert admin("POST","sih/send-participation-email", selected)["sent_count"] == 1
+        post.return_value.status_code = 500
+        admin("POST","bulk-email",group,502)
+        assert not admin("POST","sih/send-participation-email",selected)["success"]
+    rows = admin("GET","students/export?search=s0%40example.com").active
+    assert rows.max_row == 4 and [rows.cell(4,i).value for i in range(8,12)] == [1,1,1,sum(t["total_count"] for t in sheet)]
+
     for key, methods in ops.items():
         if "get" in methods:
             path = key[5:].format(student_id=uid, event_id=event["id"], team_id=tid)
@@ -204,9 +274,10 @@ def check(client, app, root, password_seed):
     assert not admin("GET","sih/teams")
     assert not any(e["id"] == event["id"] for e in admin("GET","events"))
     assert len(results) == sum(map(len, ops.values()))
-    print(json.dumps({k: sorted(v) for k,v in results.items()}, sort_keys=True))
+    print(json.dumps({k: sorted(v) for k,v in results.items()}, sort_keys=True), flush=True)
     if "--serve" in sys.argv:
         import uvicorn
+        Path(".qa").mkdir(exist_ok=True)
         admin("POST", "sih/teams", team)
         Path(".qa/browser.json").write_text(json.dumps(dict(tokens, uid=uid)))
         uvicorn.run(app, host="127.0.0.1", port=4812)

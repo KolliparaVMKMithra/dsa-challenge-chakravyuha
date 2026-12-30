@@ -22,6 +22,16 @@ logger = logging.getLogger(__name__)
 
 
 
+def save_export(workbook, stream):
+    """Treat user-supplied spreadsheet values as text, including leading '='."""
+    for sheet in workbook:
+        for row in sheet:
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
+    workbook.save(stream)
+
+
 @router.post("/scan")
 def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_current_attendance_admin), db: Session = Depends(get_db)):
     """Scans a student's QR key and marks them present for the day or for a specific event."""
@@ -165,6 +175,8 @@ def get_today_attendance(session: str = "forenoon", event_id: Optional[str] = No
         result.sort(key=lambda x: x["timestamp"], reverse=True)
         return result
 
+    if session not in ("forenoon", "afternoon"):
+        raise HTTPException(400, "Invalid attendance session.")
     today = datetime.date.today()
     records = db.query(
         Attendance.timestamp,
@@ -225,6 +237,8 @@ def export_attendance(
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid end_date format, use YYYY-MM-DD")
             
+    if start_date and end_date and s_date > e_date:
+        raise HTTPException(400, "Start date must precede end date.")
     records = query.order_by(Attendance.date.desc(), Attendance.timestamp.desc()).all()
     
     # Generate Excel using openpyxl
@@ -300,7 +314,7 @@ def export_attendance(
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     filename = f"attendance_report_{start_date or 'all'}_to_{end_date or 'all'}.xlsx"
@@ -338,6 +352,8 @@ def get_students_directory(
                         .filter(active_solve()).group_by(Submission.student_id).all())
     streaks = dict(db.query(Student.id, current_streak()).all())
     
+    attendance_by_id = dict(db.query(Attendance.student_id, func.count(Attendance.id))
+                            .group_by(Attendance.student_id).all())
     result = []
     # Fetch problem count for percentage calculations
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
@@ -345,7 +361,7 @@ def get_students_directory(
     for s in students:
         solved_count = solved_by_id.get(s.id, 0)
         
-        attendance_count = db.query(func.count(Attendance.id)).filter(Attendance.student_id == s.id).scalar() or 0
+        attendance_count = attendance_by_id.get(s.id, 0)
         
         result.append({
             "id": s.id,
@@ -424,19 +440,13 @@ def export_students_directory(
         cell.alignment = Alignment(horizontal="center")
         cell.border = thin_border
         
+    sessions = {(sid, period): count for sid, period, count in db.query(
+        Attendance.student_id, Attendance.session, func.count(Attendance.id)
+    ).group_by(Attendance.student_id, Attendance.session)}
     for s in students:
         solved_count = solved_by_id.get(s.id, 0)
-        
-        forenoon_count = db.query(func.count(Attendance.id)).filter(
-            Attendance.student_id == s.id,
-            Attendance.session == "forenoon"
-        ).scalar() or 0
-        
-        afternoon_count = db.query(func.count(Attendance.id)).filter(
-            Attendance.student_id == s.id,
-            Attendance.session == "afternoon"
-        ).scalar() or 0
-        
+        forenoon_count = sessions.get((s.id, "forenoon"), 0)
+        afternoon_count = sessions.get((s.id, "afternoon"), 0)
         pct = round(solved_count / total_problems * 100, 1) if total_problems > 0 else 0
         
         row_data = [
@@ -476,7 +486,7 @@ def export_students_directory(
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     return StreamingResponse(
@@ -488,7 +498,7 @@ def export_students_directory(
 @router.get("/students/{student_id}/detail")
 def get_student_detail(student_id: str, current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
     """Fetches full progress details, submissions, and logs for a specific student."""
-    student = db.query(Student).filter(Student.id == student_id).first()
+    student = db.query(Student).filter(Student.id == student_id, Student.is_admin.is_(False)).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
         
@@ -500,7 +510,7 @@ def get_student_detail(student_id: str, current_admin: Student = Depends(get_cur
         Problem.topic,
         Problem.difficulty
     ).join(Problem, Submission.problem_id == Problem.id)\
-     .filter(Submission.student_id == student_id).order_by(Submission.completed_at.desc()).all()
+     .filter(Submission.student_id == student_id, active_solve()).order_by(Submission.completed_at.desc()).all()
      
     # Attendance
     attendance = db.query(Attendance).filter(Attendance.student_id == student_id).order_by(Attendance.date.desc()).all()
@@ -538,7 +548,7 @@ def get_student_detail(student_id: str, current_admin: Student = Depends(get_cur
         "attendance": [
             {
                 "date": f"{d_str} ({', '.join(['FN' if s == 'forenoon' else 'AN' for s in sorted(list(set(d_data['sessions'])))])})",
-                "timestamp": d_data["timestamp"],
+                "timestamp": d_data["timestamp"].isoformat() + "Z",
                 "marked_by": ", ".join(list(set(d_data["marked_by_list"])))
             } for d_str, d_data in (lambda atts: (
                 lambda grouped: (
@@ -597,7 +607,7 @@ def delete_problem(problem_id: int, current_admin: Student = Depends(get_current
     if not db_prob:
         raise HTTPException(status_code=404, detail="Problem not found")
     
-    # Hard or soft delete? Let's delete
+    # Explicit administrative removal
     db.delete(db_prob)
     db.commit()
     return {"detail": "Problem deleted successfully"}
@@ -636,7 +646,7 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
     filter_type = payload.get("filter_type", "all") # all, missed_codechef, inactive, or custom
     student_ids = payload.get("student_ids") # list of UUID strings
     
-    if not subject or not body:
+    if not all(isinstance(v, str) and v.strip() for v in (subject, body)):
         raise HTTPException(status_code=400, detail="subject and body are required")
         
     if filter_type not in ("all", "missed_codechef", "inactive", "custom"):
@@ -662,7 +672,7 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
                     CodeChefParticipation.contest_id == latest_contest.id,
                     CodeChefParticipation.status == "attended"
                 )
-                query = query.filter(~Student.id.in_(attended_sub))
+                query = query.filter(Student.created_at <= latest_contest.deadline, ~Student.id.in_(attended_sub))
                 
         elif filter_type == "inactive":
             # Students with 0 solved problems
@@ -748,17 +758,19 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     compliance = {"week": None, "attended": 0, "missed": 0, "rate": 0}
     
     if latest_contest:
+        eligible = db.query(Student).filter(Student.is_admin.is_(False), Student.created_at <= latest_contest.deadline).count()
         attended = db.query(func.count(CodeChefParticipation.id)).join(Student).filter(Student.is_admin.is_(False),
+            Student.created_at <= latest_contest.deadline,
             CodeChefParticipation.contest_id == latest_contest.id,
             CodeChefParticipation.status == "attended"
         ).scalar() or 0
         
-        missed = total_students - attended if latest_contest.deadline < datetime.datetime.utcnow() else 0
+        missed = eligible - attended if latest_contest.deadline < datetime.datetime.utcnow() else 0
         compliance = {
             "week": latest_contest.week_number,
             "attended": attended,
             "missed": max(0, missed),
-            "rate": round(attended / total_students * 100, 1) if total_students > 0 else 0
+            "rate": round(attended / eligible * 100, 1) if eligible > 0 else 0
         }
         
     # 5. Weekly attendance trend (Last 7 days)
@@ -766,11 +778,15 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     attendance_trend = []
     for i in range(6, -1, -1):
         day = today - datetime.timedelta(days=i)
+        enrolled = db.query(Student).filter(
+            Student.is_admin.is_(False), Student.created_at < datetime.datetime.combine(
+                day + datetime.timedelta(days=1), datetime.time.min)
+        ).count()
         att_count = db.query(func.count(Attendance.student_id.distinct())).join(Student).filter(Student.is_admin.is_(False), Attendance.date == day).scalar() or 0
         attendance_trend.append({
             "date": day.strftime("%b %d"),
             "present": att_count,
-            "absent": max(0, total_students - att_count)
+            "absent": max(0, enrolled - att_count)
         })
         
     return {
@@ -920,6 +936,8 @@ def delete_student(student_id: str, current_admin: Student = Depends(get_current
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
+    if db.query(SIHTeamMember).filter(func.lower(SIHTeamMember.college_email) == student.college_email.lower()).first():
+        raise HTTPException(409, "Remove the SIH team membership before deleting this account.")
     db.delete(student)
     db.commit()
     return {"detail": "Student and all their associated records deleted successfully."}
@@ -1050,7 +1068,7 @@ def export_feedback(current_admin: Student = Depends(get_current_super_admin), d
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     return StreamingResponse(
@@ -1233,7 +1251,7 @@ def export_event_registrations(event_id: str, current_admin: Student = Depends(g
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     filename = f"Registrations_{event.name.replace(' ', '_')}.xlsx"
@@ -1390,7 +1408,7 @@ def create_sih_team_admin(
 
     # 12. Send confirmation email to every team member (same as student registration)
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
-    if webhook_url:
+    if webhook_url and webhook_url.startswith("https://"):
         import requests
 
         roster_rows = ""
@@ -1470,7 +1488,7 @@ def create_sih_team_admin(
                 "html_body": html_body
             }
             try:
-                requests.post(webhook_url, json=payload, timeout=10)
+                requests.post(webhook_url, json=payload, timeout=10, allow_redirects=False)
             except Exception:
                 pass
 
@@ -1587,6 +1605,10 @@ def update_sih_team_admin(
         )
 
     team.team_name = team_data.team_name.strip()
+    team.leader_student_id = next(
+        student.id for student in registered_students
+        if student.college_email.lower() == team_data.leader.college_email.strip().lower()
+    )
     team.room_number = team_data.room_number.strip() if team_data.room_number and team_data.room_number.strip() else None
 
     # Re-fetch previous members to update event registration
@@ -1855,7 +1877,7 @@ def export_sih_registrations(
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
 
     return StreamingResponse(
@@ -1916,6 +1938,8 @@ def get_sih_teams_with_ps(
 
     confirmed_team_ids_set = {row[0] for row in db.query(SIHPSSelection.team_id).all()}
 
+    if ps_filter not in ("all", "confirmed", "not_confirmed"):
+        raise HTTPException(422, "Invalid selection filter.")
     if ps_filter == "confirmed":
         query = query.filter(SIHTeam.id.in_(confirmed_team_ids_set))
     elif ps_filter == "not_confirmed":
@@ -2390,7 +2414,7 @@ def export_sih_judging(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     filename = f"SIH_Judging_Sheet_{room.upper() if room else 'All'}.xlsx"
@@ -2517,7 +2541,7 @@ def export_sih_rooms(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
 
     filename = f"SIH_Room_Allocations_{room.upper() if room else 'All'}.xlsx"
@@ -2681,7 +2705,7 @@ def export_sih_leaderboard(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     return StreamingResponse(
         stream,
@@ -2801,7 +2825,7 @@ def export_sih_shortlist(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     return StreamingResponse(
         stream,

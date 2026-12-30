@@ -160,8 +160,11 @@ def get_codechef_contest(current_user: Student = Depends(get_current_user), db: 
     now = datetime.datetime.utcnow()
     is_expired = now > contest.deadline
     
-    # If no participation record and deadline passed, auto-create as 'missed'
-    if not participation and is_expired and not current_user.is_admin:
+    # Serialize expired reads before filling a missing participation row.
+    if not participation and is_expired and not current_user.is_admin and current_user.created_at <= contest.deadline:
+        db.query(Student.id).filter_by(id=current_user.id).with_for_update().one()
+        participation = db.query(CodeChefParticipation).filter_by(student_id=current_user.id, contest_id=contest.id).first()
+    if not participation and is_expired and not current_user.is_admin and current_user.created_at <= contest.deadline:
         participation = CodeChefParticipation(
             student_id=current_user.id,
             contest_id=contest.id,
@@ -236,7 +239,6 @@ def get_dashboard_stats(current_user: Student = Depends(get_current_user), db: S
     student_id = current_user.id
     
     # 1. Streaks
-    student = db.query(Student).filter(Student.id == student_id).first()
     streak = db.query(current_streak()).filter(Student.id == student_id).scalar()
     
     # 2. Total solved breakdown by difficulty
@@ -277,15 +279,17 @@ def get_dashboard_stats(current_user: Student = Depends(get_current_user), db: S
         sess_str = ", ".join(sess_abbrevs)
         attendance_dates.append(f"{date_str} ({sess_str})")
     
-    # 5. CodeChef history
-    codechef = db.query(
-        CodeChefContest.week_number,
-        CodeChefParticipation.status
-    ).join(CodeChefParticipation, CodeChefContest.id == CodeChefParticipation.contest_id)\
-     .filter(CodeChefParticipation.student_id == student_id).order_by(CodeChefContest.week_number.desc()).all()
-     
-    codechef_history = [{"week": cc[0], "status": cc[1]} for cc in codechef]
-    
+    # Include missed weeks even when the student never visited the contest page.
+    now = datetime.datetime.utcnow()
+    codechef = db.query(CodeChefContest.week_number, CodeChefContest.deadline, CodeChefParticipation.status).outerjoin(
+        CodeChefParticipation, (CodeChefContest.id == CodeChefParticipation.contest_id)
+        & (CodeChefParticipation.student_id == student_id)
+    ).filter(CodeChefContest.deadline >= current_user.created_at).order_by(CodeChefContest.week_number.desc())
+    codechef_history = [
+        {"week": week, "status": "attended" if status == "attended" else "missed"}
+        for week, deadline, status in codechef if status == "attended" or deadline < now
+    ]
+
     return {
         "streak": streak,
         "solved_count": total_solved,
@@ -638,7 +642,8 @@ def list_events(current_user: Student = Depends(get_current_user), db: Session =
             "name": e.name,
             "description": clean_description,
             "status": e.status,
-            "is_registered": e.id in registered_event_ids or current_user.is_admin,
+            "is_registered": e.id in registered_event_ids,
+            "is_admin": current_user.is_admin,
             "year_restricted": year_restricted,
         })
     return result
@@ -858,6 +863,10 @@ def update_my_sih_team(
 
     return {"detail": "Team details updated successfully!"}
 
+def sih_now():
+    return datetime.datetime.utcnow()
+
+
 @router.post("/events/sih/register")
 def register_sih_team(
     team_data: SIHTeamRegistration,
@@ -867,8 +876,11 @@ def register_sih_team(
     """Registers a team of 6 members for the SIH 2026 Internal Hackathon."""
     if current_user.is_admin:
         raise HTTPException(403, "Student account required.")
-    if datetime.datetime.utcnow() >= datetime.datetime(2026, 8, 20, 14, 50):
+    if sih_now() >= datetime.datetime(2026, 8, 20, 14, 50):
         raise HTTPException(400, "SIH 2026 registration has closed.")
+    event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).with_for_update().first()
+    if not event or event.status != "active":
+        raise HTTPException(400, "SIH registration is unavailable.")
     # 1. Check if user is Team Leader
     if current_user.college_email.lower().strip() != team_data.leader.college_email.lower().strip():
         raise HTTPException(
@@ -1031,7 +1043,7 @@ def register_sih_team(
 
     # 11. Send a premium HTML email confirmation to EVERY team member
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
-    if webhook_url:
+    if webhook_url and webhook_url.startswith("https://"):
         import requests
         
         roster_rows = ""
@@ -1112,7 +1124,7 @@ def register_sih_team(
             }
 
             try:
-                requests.post(webhook_url, json=payload, timeout=10)
+                requests.post(webhook_url, json=payload, timeout=10, allow_redirects=False)
             except Exception:
                 pass
 
@@ -1181,7 +1193,7 @@ def register_event(
     import requests
     _logger = logging.getLogger(__name__)
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
-    if webhook_url:
+    if webhook_url and webhook_url.startswith("https://"):
         qr_image_url = generate_qr_base64(current_user.qr_key)
         roll = current_user.roll_number or "N/A"
         
@@ -1281,7 +1293,7 @@ def register_event(
 
         # Fire webhook
         try:
-            resp = requests.post(webhook_url, json=payload, timeout=10)
+            resp = requests.post(webhook_url, json=payload, timeout=10, allow_redirects=False)
             _logger.info(f"Event confirmation email webhook triggered, status {resp.status_code}")
         except Exception as wh_err:
             _logger.error(f"Failed to trigger event confirmation email webhook")
@@ -1338,6 +1350,7 @@ def update_profile(data: ProfileUpdate, current_user: Student = Depends(get_curr
     if current_user.is_admin:
         raise HTTPException(status_code=400, detail="Admin profiles cannot be updated through this endpoint.")
         
+    db.query(Student.id).filter_by(id=current_user.id).with_for_update().one()
     # Check if email is already in use by another student
     if data.college_email != current_user.college_email:
         if db.query(SIHTeamMember).filter(func.lower(SIHTeamMember.college_email).in_(
@@ -1456,7 +1469,7 @@ def select_ps(
     """Team leader confirms a PS selection for their team. One-time and irreversible."""
     # Check deadline: 25-08-2026 12:00 PM IST -> 2026-08-25 06:30:00 UTC
     deadline = datetime.datetime(2026, 8, 25, 6, 30, 0)
-    if datetime.datetime.utcnow() > deadline:
+    if sih_now() >= deadline:
         raise HTTPException(
             status_code=400,
             detail="The Problem Statement selection deadline (25 Aug 2026, 12:00 PM IST) has passed. You can no longer select a Problem Statement."
@@ -1525,6 +1538,10 @@ def submit_sih_feedback(
     current_student: Student = Depends(get_current_active_student),
     db: Session = Depends(get_db)
 ):
+    if not db.query(SIHTeamMember).filter(
+        func.lower(SIHTeamMember.college_email) == current_student.college_email.lower()
+    ).first():
+        raise HTTPException(403, "Only SIH participants may submit feedback.")
     # Submits SIH 2026 feedback for the authenticated student. One submission per student.
     existing = db.query(_SIHFeedback).filter(_SIHFeedback.student_id == current_student.id).first()
     if existing:
@@ -1544,6 +1561,11 @@ def submit_sih_feedback(
     for field in required_str:
         if not isinstance(payload.get(field), str) or not payload[field].strip():
             raise HTTPException(status_code=400, detail=f"'{field}' is required.")
+
+    for field in required_str + ["q13_general_feedback"]:
+        value = payload.get(field)
+        if value is not None and (not isinstance(value, str) or len(value) > _SIHFeedback.__table__.c[field].type.length):
+            raise HTTPException(422, f"Invalid answer for {field}")
 
     fb = _SIHFeedback(
         student_id=current_student.id,
