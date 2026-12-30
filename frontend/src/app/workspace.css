@@ -61,7 +61,7 @@ body > .workspace-nav {
 .qr-pass img { width:132px }
 .switch-view { gap:24px }
 #content .switch-view button { padding:0 0 13px; font-size:15px; letter-spacing:-.02em; border-radius:0 }
-#content .desk.overview .distribution.glass-panel.border { margin:28px 0; padding:0; background:none !important; border:none; display:grid; grid-template-columns:26% 1fr; gap:18px 26px; align-items:center }
+.distribution { margin:28px 0; display:grid; grid-template-columns:26% 1fr; gap:18px 26px; align-items:center }
 .distribution h3 { grid-column:1/-1; grid-row:1; margin:0 }
 .progress-dial { position:relative; display:grid; place-items:center; max-width:170px; width:100%; margin:auto }
 .progress-dial strong { position:absolute; font-size:26px; font-weight:510; letter-spacing:-.04em }
@@ -211,7 +211,7 @@ body.light #content .desk .review-streak,body.light #content .guide-return { bac
   .measures .text-xs { font-size:11px }
   .switch-view { gap:18px }
   #content .switch-view button { font-size:13px; line-height:1.4; text-align:left }
-  #content .overview .distribution { grid-template-columns:1fr }
+  .distribution { grid-template-columns:1fr }
   .progress-dial { width:125px }
   .guide-row { grid-template-columns:44px 1fr; gap:14px }
   .guide-row > :last-child { grid-column:2 }

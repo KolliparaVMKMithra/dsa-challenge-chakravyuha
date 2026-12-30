@@ -413,15 +413,15 @@ export default function Dashboard() {
           </div>
 
           {/* Difficulty Progression Breakdown */}
-          <div className="distribution rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-                <div className="progress-dial" aria-hidden="true">
-                  <svg viewBox="0 0 120 120" fill="none" strokeWidth="8">
-                    <circle cx="60" cy="60" r="52" stroke="var(--rule)"/>
-                    <circle cx="60" cy="60" r="52" stroke="var(--gold)" pathLength="100"
-                      strokeDasharray={stats.completion_percentage + ' 100'} transform="rotate(-90 60 60)"/>
-                  </svg>
-                  <strong>{stats.solved_count}<span> / {stats.total_problems}</span></strong>
-                </div>
+          <div className="distribution">
+            <div className="progress-dial" aria-hidden="true">
+              <svg viewBox="0 0 120 120" fill="none" strokeWidth="8">
+                <circle cx="60" cy="60" r="52" stroke="var(--rule)"/>
+                <circle cx="60" cy="60" r="52" stroke="var(--gold)" pathLength="100"
+                  strokeDasharray={stats.completion_percentage + ' 100'} transform="rotate(-90 60 60)"/>
+              </svg>
+              <strong>{stats.solved_count}<span> / {stats.total_problems}</span></strong>
+            </div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#d4af37]" />
               Difficulty Solve Distribution

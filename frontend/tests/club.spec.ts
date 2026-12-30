@@ -123,6 +123,9 @@ test('member navigation fits desktop and provides mobile attendance access', asy
   await expect(page.locator('.qr-pass')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await page.setViewportSize({ width: 375, height: 812 });
+  const dial = await page.locator('.progress-dial').boundingBox();
+  const bars = await page.locator('.distribution h3 + div').boundingBox();
+  expect(dial && bars && dial.y + dial.height <= bars.y).toBe(true);
   await page.getByRole('link', { name: 'Attendance QR' }).click();
   await expect(page.locator('#attendance-pass')).toBeInViewport();
   const toggle = page.locator('.workspace-toggle');
