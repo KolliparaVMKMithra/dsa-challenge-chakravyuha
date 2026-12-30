@@ -1450,7 +1450,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setForgotPasswordOpen(true)}
-                      className="text-[11px] text-[#d4af37]/70 hover:text-[#d4af37] transition underline underline-offset-2"
+                      className="text-[11px] text-[var(--gold)] hover:text-[var(--pine)] transition underline underline-offset-2"
                     >
                       Forgot Password?
                     </button>

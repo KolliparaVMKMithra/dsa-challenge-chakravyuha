@@ -82,9 +82,7 @@ html.light body #content .club-totals span:last-child { color:#fff7e3 }
 html.light body #content .club-totals span:first-child { color:#f6dfaf }
 html.light body #content .club-intro dialog { background:#10110f; color:white }
 
-
 html.light body .text-cyan-400 { color:var(--pine) }
-html.light body [class*="text-[#d4af37]/"] { color:var(--gold) }
 
 @media(min-width:1024px) and (max-width:1279px) {
   .workspace-brand .club-mark { width:92px }
