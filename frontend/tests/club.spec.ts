@@ -88,11 +88,53 @@ test('super admin can switch workspaces', async ({ page }) => {
     'admin/students', 'admin/problems', 'admin/scan-admins', 'admin/super-admins',
     'admin/events', 'dsa/leaderboard', 'admin/students', 'admin/feedback', 'admin/reports/dashboard',
   ];
-  for (const [index, path] of paths.entries()) {
+  for (let index = 0; index < paths.length; index++) {
+    const path = paths[index];
     const tab = tabs.nth((index + 1) % paths.length);
     const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/' + path, { timeout: 5000 });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-pressed', 'true');
     expect((await response).status(), path).toBe(200);
   }
+});
+
+test('formation, archive and team directory work with reduced motion', async ({ page }) => {
+  await page.goto('/');
+  const canvas = page.locator('.formation canvas');
+  const snapshot = () => canvas.evaluate(node => (node as HTMLCanvasElement).toDataURL().length);
+  await expect.poll(() => canvas.evaluate(node => (node as HTMLCanvasElement).width)).toBeGreaterThan(300);
+  const initial = await snapshot();
+  await page.getByRole('button', { name: 'Rotate' }).click();
+  await expect.poll(snapshot).not.toBe(initial);
+  const photo = page.locator('.gallery-spread button').last();
+  await photo.click();
+  await expect(photo).toHaveAttribute('aria-pressed', 'true');
+  const department = page.locator('.departments button').nth(1);
+  await department.click();
+  await expect(department).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.portraits button').first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('member navigation fits desktop and provides mobile attendance access', async ({ page }) => {
+  await session(page, '/dashboard');
+  await expect(page.locator('.qr-pass')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('link', { name: 'Attendance QR' }).click();
+  await expect(page.locator('#attendance-pass')).toBeInViewport();
+  const toggle = page.locator('.workspace-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('topic navigation moves to the selected group', async ({ page }) => {
+  await session(page, '/dsa');
+  const topic = page.locator('.topic-index a').last();
+  await topic.click();
+  await expect(page.locator('.topic-block').last()).toBeInViewport();
 });

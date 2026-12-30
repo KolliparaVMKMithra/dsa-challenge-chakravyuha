@@ -759,6 +759,7 @@ function SIHFeedbackForm() {
 }
 
 export default function SihDashboard() {
+  const isDeadlinePassed = new Date() >= PS_SELECTION_DEADLINE;
   const router = useRouter();
   const [teamData, setTeamData] = useState<MyTeam | null>(null);
   const [loadingTeam, setLoadingTeam] = useState(true);
@@ -862,7 +863,7 @@ export default function SihDashboard() {
         {activeTab === 'home' && (
           <>
             <div className="roadmap-heading space-y-3">
-              <span className="inline-block text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8] px-3 py-1 rounded-full border border-[#818cf8]/20 bg-[#818cf8]/5">Phase 02: PS Selection — Active</span>
+              <span className="inline-block text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8] px-3 py-1 rounded-full border border-[#818cf8]/20 bg-[#818cf8]/5">Phase 02: PS Selection</span>
               <h1 className="text-3xl sm:text-4xl font-extrabold font-serif text-white tracking-wide">Chakravyuha SIH 2026 <em>Selection Roadmap</em></h1>
               <p className="text-sm text-zinc-400 max-w-2xl mx-auto">Follow the complete journey from team registration to the SIH Grand Finale</p>
             </div>
@@ -880,7 +881,7 @@ export default function SihDashboard() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold uppercase tracking-widest" style={{ color: step.color }}>Step {step.num}</span>
                           {isDone && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">Completed</span>}
-                          {step.status === 'current' && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">Current Phase</span>}
+                          {step.status === 'current' && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">{isDeadlinePassed ? 'Selection closed' : 'Current Phase'}</span>}
                         </div>
                         <p className="text-sm font-extrabold text-white">{step.title}</p>
                         <p className="text-[11px] text-zinc-500">{step.dates}</p>
@@ -1171,7 +1172,7 @@ export default function SihDashboard() {
         {activeTab === 'ps' && (
           <div className="space-y-6">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8]">Phase 02 · Active</p>
+              <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8]">Phase 02</p>
               <h1 className="text-2xl font-extrabold font-serif text-white mt-1">Problem Statement Selection</h1>
               <p className="text-sm text-zinc-400 mt-1">Browse all official SIH 2026 problem statements. {teamData?.is_leader ? 'Select one and confirm — this cannot be changed.' : 'Only the Team Leader can confirm a selection.'}</p>
             </div>
