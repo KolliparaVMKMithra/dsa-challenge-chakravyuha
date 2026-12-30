@@ -256,13 +256,13 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
+      style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         className="relative w-full max-w-2xl rounded-xl overflow-hidden"
         style={{
-          background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+          background: 'var(--panel)',
           border: '1px solid rgba(212,175,55,0.25)',
           boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
         }}
@@ -733,7 +733,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
       <div
         className="relative w-full max-w-md rounded-xl overflow-hidden"
         style={{
-          background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+          background: 'var(--panel)',
           border: '1px solid rgba(212,175,55,0.25)',
           boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
         }}

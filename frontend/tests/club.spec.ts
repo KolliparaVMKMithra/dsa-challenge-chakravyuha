@@ -141,3 +141,42 @@ test('topic navigation moves to the selected group', async ({ page }) => {
   await topic.click();
   await expect(page.locator('.topic-block').last()).toBeInViewport();
 });
+
+test('official branding is the default and the formation is optional', async ({ page }) => {
+  await page.goto('/');
+  const emblem = page.getByAltText('Chakravyuha Club emblem');
+  await expect(emblem).toBeVisible();
+  await expect(page.locator('.club-mark img')).toHaveAttribute('src', '/brand/horizontal.webp');
+  await expect(page.locator('.formation canvas')).toBeHidden();
+  await page.getByRole('button', { name: 'Rotate formation' }).click();
+  await expect(page.locator('.formation canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Show emblem' }).click();
+  await expect(emblem).toBeVisible();
+});
+
+test('theme survives mobile navigation, reload and browser storage restoration', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  const toggle = page.locator('.theme-toggle');
+  await expect(toggle).toHaveAccessibleName('Light theme');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAccessibleName('Dark theme');
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/light/);
+  await page.goto('/campus-guide');
+  await expect(toggle).toHaveAccessibleName('Dark theme');
+  await toggle.press('Space');
+  await page.reload();
+  await expect(toggle).toHaveAccessibleName('Light theme');
+});
+
+test('theme remains available between the public and protected workspaces', async ({ page }) => {
+  await session(page, '/admin/super', 'super_admin');
+  await expect(page.locator('.control-tabs')).toBeVisible();
+  await page.locator('.theme-toggle').click();
+  for (const path of ['/events', '/campus-guide', '/admin/super']) {
+    await page.goto(path);
+    await expect(page.locator('.theme-toggle')).toHaveAccessibleName('Dark theme');
+    await expect(page.locator('html')).toHaveClass(/light/);
+  }
+});

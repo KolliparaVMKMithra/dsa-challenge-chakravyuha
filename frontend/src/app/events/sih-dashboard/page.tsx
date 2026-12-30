@@ -127,12 +127,12 @@ function ComingSoonModal({ title, onClose }: { title: string; onClose: () => voi
   return (
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
+      style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         className="relative w-full max-w-sm rounded-xl overflow-hidden"
-        style={{ background: '#0a0900', border: '1px solid rgba(212,175,55,0.25)', boxShadow: '0 0 60px rgba(212,175,55,0.08)' }}
+        style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.25)', boxShadow: '0 0 60px rgba(212,175,55,0.08)' }}
       >
         <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
         <button aria-label="Close" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition">
@@ -151,8 +151,8 @@ function ComingSoonModal({ title, onClose }: { title: string; onClose: () => voi
 
 function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onConfirm: () => void; onCancel: () => void; loading: boolean }) {
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(16px)' }}>
-      <div className="relative w-full max-w-md rounded-xl overflow-hidden" style={{ background: '#0a0900', border: '1px solid rgba(212,175,55,0.3)', boxShadow: '0 0 80px rgba(212,175,55,0.1)' }}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'var(--scrim)', backdropFilter: 'blur(16px)' }}>
+      <div className="relative w-full max-w-md rounded-xl overflow-hidden" style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.3)', boxShadow: '0 0 80px rgba(212,175,55,0.1)' }}>
         <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
         <div className="p-7 space-y-5">
           <div className="flex items-start gap-3">
@@ -183,7 +183,7 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
             <button
               onClick={onConfirm} disabled={loading}
               className="flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 flex items-center justify-center gap-2"
-              style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}
+              style={{ background: 'var(--action)', color: '#000' }}
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
               {loading ? 'Confirming...' : 'Yes, Confirm'}
@@ -342,7 +342,7 @@ function PSTab({ teamData }: { teamData: MyTeam | null }) {
   if (myPS !== null) {
     return (
       <div className="space-y-6">
-        <div className="rounded-xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(52,211,153,0.3)', background: 'linear-gradient(135deg,rgba(5,25,15,0.95),rgba(3,15,8,0.98))' }}>
+        <div className="rounded-xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(52,211,153,0.3)', background: 'var(--panel)' }}>
           <div className="h-[4px]" style={{ background: 'linear-gradient(90deg,#10b981,#34d399,#10b981)' }} />
           <div className="p-6 sm:p-8 space-y-6">
             <div className="flex items-center gap-4">
@@ -494,7 +494,7 @@ function PSTab({ teamData }: { teamData: MyTeam | null }) {
                 className="rounded-xl transition-all duration-300 relative overflow-hidden"
                 style={{
                   border: `1px solid ${isSelected ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.04)'}`,
-                  background: isSelected ? 'linear-gradient(135deg, rgba(25,20,5,0.85), rgba(15,10,0,0.92))' : 'rgba(10,10,10,0.3)',
+                  background: isSelected ? 'var(--panel)' : 'rgba(10,10,10,0.3)',
                   boxShadow: isSelected ? '0 8px 30px rgba(212,175,55,0.06)' : 'none',
                   cursor: isLeader ? 'pointer' : 'default',
                 }}
@@ -574,7 +574,7 @@ function PSTab({ teamData }: { teamData: MyTeam | null }) {
           <button
             onClick={() => setConfirmModal(true)}
             className="flex items-center gap-2.5 px-10 py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider shadow-2xl transition hover:scale-105 active:scale-95 duration-200"
-            style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000', boxShadow: '0 10px 40px rgba(212,175,55,0.45)' }}
+            style={{ background: 'var(--action)', color: '#000', boxShadow: '0 10px 40px rgba(212,175,55,0.45)' }}
           >
             <CheckCircle className="h-5 w-5" />
             Confirm Selection: {selectedPS.ps_number}
@@ -750,7 +750,7 @@ function SIHFeedbackForm() {
 
         <button type="submit" disabled={submitting}
           className="w-full py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest text-black transition disabled:opacity-50"
-          style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)' }}>
+          style={{ background: 'var(--action)' }}>
           {submitting ? 'Submitting…' : '📝 Submit Feedback'}
         </button>
       </form>
@@ -919,7 +919,7 @@ export default function SihDashboard() {
             {/* Selected Problem Statement Status */}
             <section className="space-y-4">
               {myPS ? (
-                <div className="rounded-xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(212,175,55,0.25)', background: 'linear-gradient(135deg, rgba(20,16,0,0.85), rgba(10,8,0,0.95))' }}>
+                <div className="rounded-xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(212,175,55,0.25)', background: 'var(--panel)' }}>
                   <div className="p-6 sm:p-8 space-y-4">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <div>
@@ -957,7 +957,7 @@ export default function SihDashboard() {
                     <p className="text-xs text-zinc-500">Select and confirm your problem statement before the deadline to become eligible.</p>
                   </div>
                   {teamData?.is_leader ? (
-                    <button onClick={() => setActiveTab('ps')} className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider hover:scale-105 active:scale-95 duration-200 transition" style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}>
+                    <button onClick={() => setActiveTab('ps')} className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider hover:scale-105 active:scale-95 duration-200 transition" style={{ background: 'var(--action)', color: '#000' }}>
                       Choose PS Now →
                     </button>
                   ) : (
@@ -974,7 +974,7 @@ export default function SihDashboard() {
                   className="rounded-xl overflow-hidden"
                   style={{
                     border: '2px solid rgba(212,175,55,0.5)',
-                    background: 'linear-gradient(135deg, rgba(30,20,0,0.95), rgba(10,8,0,0.98))',
+                    background: 'var(--panel)',
                     boxShadow: '0 0 40px rgba(212,175,55,0.12), 0 8px 32px rgba(0,0,0,0.6)'
                   }}
                 >
@@ -1027,7 +1027,7 @@ export default function SihDashboard() {
             </section>
 
             <section>
-              <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(212,175,55,0.2)', background: 'linear-gradient(135deg, rgba(20,16,0,0.8), rgba(10,8,0,0.9))' }}>
+              <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(212,175,55,0.2)', background: 'var(--panel)' }}>
                 <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
                 <div className="p-6 sm:p-8">
                   <div className="flex items-center justify-between gap-4 mb-6">

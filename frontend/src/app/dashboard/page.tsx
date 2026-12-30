@@ -239,7 +239,7 @@ export default function Dashboard() {
             </div>
             
             {/* Avatar */}
-            <div className="h-20 w-20 rounded-full border-2 border-[#d4af37]/80 bg-gradient-to-b from-[#d4af37]/20 to-black p-1 mb-4 flex items-center justify-center font-serif text-3xl text-[#d4af37] font-bold">
+            <div className="h-20 w-20 rounded-full border-2 border-[#d4af37]/80 bg-[var(--raised)] p-1 mb-4 flex items-center justify-center font-serif text-3xl text-[#d4af37] font-bold">
               {student.name.charAt(0)}
             </div>
             

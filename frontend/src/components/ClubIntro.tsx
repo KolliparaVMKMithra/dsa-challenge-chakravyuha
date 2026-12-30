@@ -1,7 +1,8 @@
 'use client';
 
 import Formation from './Formation';
-import Image from 'next/image';
+import { ThemeToggle } from './Theme';
+import Brand from './Brand';
 
 import { useRef, useState } from 'react';
 import { ArrowUpRight, ArrowDown, Menu, Play, X } from 'lucide-react';
@@ -27,9 +28,10 @@ export default function ClubIntro({ enter }: { enter: () => void }) {
       }}>
         <div>
           <a href="#club" className="club-brand" onClick={() => setOpen(false)}>
-            <Image width={40} height={40} priority src="/club_logo.jpg" alt="" />
-            <span>Chakravyuha<small>Amrita · Amaravati</small></span>
+            <Brand />
+            <span className="sr-only">Amrita · Amaravati</span>
           </a>
+          <ThemeToggle />
           <button className="club-menu" ref={menu} aria-expanded={open} aria-controls="club-links" aria-label="Navigation" onClick={() => setOpen(!open)}>
             {open ? <X /> : <Menu />}
           </button>

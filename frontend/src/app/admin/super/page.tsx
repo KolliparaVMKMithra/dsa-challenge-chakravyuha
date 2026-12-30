@@ -3087,8 +3087,8 @@ export default function SuperAdminPage() {
 
                       {/* Admin PS Override Modal */}
                       {psOverrideTeamId !== null && (
-                        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}>
-                          <div className="relative w-full max-w-lg rounded-xl overflow-hidden" style={{ background: '#0a0900', border: '1px solid rgba(212,175,55,0.3)' }}>
+                        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}>
+                          <div className="relative w-full max-w-lg rounded-xl overflow-hidden" style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.3)' }}>
                             <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
                             <button onClick={() => setPsOverrideTeamId(null)} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition">
                               <X className="h-4 w-4" />
@@ -3176,7 +3176,7 @@ export default function SuperAdminPage() {
                                     }
                                   }}
                                   className="flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition disabled:opacity-40 flex items-center justify-center gap-2"
-                                  style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}
+                                  style={{ background: 'var(--action)', color: '#000' }}
                                 >
                                   {psOverrideSubmitting ? <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-black"></div> Saving...</> : '→ Override PS'}
                                 </button>
@@ -3244,7 +3244,7 @@ export default function SuperAdminPage() {
                               setAddSihTeamModalOpen(true);
                             }}
                             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition hover:scale-105 active:scale-95"
-                            style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}
+                            style={{ background: 'var(--action)', color: '#000' }}
                           >
                             <Plus className="h-3.5 w-3.5" /> Add Team
                           </button>
@@ -3865,7 +3865,7 @@ export default function SuperAdminPage() {
                               )}
                             </div>
 
-                            <div className="bg-[#0a0908] border border-[#c5a059]/40 rounded-xl p-5 space-y-3 max-h-[420px] overflow-y-auto text-xs">
+                            <div className="bg-[var(--panel)] border border-[#c5a059]/40 rounded-xl p-5 space-y-3 max-h-[420px] overflow-y-auto text-xs">
                               <div className="text-center border-b border-[#d4af37]/30 pb-3">
                                 <div className="text-2xl mb-1">🛡️</div>
                                 <p className="text-[#d4af37] font-bold uppercase tracking-widest text-xs">CHAKRAVYUHA</p>
@@ -3981,7 +3981,7 @@ export default function SuperAdminPage() {
                               }}
                               disabled={sihEmailSending || (sihEmailTargetMode === 'selected' && sihSelectedMemberIds.length === 0)}
                               className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-black disabled:opacity-40 transition cursor-pointer"
-                              style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)' }}
+                              style={{ background: 'var(--action)' }}
                             >
                               {sihEmailSending ? (
                                 <>⏳ Sending…</>
@@ -4083,7 +4083,7 @@ export default function SuperAdminPage() {
 
                           {/* ── ALL 13 QUESTIONS QUESTIONNAIRE GUIDE ── */}
                           {sihFeedbackQuestionsOpen && (
-                            <div className="rounded-xl border border-[#d4af37]/30 bg-[#0d0c0a] p-4 space-y-4">
+                            <div className="rounded-xl border border-[#d4af37]/30 bg-[var(--panel)] p-4 space-y-4">
                               <div className="flex items-center justify-between pb-2 border-b border-[#d4af37]/20">
                                 <div className="flex items-center gap-2">
                                   <span className="text-base">📋</span>
@@ -4865,7 +4865,7 @@ export default function SuperAdminPage() {
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
                onClick={e => { if (e.target === e.currentTarget) setMarksModalOpen(false); }}>
             <div className="relative w-full max-w-2xl rounded-xl overflow-hidden text-xs text-zinc-300 max-h-[90vh] overflow-y-auto"
-                 style={{ background: 'linear-gradient(160deg,#0a0800 0%,#050400 100%)', border: '1px solid rgba(212,175,55,0.3)' }}>
+                 style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.3)' }}>
               <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#f6e05e,#d4af37)' }} />
               <div className="p-6 space-y-5">
                 {/* Header */}
@@ -4972,7 +4972,7 @@ export default function SuperAdminPage() {
           <div
             className="relative w-full max-w-2xl rounded-xl overflow-hidden text-xs text-zinc-300"
             style={{
-              background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+              background: 'var(--panel)',
               border: '1px solid rgba(212,175,55,0.25)',
               boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
             }}
@@ -5247,7 +5247,7 @@ export default function SuperAdminPage() {
           <div
             className="relative w-full max-w-2xl rounded-xl overflow-hidden text-xs text-zinc-300"
             style={{
-              background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+              background: 'var(--panel)',
               border: '1px solid rgba(212,175,55,0.25)',
               boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
             }}

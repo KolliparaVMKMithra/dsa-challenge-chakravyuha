@@ -1,11 +1,12 @@
 'use client';
 
-import Image from 'next/image';
+import { ThemeToggle } from './Theme';
+import Brand from './Brand';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { CalendarDays, Map, MessageSquare, ArrowUpRight, Menu, X, Trophy, QrCode, ClipboardList, User, LogOut, ShieldAlert, Sun, Moon } from 'lucide-react';
+import { CalendarDays, Map, MessageSquare, ArrowUpRight, Menu, X, Trophy, QrCode, ClipboardList, User, LogOut, ShieldAlert } from 'lucide-react';
 import { getAuthToken, getUserType, getUserName, clearAuth } from '@/utils/api';
 
 export default function Header() {
@@ -15,33 +16,6 @@ export default function Header() {
   const [userType, setUserType] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-
-  useEffect(() => {
-    // Initialize theme from localStorage
-    const savedTheme = localStorage.getItem('theme') as 'dark' | 'light' | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-      if (savedTheme === 'light') {
-        document.body.classList.add('light');
-      } else {
-        document.body.classList.remove('light');
-      }
-    } else {
-      document.body.classList.remove('light');
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    localStorage.setItem('theme', nextTheme);
-    if (nextTheme === 'light') {
-      document.body.classList.add('light');
-    } else {
-      document.body.classList.remove('light');
-    }
-  };
 
   useEffect(() => {
     const checkAuth = () => {
@@ -79,15 +53,11 @@ export default function Header() {
     { href: '/admin/super', label: 'Super Admin', icon: ShieldAlert, show: isLoggedIn && userType === 'super_admin' },
   ];
 
-  // Do not render header/nav bar if on home, signup, unauthorized or unauthorized admin routes
-  if (pathname === '/' || pathname === '/signup' || pathname === '/unauthorized') {
-    return null;
-  }
-  if (pathname === '/admin/scan' && userType !== 'attendance_admin') {
-    return null;
-  }
-  if (pathname === '/admin/super' && userType !== 'super_admin') {
-    return null;
+  if (pathname === '/') return null;
+  if (pathname === '/signup' || pathname === '/unauthorized'
+    || (pathname === '/admin/scan' && userType !== 'attendance_admin')
+    || (pathname === '/admin/super' && userType !== 'super_admin')) {
+    return <header className="access-tools"><Link href="/"><Brand /></Link><ThemeToggle /></header>;
   }
 
   const closeMenu = () => setIsMobileMenuOpen(false);
@@ -99,9 +69,10 @@ export default function Header() {
       }
     }}>
       <Link href="/" className="workspace-brand" onClick={closeMenu}>
-        <Image width={40} height={40} priority src="/club_logo.jpg" alt="" />
-        <span>Chakravyuha<small>Daily DSA Challenge</small></span>
+        <Brand rail />
+        <span className="sr-only">Daily DSA Challenge</span>
       </Link>
+      <ThemeToggle />
       <button className="workspace-toggle" aria-label="Toggle navigation" aria-expanded={isMobileMenuOpen}
         aria-controls="workspace-links" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
         {isMobileMenuOpen ? <X/> : <Menu/>}
@@ -122,10 +93,6 @@ export default function Header() {
         </nav>
         <div className="workspace-account">
           {userName && <p><strong>{userName}</strong><small>{userType?.replace('_',' ')}</small></p>}
-          <button onClick={toggleTheme}>
-            {theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}
-            {theme === 'dark' ? 'Light' : 'Dark'} theme
-          </button>
           {isLoggedIn && <button onClick={handleLogout}><LogOut size={17}/>Logout</button>}
         </div>
       </div>

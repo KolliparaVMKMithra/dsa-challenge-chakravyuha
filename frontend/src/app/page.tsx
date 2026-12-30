@@ -223,13 +223,13 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
   return (
     <dialog aria-label="Password recovery" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => onClose()}
       className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[200] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
+      style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         className="relative w-full max-w-md rounded-2xl overflow-hidden"
         style={{
-          background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+          background: 'var(--panel)',
           border: '1px solid rgba(212,175,55,0.25)',
           boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
         }}
@@ -652,7 +652,7 @@ export default function Home() {
                   className="w-full h-full object-cover opacity-60 group-hover:opacity-85 transition-all duration-700 group-hover:scale-103"
                 />
                 <div className="absolute inset-0 bg-gradient-to-br from-[#d4af37]/15 to-zinc-955/90 mix-blend-multiply"></div>
-                <div className="absolute bottom-6 left-6 right-6 space-y-1.5">
+                <div className="photo-overlay absolute bottom-6 left-6 right-6 space-y-1.5">
                   <span className="text-[9px] uppercase font-black text-[#d4af37] tracking-widest bg-[#d4af37]/10 px-2 py-0.5 rounded border border-[#d4af37]/20">Featured Arena</span>
                   <h3 className="text-xl font-bold tracking-wide font-serif text-[#d4af37]">
                     The Amrita Vanguard
@@ -803,15 +803,15 @@ export default function Home() {
                 </defs>
 
                 {/* Horizontal Grid lines */}
-                <line x1="40" y1="40" x2="760" y2="40" stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
-                <line x1="40" y1="100" x2="760" y2="100" stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
-                <line x1="40" y1="160" x2="760" y2="160" stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
+                <line x1="40" y1="40" x2="760" y2="40" stroke="var(--rule)" strokeDasharray="4 4" />
+                <line x1="40" y1="100" x2="760" y2="100" stroke="var(--rule)" strokeDasharray="4 4" />
+                <line x1="40" y1="160" x2="760" y2="160" stroke="var(--rule)" strokeDasharray="4 4" />
 
                 {/* Y-Axis Labels */}
-                <text x="30" y="44" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">450+</text>
-                <text x="30" y="104" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">180</text>
-                <text x="30" y="164" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">48</text>
-                <text x="30" y="214" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">12</text>
+                <text x="30" y="44" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">450+</text>
+                <text x="30" y="104" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">180</text>
+                <text x="30" y="164" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">48</text>
+                <text x="30" y="214" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">12</text>
 
                 {/* Area Fill Under Curve */}
                 <path
@@ -852,15 +852,15 @@ export default function Home() {
                         cx={node.x}
                         cy={node.y}
                         r={isSelected ? "9" : "7"}
-                        fill="#0b0b0c"
+                        fill="var(--panel)"
                         stroke={item.color}
                         strokeWidth="3"
                         className="transition-all duration-300 group-hover:scale-125"
                       />
-                      <text x={node.x} y={node.y - 16} fill={isSelected ? "#ffffff" : "#a1a1aa"} fontSize="11" fontWeight="bold" textAnchor="middle">
+                      <text x={node.x} y={node.y - 16} fill={isSelected ? "var(--ink)" : "var(--muted-ink)"} fontSize="11" fontWeight="bold" textAnchor="middle">
                         {item.participants} Warriors
                       </text>
-                      <text x={node.x} y="230" fill={isSelected ? "#d4af37" : "#71717a"} fontSize="10" fontWeight="bold" textAnchor="middle">
+                      <text x={node.x} y="230" fill={isSelected ? "var(--gold)" : "var(--muted-ink)"} fontSize="10" fontWeight="bold" textAnchor="middle">
                         {item.year}
                       </text>
                     </g>
@@ -877,7 +877,7 @@ export default function Home() {
                 <span className="w-3 h-3 rounded-full" style={{ background: graphMilestones[selectedGraphEra].color }}></span>
                 <p className="text-lg font-bold text-white font-serif">{graphMilestones[selectedGraphEra].era}</p>
                 <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border"
-                  style={{ color: graphMilestones[selectedGraphEra].color, borderColor: `${graphMilestones[selectedGraphEra].color}40`, backgroundColor: `${graphMilestones[selectedGraphEra].color}15` }}>
+                  style={{ color: 'var(--ink)', borderColor: `${graphMilestones[selectedGraphEra].color}40`, backgroundColor: `${graphMilestones[selectedGraphEra].color}15` }}>
                   {graphMilestones[selectedGraphEra].tag}
                 </span>
               </div>
@@ -1087,12 +1087,12 @@ export default function Home() {
       {selectedMember && (
         <dialog aria-label="Member details" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setSelectedMember(null)}
           className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
-          style={{background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(20px)'}}
+          style={{background: 'var(--scrim)', backdropFilter: 'blur(20px)'}}
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedMember(null); }}
         >
           <div className="modal-enter relative w-full max-w-4xl overflow-hidden"
             style={{
-              background: '#060500',
+              background: 'var(--panel)',
               border: '1px solid rgba(212,175,55,0.15)',
               maxHeight: '92vh',
               overflow: 'auto',
@@ -1132,10 +1132,10 @@ export default function Home() {
                 />
                 {/* Gradient fades for blending */}
                 <div className="absolute inset-0 hidden md:block" style={{
-                  background: 'linear-gradient(90deg, transparent 60%, #060500 100%)'
+                  background: 'linear-gradient(90deg, transparent 60%, var(--panel) 100%)'
                 }}></div>
                 <div className="absolute inset-0 md:hidden" style={{
-                  background: 'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 40%, rgba(6,5,0,1) 95%)'
+                  background: 'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 40%, var(--panel) 95%)'
                 }}></div>
                 {/* Scan lines */}
                 <div className="absolute inset-0 opacity-[0.05] pointer-events-none" style={{
@@ -1150,7 +1150,7 @@ export default function Home() {
                 {/* Top classification badge */}
                 <div className="flex items-center gap-3 mb-8">
                   <div className="w-2 h-2 rounded-full animate-pulse" style={{background: '#d4af37', boxShadow: '0 0 8px #d4af37'}}></div>
-                  <span className="text-[9px] uppercase tracking-[0.5em] font-black" style={{color: 'rgba(212,175,55,0.5)'}}>
+                  <span className="text-[9px] uppercase tracking-[0.5em] font-black" style={{color: 'var(--gold)'}}>
                     {selectedMember.dept === 'founders' ? 'FOUNDER CIRCLE' : selectedMember.dept === 'core' ? 'CORE SECRETARIAT' : 'DIVISION COMMANDER'}
                   </span>
                 </div>
@@ -1160,12 +1160,11 @@ export default function Home() {
                   fontFamily: 'Georgia, serif',
                   fontSize: 'clamp(2rem, 4vw, 3rem)',
                   letterSpacing: '-0.01em',
-                  background: 'linear-gradient(135deg, #fff 0%, rgba(212,175,55,0.8) 100%)',
-                  WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text'
+                  color: 'var(--ink)'
                 }}>
                   {selectedMember.name}
                 </h2>
-                <p className="text-sm font-semibold uppercase tracking-widest" style={{color: 'rgba(212,175,55,0.6)'}}>
+                <p className="text-sm font-semibold uppercase tracking-widest" style={{color: 'var(--gold)'}}>
                   {selectedMember.role}
                 </p>
 
@@ -1178,7 +1177,7 @@ export default function Home() {
                       clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))'
                     }}>
                     <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{background: '#d4af37', boxShadow: '0 0 6px #d4af37'}}></div>
-                    <span className="text-xs font-black uppercase tracking-widest" style={{color: '#d4af37'}}>
+                    <span className="text-xs font-black uppercase tracking-widest" style={{color: 'var(--gold)'}}>
                       {selectedMember.title}
                     </span>
                   </div>
@@ -1201,7 +1200,7 @@ export default function Home() {
                         <div className="w-1 h-1 mt-[5px] rounded-full" style={{background: 'rgba(212,175,55,0.5)'}}></div>
                       </div>
                       <div>
-                        <p className="text-[9px] uppercase tracking-[0.3em] mb-0.5" style={{color: 'rgba(212,175,55,0.35)'}}>
+                        <p className="text-[9px] uppercase tracking-[0.3em] mb-0.5" style={{color: 'var(--gold)'}}>
                           {row.label}
                         </p>
                         <p className="text-sm font-medium text-zinc-200">{row.value}</p>
@@ -1215,7 +1214,7 @@ export default function Home() {
                   onClick={() => setSelectedMember(null)}
                   className="w-full py-4 font-black text-xs uppercase tracking-[0.4em] text-black transition-all duration-300 hover:opacity-90 hover:scale-[1.02]"
                   style={{
-                    background: 'linear-gradient(135deg, #d4af37 0%, #f6e05e 50%, #8c7030 100%)',
+                    background: 'var(--action)',
                     clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))'
                   }}
                 >
