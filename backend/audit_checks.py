@@ -22,19 +22,32 @@ from fastapi.testclient import TestClient
 
 
 def run():
+    if not __debug__:
+        raise RuntimeError("Run audit checks without Python optimization")
     pg = "--postgres" in sys.argv
     root = Path(tempfile.mkdtemp(prefix="chakra-"))
     url = "sqlite:///" + (root / "audit.sqlite").as_posix()
     if pg:
-        url = ("postgresql://audit:" + os.environ["TEST_PG_PASSWORD"] +
-               "@127.0.0.1:55497/audit_" + secrets.token_hex(6))
+        from sqlalchemy import URL, create_engine
+        target = URL.create("postgresql", username="audit", password=os.environ["TEST_PG_PASSWORD"],
+                            host="127.0.0.1", port=55497, database="audit_" + secrets.token_hex(6))
+        provisioner = create_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
+        try:
+            with provisioner.connect() as conn:
+                conn.exec_driver_sql("CREATE DATABASE " + target.database)
+        finally:
+            provisioner.dispose()
+        url = target.render_as_string(hide_password=False)
     for key in list(os.environ):
         if "WEBHOOK" in key or key == "RESET_TOKEN_SECRET":
             del os.environ[key]
     os.environ.update(DATABASE_URL=url, JWT_SECRET_KEY=secrets.token_hex(32))
+    if "--compat" in sys.argv:
+        os.environ["RESET_TOKEN_SECRET"] = secrets.token_hex(32)
+        from backend.compat_checks import check_compatibility
+        check_compatibility()
+        return
     from backend.main import app
-    if not __debug__:
-        raise RuntimeError("Run audit checks without Python optimization")
     with TestClient(app) as client:
         check(client, app, root, password_seed=secrets.token_hex(10))
 

@@ -1,3 +1,4 @@
+from urllib.parse import urlsplit
 import uuid
 import base64
 import io
@@ -274,7 +275,13 @@ def deliver_reset(url: str, email: str, token: str):
 def forgot_password_verify_email(req: ForgotPasswordVerifyEmail, background_tasks: BackgroundTasks,
                                  db: Session = Depends(get_db)):
     url = os.getenv("POWER_AUTOMATE_RESET_WEBHOOK_URL", "")
-    if not url.startswith("https://"):
+    try:
+        parsed = urlsplit(url)
+        valid = (parsed.scheme == "https" and parsed.hostname and parsed.username is None
+                 and not parsed.fragment and parsed.port != 0 and not any(c.isspace() for c in url))
+    except ValueError:
+        valid = False
+    if not valid:
         raise HTTPException(503, "Password recovery is unavailable. Contact the club administrator.")
     email = req.email.strip().lower()
     result = {"message": "If the account exists, check your inbox for a reset code."}
