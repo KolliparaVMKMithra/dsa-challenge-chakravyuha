@@ -1,3 +1,31 @@
+# Reliability verification · 30 December 2026
+
+Results below supersede older coverage statements for this branch. The original reports follow for comparison.
+
+Check | Result | Scope
+---|---|---
+Backend schema unit test | Pass | python -m unittest backend.test_schemas
+SQLite and FastAPI | Pass | 339 requests plus one browser setup write, 80 distinct operations, synthetic database, Requests egress disabled
+PostgreSQL 18.4 | Partial | Single-user transaction with compiled SQLAlchemy table definitions and synthetic student, problem, submission and attendance rows. One ranked solve and one distinct attendee. Rolled back
+Lint and TypeScript | Pass | npm run lint and npm run typecheck, run separately
+Production build | Pass | npm run build, 15 static generation entries, dynamic verification page
+First-load JS | Measured | Home 122 kB versus previous 123 kB, DSA 99.2 kB, scanner 96 kB, super 124 kB. No runtime latency or field measurement
+Chrome 159 | Pass | All 13 Playwright cases including authenticated routes, nine admin tab reads, QR download, signup, solve, reload, profile save, logout and login
+Accessibility and layout | Pass in sampled states | 12 entries × two themes × 320 and 1440 CSS pixels. 48 axe runs without violations or document overflow. Initial CodeChef button and completed feedback heading failures resolved
+Network and exceptions | No unexpected failures recorded in final sweep | Local request adapter, response statuses, failed requests and page exceptions. Navigation cancellations excluded
+
+The browser used Chrome over Playwright pipes. The offline sandbox denied loopback sockets. A local harness loaded the production Next HTML, RSC and assets, served the dynamic route through Next's request handler and forwarded API requests to the real FastAPI TestClient over standard input. An event-based asyncio wakeup replaced the unavailable socket pair in the local harness. The harness invoked the test callbacks and assertions directly, substituting local transport for the suite's normal network routing. This was not a stock networked Playwright CLI run. Image optimization, server transport, TLS, reverse proxy, caching headers and actual email delivery were not verified. The first build produced a stale Browserslist advisory.
+
+The API harness checked both clocks for SIH, read back writes, tested wrong roles and repeat operations, opened generated Excel workbooks, checked filtered student totals and checked PNG signature. A transport double captured the reset code. Mail tests simulated accepted and rejected responses without real recipients. Browser display evidence appears in [data reconciliation](DATA_INTEGRITY_REPORT.md). Check [remaining requirements](KNOWN_ISSUES.md) before release.
+
+## Reproduction on a network-enabled development machine
+
+Use Python 3.12 with backend/requirements-test.txt installed. From the root run python -m backend.audit_checks. Use a new process with assertions enabled. The optional --postgres flag creates a randomly named database on an isolated audit-owned cluster at 127.0.0.1 port 55497 with TEST_PG_PASSWORD. It never uses the ambient DATABASE_URL. Retire the disposable cluster after testing.
+
+For local browser testing run python -m backend.audit_checks --serve and set NEXT_PUBLIC_API_URL to http://127.0.0.1:4812 before building the frontend. Start the local Next preview on port 3000. Load TEST_STUDENT and TEST_SUPER_ADMIN from the student and super fields in the ignored .qa/browser.json file, then set TEST_ISOLATED=1 and run npm run test:ui from frontend. Use TEST_BROWSER=chrome for installed Chrome. The write test creates a disposable account. Never point it at a shared environment. Keep session files private and discard after testing.
+
+---
+
 # Validation record
 
 Windows, Node 26.15.1, npm 11.10.1, Python 3.12.6 and Chrome 159. Production Next builds served on loopback. The API used an isolated SQLite file, disposable local accounts, an isolated signing secret and blocked Requests egress. Browser network traffic was limited to loopback. No production service was exercised.

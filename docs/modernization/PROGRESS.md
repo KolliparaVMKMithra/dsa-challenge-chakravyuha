@@ -1,3 +1,17 @@
+# Reliability pass · 30 December 2026
+
+Continued at 734673e on feature/complete-ui-ux-modernization-v2. Compared local main 38d702d. Preserved prior commits.
+
+- a0eb01a — recovery, authorization, startup and mail handling
+- 8cc5056 — shared progress rules, API contract and integration harness
+- 18d95d0 — database-backed impact figures and workspace corrections
+- 5a7b917 — role, roster, export and validation checks
+- a0ad379 — browser persistence and exception coverage
+
+12 page entries and 80 HTTP operations accounted for. Build, lint, type checking, schema unit test, isolated SQLite checks, 13 Chrome cases and 48 accessibility/layout samples passed. PostgreSQL SQL checks passed in single-user mode. Online integration, delivery, release checks and remote publication remain open. See [the audit](COMPLETE_APPLICATION_AUDIT.md) and [release requirements](KNOWN_ISSUES.md).
+
+---
+
 # Progress
 
 1–3 · Branch v2 created from clean 38d702d. Registry, CLI discovery and baseline complete. GitHub push denied. Local SQLite, Chrome and axe available. Audit and plan ready.
