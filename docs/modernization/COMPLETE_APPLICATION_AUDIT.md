@@ -1,5 +1,7 @@
 # Chakravyuha application audit
 
+**Staging follow-up · 30 December 2026** — [Test results](TESTING_REPORT.md) and [release requirements](RELEASE_READINESS.md) supersede earlier transport and startup notes. All 80 operations passed on isolated PostgreSQL through a single-user adapter and on SQLite. Hold merge for normal PostgreSQL transport, deployment configuration, authorized mail and remaining staging checks.
+
 30 December 2026 · **Release decision — hold**
 
 Compared the local main tip 38d702d, modernization tip 734673e and the follow-up commits on feature/complete-ui-ux-modernization-v2. Remote freshness could not be established. This review used the repository audit, route and API inventories, dependency map, findings, implementation and validation reports alongside the source and new execution results.

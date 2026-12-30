@@ -1,5 +1,7 @@
 # Reliability pass · 30 December 2026
 
+**Staging follow-up · 30 December 2026** — [Test results](TESTING_REPORT.md) and [release requirements](RELEASE_READINESS.md) supersede earlier transport and startup notes. All 80 operations passed on isolated PostgreSQL through a single-user adapter and on SQLite. Hold merge for normal PostgreSQL transport, deployment configuration, authorized mail and remaining staging checks.
+
 Continued at 734673e on feature/complete-ui-ux-modernization-v2. Compared local main 38d702d. Preserved prior commits.
 
 - a0eb01a — recovery, authorization, startup and mail handling
