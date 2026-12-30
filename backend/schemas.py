@@ -171,6 +171,12 @@ class ScanAdminResponse(BaseModel):
     phone_number: str
     created_at: datetime.datetime
 
+    @field_validator("roll_number", mode="before")
+    @classmethod
+    def format_optional_roll_number(cls, value: Optional[str]) -> str:
+        """Promoted accounts may lack a roll number. Keep the directory field a string."""
+        return "" if value is None else value
+
     class Config:
         from_attributes = True
 

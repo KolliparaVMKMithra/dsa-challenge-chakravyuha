@@ -1,0 +1,60 @@
+# Validation record
+
+Windows, Node 26.15.1, npm 11.10.1, Python 3.12.6 and Chrome 159. Production Next builds served on loopback. The API used an isolated SQLite file, disposable local accounts, an isolated signing secret and blocked Requests egress. Browser network traffic was limited to loopback. No production service was exercised.
+
+Check | Baseline 38d702d | First modernization
+---|---|---
+npm ci | passed | passed after stopping Windows processes holding the Sharp DLL
+npm run lint | 228 errors | zero errors and warnings
+TypeScript | npx tsc --noEmit passed | npm run typecheck passed
+npm run build | passed | passed, 15 static build entries
+Frontend tests | no project runner | 6 Playwright tests passed
+Backend tests | no unit suite found | unittest backend.test_schemas passed with null and populated roll numbers
+Home resource transfer | 30,768 KiB | 328 KiB
+Home first-load JS | 119 kB | 124 kB
+Scanner first-load JS | 203 kB | 95.8 kB
+Profile at 375px | 113px horizontal overflow | none
+
+Transfer is a single local Chrome resource timing sample roughly one second after DOMContentLoaded, excluding the document and unrequested video. It varies with timing, image caching and viewport. It is not a field metric or a Lighthouse score. The Next image runtime adds some shared JS.
+
+## Browser coverage
+
+Visited all 12 routes in FEATURE_INVENTORY at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 CSS pixels. Measured document width at each size. No final page overflow. Recorded 24 baseline and 36 final viewport screenshots. Selected non-sensitive comparisons are in screens. Mobile signup also tested directly at 375px since resizing a scrolled desktop page changes the visible section.
+
+Axe ran on each final resting state at 320px with no reported violations. Additional light-mode scans on dashboard, DSA, events, SIH, profile, feedback and campus guide passed after contrast corrections. No uncaught page errors recorded on the final sweep. Ineligible certificate lookup correctly returned 400. Unregistered SIH returned to events before a test team was added. Tested the registered team view separately. Results do not certify every modal or assistive technology.
+
+Playwright exercised the mobile menu, introductory video dialog, portal entry, recovery dialog dismissal, signup labels and visibility, search and empty states, unsolved filtering, DSA dialog and link format, QR rendering and download, mobile profile edit dismissal and nine admin tabs with explicit HTTP 200 assertions. Additional browser checks covered a team portrait, failed login, leaderboard and SIH tabs. The first admin tab test only asserted selection. Server logs exposed two 500 responses. Both lists returned 200 after the schema fix and the test now waits for each response.
+
+## Isolated API checks
+
+Health, signup, password login, current user, sheet retrieval, valid submission, eligible verification and PNG certificate returned 200. Invalid submission returned 422. Anonymous profile lookup returned 401 and a student directory request to the admin endpoint returned 403. Attendance accepted a local QR key. Attendance, student directory, feedback, judging, rooms, leaderboard and shortlist downloads returned 200 with ZIP signatures. Contents and scoring accuracy were not independently validated. These were integration probes, separate from the committed unit test.
+
+See README for commands and KNOWN_ISSUES for gaps.
+
+## Second visual pass at 2947a94
+
+- Lint and the separate TypeScript check passed. Next generated 15 static entries. Served the standalone server with its public and static directories on loopback. The schema regression passed. The unchanged dependency tree used the previous clean installation.
+- All nine Playwright tests passed in the standalone build. The three additions cover the formation, archive, team dialog, desktop width, mobile chart geometry, attendance link, menu dismissal and topic navigation. The admin test retains all nine HTTP checks with an indexed loop compatible with the TypeScript target.
+- Captured 24 starting images and 36 final images across 12 routes. Repeated the eight widths above on each route. No horizontal document overflow. Axe reported zero violations on the 12 resting views at 320px. Separate checks in the light theme covered the seven named member and directory pages plus home. Chrome tested rotation with regular and reduced motion. The regular motion run also exercised the archive, team dialog and rankings.
+- The first desktop pass caught a footer width error. Visual review subsequently found the progress ring touching chart labels at 375px even with no document overflow. The final test checks that the dial ends above the bars.
+- Next reported 123 kB home first-load JS, 99.1 kB DSA and 95.8 kB scanner. The home resource snapshot was 368 KiB at 1440px versus 328 KiB in the first report. This single sample varies with image selection and cache state.
+- Confirmed local authentication for two student accounts and both administrative roles. The broader write and export probes above belong to the first pass. No production connections or live event operations were used for this review.
+
+## Official logo and global theme verification
+
+- Executed the 12 routes listed in FEATURE_INVENTORY in local Chrome with the standalone Next server and isolated FastAPI review database. The signup redirect was checked at the registration form and the verification route used an eligible disposable student. The SIH view used the registered student.
+- Captured 48 images at 1440 and 375 CSS pixels in both palettes. The local review gallery is .qa/theme-review.html. Only selected homepage and DSA images are tracked. The full collection includes a local attendance QR and is kept out of Git.
+- Checked the visible toggle, layout width, decoded navigation logo and 44px target at 1440, 375 and 320. Switched by keyboard on mobile, reloaded with light selected, switched back and reloaded with dark selected. Automated scans on the settled pages at 1440 and 320 produced 48 empty axe violation lists. Earlier captures during loading were discarded.
+- With external JavaScript bundles blocked, fresh contexts with preloaded preferences already showed the intended root class and background on the first animation frame. The favicon returned HTTP 200. Additional light contrast checks covered recovery, team details, profile editing, standings, DSA submission and the administrative tabs.
+- Review of the light verification screen revealed an opaque watermark caused by a broad gold text override. Scoped the recovery control color to its button, then repeated affected checks. Existing baseline limitations for browsers, physical hardware and live operations still apply.
+- The production build, separate lint and TypeScript gates, schema test and all 12 Playwright cases passed. Home first-load JS was 124 kB. No dependencies or backend files changed.
+
+## Scroll refinement at ee046d2
+
+The standalone Next build passed with 15 static entries and 123 kB of first-load JS for home (124 kB previously). Lint, separate TypeScript checking, all 12 Playwright cases and the backend schema unit test passed. The two tests that referenced the removed maze now check the scroll response, static wordmark and reduced motion. Archive and member dialog assertions remain.
+
+- Measured actual computed image transforms at 320, 375, 390, 768, 1024, 1280, 1440 and 1920px in Chrome. Checked an intermediate frame, the settled angle, a later stationary frame and a reversal. Changing to reduced motion cleared rotation. The navbar image stayed fixed.
+- Chromium touch emulation at 375 and 768px produced 46.4 degrees at 145px of document scroll and 16 degrees after returning to 50px. Desktop wheel input produced 51.2 degrees at 160px and returned to 16 degrees. These are emulations, not physical-device measurements.
+- Visited all 12 routes using isolated sessions. Checked keyboard and pointer switching, saved theme after refresh, navigation, logo decoding, target dimensions and horizontal overflow. No axe violations in the 48 settled page scans across two palettes and two widths (320 and 1440px). The root palette and background were also checked in fresh contexts with application JS bundles blocked.
+- Saved the before and after homepage in both themes. The local .qa/scroll-review.html gallery includes the four starting captures and all 48 final desktop and phone captures. The report includes only public homepage comparisons. QR and account screens remain local.
+- Coverage is limited to the states exercised in Chrome. The earlier staging, browser and account recovery caveats still apply. No production data was used.

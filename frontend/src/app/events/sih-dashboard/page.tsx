@@ -1,5 +1,6 @@
 'use client';
 
+import type { MyTeam, Selection } from '@/utils/contracts';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -8,7 +9,7 @@ import {
   BookOpen, Star, Globe, MapPin, Search, CheckCircle, Lock,
   ChevronLeft, ChevronDown, ChevronUp, Building2
 } from 'lucide-react';
-import { apiRequest, getAuthToken } from '@/utils/api';
+import { asError, apiRequest, getAuthToken } from '@/utils/api';
 
 const REGISTRATION_DEADLINE = new Date('2026-08-20T20:20:00+05:30');
 const PS_SELECTION_DEADLINE = new Date('2026-08-25T12:00:00+05:30'); // 25 Aug 2026, 12:00 PM IST
@@ -85,39 +86,39 @@ function PSSelectionCountdown() {
   }, []);
 
   return (
-    <div className="rounded-2xl border border-indigo-950/30 bg-indigo-950/10 p-5 text-center max-w-2xl mx-auto space-y-2 relative overflow-hidden">
+    <div className="rounded-xl border border-indigo-950/30 bg-indigo-950/10 p-5 text-center max-w-2xl mx-auto space-y-2 relative overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#818cf8] to-transparent animate-pulse" />
-      <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#818cf8]">
+      <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#818cf8]">
         Smart India Hackathon 2026 — Problem Statement Selection Deadline
       </p>
       {isExpired ? (
-        <p className="text-xl font-black text-rose-500 tracking-wider">PS SELECTION CLOSED</p>
+        <p className="text-xl font-bold text-rose-500 tracking-wider">PS SELECTION CLOSED</p>
       ) : timeLeft ? (
         <div className="flex items-center justify-center gap-4 text-white">
           <div className="text-center">
-            <span className="text-2xl font-black font-mono">{timeLeft.days}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Days</span>
+            <span className="text-2xl font-bold font-mono">{timeLeft.days}</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Days</span>
           </div>
           <span className="text-xl font-bold text-zinc-600">:</span>
           <div className="text-center">
-            <span className="text-2xl font-black font-mono">{timeLeft.hours.toString().padStart(2, '0')}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Hours</span>
+            <span className="text-2xl font-bold font-mono">{timeLeft.hours.toString().padStart(2, '0')}</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Hours</span>
           </div>
           <span className="text-xl font-bold text-zinc-600">:</span>
           <div className="text-center">
-            <span className="text-2xl font-black font-mono">{timeLeft.minutes.toString().padStart(2, '0')}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Mins</span>
+            <span className="text-2xl font-bold font-mono">{timeLeft.minutes.toString().padStart(2, '0')}</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Mins</span>
           </div>
           <span className="text-xl font-bold text-zinc-600">:</span>
           <div className="text-center">
-            <span className="text-2xl font-black font-mono">{timeLeft.seconds.toString().padStart(2, '0')}</span>
-            <span className="block text-[8px] font-bold text-zinc-500 uppercase">Secs</span>
+            <span className="text-2xl font-bold font-mono">{timeLeft.seconds.toString().padStart(2, '0')}</span>
+            <span className="block text-[11px] font-bold text-zinc-500 uppercase">Secs</span>
           </div>
         </div>
       ) : (
         <div className="animate-pulse text-zinc-500 text-sm">Calculating...</div>
       )}
-      <p className="text-[10px] text-zinc-500">Closes on 25 Aug 2026, 12:00 PM IST</p>
+      <p className="text-xs text-zinc-500">Closes on 25 Aug 2026, 12:00 PM IST</p>
     </div>
   );
 }
@@ -126,15 +127,15 @@ function ComingSoonModal({ title, onClose }: { title: string; onClose: () => voi
   return (
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
+      style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl overflow-hidden"
-        style={{ background: '#0a0900', border: '1px solid rgba(212,175,55,0.25)', boxShadow: '0 0 60px rgba(212,175,55,0.08)' }}
+        className="relative w-full max-w-sm rounded-xl overflow-hidden"
+        style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.25)', boxShadow: '0 0 60px rgba(212,175,55,0.08)' }}
       >
         <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition">
+        <button aria-label="Close" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition">
           <X className="h-4 w-4" />
         </button>
         <div className="p-8 text-center space-y-4">
@@ -150,8 +151,8 @@ function ComingSoonModal({ title, onClose }: { title: string; onClose: () => voi
 
 function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onConfirm: () => void; onCancel: () => void; loading: boolean }) {
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(16px)' }}>
-      <div className="relative w-full max-w-md rounded-2xl overflow-hidden" style={{ background: '#0a0900', border: '1px solid rgba(212,175,55,0.3)', boxShadow: '0 0 80px rgba(212,175,55,0.1)' }}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'var(--scrim)', backdropFilter: 'blur(16px)' }}>
+      <div className="relative w-full max-w-md rounded-xl overflow-hidden" style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.3)', boxShadow: '0 0 80px rgba(212,175,55,0.1)' }}>
         <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
         <div className="p-7 space-y-5">
           <div className="flex items-start gap-3">
@@ -162,11 +163,11 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
             </div>
           </div>
           <div className="rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/5 p-4 space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">{ps.ps_number}</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">{ps.ps_number}</p>
             <p className="text-sm font-bold text-white leading-snug">{ps.title}</p>
             <p className="text-xs text-zinc-400">{ps.organization}</p>
             {ps.theme && (
-              <span className="inline-block mt-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/40 text-indigo-300">{ps.theme}</span>
+              <span className="inline-block mt-1 text-xs font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/40 text-indigo-300">{ps.theme}</span>
             )}
           </div>
           <p className="text-xs text-zinc-500 leading-relaxed">
@@ -181,8 +182,8 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
             </button>
             <button
               onClick={onConfirm} disabled={loading}
-              className="flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition disabled:opacity-50 flex items-center justify-center gap-2"
-              style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}
+              className="flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 flex items-center justify-center gap-2"
+              style={{ background: 'var(--action)', color: '#000' }}
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
               {loading ? 'Confirming...' : 'Yes, Confirm'}
@@ -234,7 +235,7 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
           const rest = trimmed.substring(matchedKeyword.length).trim();
           return (
             <div key={index} className="mt-4 first:mt-0 space-y-1">
-              <span className="text-[#d4af37] font-black text-[10px] block uppercase tracking-widest">
+              <span className="text-[#d4af37] font-bold text-xs block uppercase tracking-widest">
                 {matchedKeyword}
               </span>
               {rest && <p className="text-zinc-300 font-medium">{rest}</p>}
@@ -245,7 +246,7 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
         if (isBullet) {
           return (
             <div key={index} className="flex items-start gap-2 pl-4 my-1">
-              <span className="text-[#d4af37] flex-shrink-0 mt-1.5 text-[8px]">•</span>
+              <span className="text-[#d4af37] flex-shrink-0 mt-1.5 text-[11px]">•</span>
               <span className="text-zinc-300 font-medium">{content}</span>
             </div>
           );
@@ -272,8 +273,8 @@ function ConfirmPSModal({ ps, onConfirm, onCancel, loading }: { ps: PSItem; onCo
   );
 }
 
-function PSTab({ teamData }: { teamData: any }) {
-  const [myPS, setMyPS] = useState<any | null | undefined>(undefined);
+function PSTab({ teamData }: { teamData: MyTeam | null }) {
+  const [myPS, setMyPS] = useState<Selection | null | undefined>(undefined);
   const [psList, setPsList] = useState<PSItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -294,7 +295,7 @@ function PSTab({ teamData }: { teamData: any }) {
 
   const fetchMyPS = useCallback(() => {
     apiRequest('/api/dsa/events/sih/my-ps')
-      .then((data: any) => setMyPS(data.selection))
+      .then((data) => setMyPS(data.selection))
       .catch(() => setMyPS(null));
   }, []);
 
@@ -305,8 +306,8 @@ function PSTab({ teamData }: { teamData: any }) {
     if (isDeadlinePassed) return;
     setLoadingPS(true);
     apiRequest(`/api/dsa/events/sih/ps-list?search=${encodeURIComponent(search)}&page=${page}&limit=${LIMIT}`)
-      .then((data: any) => { setPsList(data.items); setTotal(data.total); })
-      .catch((err: any) => setError(err.message))
+      .then((data) => { setPsList(data.items); setTotal(data.total); })
+      .catch((err) => setError(err.message))
       .finally(() => setLoadingPS(false));
   }, [search, page, myPS, isDeadlinePassed]);
 
@@ -324,7 +325,8 @@ function PSTab({ teamData }: { teamData: any }) {
       setSuccessMsg(`✅ ${selectedPS.ps_number} confirmed successfully!`);
       setConfirmModal(false);
       fetchMyPS();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Failed to confirm PS. Please try again.');
       setConfirmModal(false);
     } finally {
@@ -340,7 +342,7 @@ function PSTab({ teamData }: { teamData: any }) {
   if (myPS !== null) {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(52,211,153,0.3)', background: 'linear-gradient(135deg,rgba(5,25,15,0.95),rgba(3,15,8,0.98))' }}>
+        <div className="rounded-xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(52,211,153,0.3)', background: 'var(--panel)' }}>
           <div className="h-[4px]" style={{ background: 'linear-gradient(90deg,#10b981,#34d399,#10b981)' }} />
           <div className="p-6 sm:p-8 space-y-6">
             <div className="flex items-center gap-4">
@@ -348,10 +350,10 @@ function PSTab({ teamData }: { teamData: any }) {
                 <Lock className="h-5 w-5 text-emerald-400" />
               </div>
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">PS Confirmed & Locked</p>
-                <p className="text-lg font-black text-white">Your team&apos;s selected Problem Statement</p>
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-400">PS Confirmed & Locked</p>
+                <p className="text-lg font-bold text-white">Your team&apos;s selected Problem Statement</p>
               </div>
-              <span className="ml-auto px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 shadow-md">✓ Confirmed</span>
+              <span className="ml-auto px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 shadow-md">✓ Confirmed</span>
             </div>
             
             <div className="rounded-xl border border-emerald-805/20 bg-emerald-950/20 p-4 flex items-start gap-3 shadow-inner">
@@ -361,8 +363,8 @@ function PSTab({ teamData }: { teamData: any }) {
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-800/60 bg-zinc-950/40 p-6 space-y-3 shadow-xl">
-              <span className="inline-block text-[10px] font-black uppercase tracking-[0.15em] px-2.5 py-1 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37]">{myPS.ps_number}</span>
+            <div className="rounded-xl border border-zinc-800/60 bg-zinc-950/40 p-6 space-y-3 shadow-none">
+              <span className="inline-block text-xs font-bold uppercase tracking-[0.15em] px-2.5 py-1 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37]">{myPS.ps_number}</span>
               <h3 className="text-xl font-extrabold text-white leading-snug">{myPS.title}</h3>
               <div className="flex items-center gap-2 text-xs text-zinc-400 mt-2">
                 <Building2 className="h-4 w-4 text-[#d4af37] flex-shrink-0" />
@@ -370,17 +372,17 @@ function PSTab({ teamData }: { teamData: any }) {
               </div>
               <div className="flex gap-2.5 mt-3 flex-wrap">
                 {myPS.category && (
-                  <span className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded ${myPS.category === 'Software' ? 'bg-sky-950/60 border border-sky-800/40 text-sky-400' : 'bg-purple-950/60 border border-purple-800/40 text-purple-400'}`}>
+                  <span className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded ${myPS.category === 'Software' ? 'bg-sky-950/60 border border-sky-800/40 text-sky-400' : 'bg-purple-950/60 border border-purple-800/40 text-purple-400'}`}>
                     {myPS.category}
                   </span>
                 )}
-                {myPS.theme && <span className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded bg-zinc-800/60 border border-zinc-700/40 text-zinc-300">{myPS.theme}</span>}
+                {myPS.theme && <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-zinc-800/60 border border-zinc-700/40 text-zinc-300">{myPS.theme}</span>}
               </div>
             </div>
 
             {myPS.description && (
               <div className="space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-wider text-zinc-500">Problem Description</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">Problem Description</p>
                 <div className="bg-zinc-950/20 p-5 rounded-xl border border-zinc-900/60 max-h-[400px] overflow-y-auto pr-2 scrollbar-thin">
                   {formatDescription(myPS.description)}
                 </div>
@@ -390,7 +392,7 @@ function PSTab({ teamData }: { teamData: any }) {
               <Calendar className="h-4 w-4 text-zinc-600" />
               <span>Confirmed on {new Date(myPS.selected_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
               {myPS.last_edited_by_admin && (
-                <span className="ml-2 px-2 py-0.5 rounded text-[8px] font-black uppercase bg-blue-950/60 border border-blue-800/40 text-blue-400">Admin Override</span>
+                <span className="ml-2 px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-blue-950/60 border border-blue-800/40 text-blue-400">Admin Override</span>
               )}
             </div>
           </div>
@@ -403,7 +405,7 @@ function PSTab({ teamData }: { teamData: any }) {
   // Deadline passed and NO PS selected
   if (isDeadlinePassed && myPS === null) {
     return (
-      <div className="rounded-2xl border border-rose-950/50 bg-rose-950/10 p-8 text-center space-y-4 max-w-2xl mx-auto shadow-2xl">
+      <div className="rounded-xl border border-rose-950/50 bg-rose-950/10 p-8 text-center space-y-4 max-w-2xl mx-auto shadow-2xl">
         <div className="w-16 h-16 rounded-full bg-rose-950/30 border border-rose-900/40 flex items-center justify-center mx-auto text-3xl shadow-lg">❌</div>
         <h2 className="text-xl font-extrabold text-white font-serif tracking-wide">Selection Window Closed</h2>
         <p className="text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">
@@ -412,7 +414,7 @@ function PSTab({ teamData }: { teamData: any }) {
           Therefore, your team is <strong className="text-rose-400">NOT eligible</strong> to participate in the Internal Hackathon.
         </p>
         <div className="pt-2">
-          <span className="px-4 py-2 rounded-xl text-xs font-black uppercase bg-rose-950/30 border border-rose-900/40 text-rose-400 shadow-md">Not Eligible</span>
+          <span className="px-4 py-2 rounded-xl text-xs font-bold uppercase bg-rose-950/30 border border-rose-900/40 text-rose-400 shadow-md">Not Eligible</span>
         </div>
       </div>
     );
@@ -456,7 +458,7 @@ function PSTab({ teamData }: { teamData: any }) {
         </div>
         <button
           onClick={handleSearch}
-          className="px-6 py-3 rounded-xl border border-zinc-700 bg-zinc-900/60 text-white text-xs font-black uppercase tracking-wider hover:border-[#d4af37] hover:bg-[#d4af37]/5 transition shadow-md active:scale-95"
+          className="px-6 py-3 rounded-xl border border-zinc-700 bg-zinc-900/60 text-white text-xs font-bold uppercase tracking-wider hover:border-[#d4af37] hover:bg-[#d4af37]/5 transition shadow-md active:scale-95"
         >
           Search
         </button>
@@ -479,7 +481,7 @@ function PSTab({ teamData }: { teamData: any }) {
       {loadingPS ? (
         <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 text-[#d4af37] animate-spin" /></div>
       ) : psList.length === 0 ? (
-        <div className="py-20 text-center text-zinc-500 text-sm border border-zinc-900 rounded-2xl bg-zinc-950/20">No problem statements found.</div>
+        <div className="py-20 text-center text-zinc-500 text-sm border border-zinc-900 rounded-xl bg-zinc-950/20">No problem statements found.</div>
       ) : (
         <div className="space-y-3">
           {psList.map(ps => {
@@ -489,10 +491,10 @@ function PSTab({ teamData }: { teamData: any }) {
               <div
                 key={ps.id}
                 onClick={() => isLeader && setSelectedPS(isSelected ? null : ps)}
-                className="rounded-2xl transition-all duration-300 relative overflow-hidden"
+                className="rounded-xl transition-all duration-300 relative overflow-hidden"
                 style={{
                   border: `1px solid ${isSelected ? 'rgba(212,175,55,0.45)' : 'rgba(255,255,255,0.04)'}`,
-                  background: isSelected ? 'linear-gradient(135deg, rgba(25,20,5,0.85), rgba(15,10,0,0.92))' : 'rgba(10,10,10,0.3)',
+                  background: isSelected ? 'var(--panel)' : 'rgba(10,10,10,0.3)',
                   boxShadow: isSelected ? '0 8px 30px rgba(212,175,55,0.06)' : 'none',
                   cursor: isLeader ? 'pointer' : 'default',
                 }}
@@ -511,13 +513,13 @@ function PSTab({ teamData }: { teamData: any }) {
                   )}
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">{ps.ps_number}</span>
+                      <span className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">{ps.ps_number}</span>
                       {ps.category && (
-                        <span className={`text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${ps.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
+                        <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${ps.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
                           {ps.category}
                         </span>
                       )}
-                      {ps.theme && <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-zinc-800/40 border border-zinc-700/40 text-zinc-400">{ps.theme}</span>}
+                      {ps.theme && <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-zinc-800/40 border border-zinc-700/40 text-zinc-400">{ps.theme}</span>}
                     </div>
                     <p className="text-base font-extrabold text-white leading-snug group-hover:text-[#d4af37] transition">{ps.title}</p>
                     <p className="text-xs text-zinc-400 flex items-center gap-1.5">
@@ -527,7 +529,7 @@ function PSTab({ teamData }: { teamData: any }) {
                     
                     {isExpanded && ps.description && (
                       <div className="text-xs text-zinc-300 leading-relaxed mt-4 bg-zinc-950/30 p-5 rounded-xl border border-zinc-900/60 shadow-inner max-h-96 overflow-y-auto pr-2 scrollbar-thin">
-                        <p className="text-[9px] font-black uppercase tracking-wider text-zinc-500 mb-2">Detailed Description</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2">Detailed Description</p>
                         {formatDescription(ps.description)}
                       </div>
                     )}
@@ -571,8 +573,8 @@ function PSTab({ teamData }: { teamData: any }) {
         <div className="sticky bottom-6 flex justify-center pt-4 z-20">
           <button
             onClick={() => setConfirmModal(true)}
-            className="flex items-center gap-2.5 px-10 py-3.5 rounded-xl font-black text-sm uppercase tracking-wider shadow-2xl transition hover:scale-105 active:scale-95 duration-200"
-            style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000', boxShadow: '0 10px 40px rgba(212,175,55,0.45)' }}
+            className="flex items-center gap-2.5 px-10 py-3.5 rounded-xl font-bold text-sm uppercase tracking-wider shadow-2xl transition hover:scale-105 active:scale-95 duration-200"
+            style={{ background: 'var(--action)', color: '#000', boxShadow: '0 10px 40px rgba(212,175,55,0.45)' }}
           >
             <CheckCircle className="h-5 w-5" />
             Confirm Selection: {selectedPS.ps_number}
@@ -614,7 +616,7 @@ function SIHFeedbackForm() {
 
   useEffect(() => {
     apiRequest('/api/dsa/sih/feedback/status')
-      .then((d: any) => { if (d?.submitted) setAlreadySubmitted(true); })
+      .then((d) => { if (d?.submitted) setAlreadySubmitted(true); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -625,11 +627,11 @@ function SIHFeedbackForm() {
       <div className="flex gap-2">
         {[1,2,3,4,5].map(n => (
           <button key={n} type="button" onClick={() => onChange(n)}
-            className={`w-9 h-9 rounded-lg text-sm font-black border transition ${value >= n ? 'bg-[#d4af37] text-black border-[#d4af37]' : 'border-zinc-700 text-zinc-500 hover:border-zinc-500'}`}>
+            className={`w-9 h-9 rounded-lg text-sm font-bold border transition ${value >= n ? 'bg-[#d4af37] text-black border-[#d4af37]' : 'border-zinc-700 text-zinc-500 hover:border-zinc-500'}`}>
             {n}
           </button>
         ))}
-        {value > 0 && <span className="self-center text-[10px] text-zinc-500">{['','Poor','Fair','Good','Very Good','Excellent'][value]}</span>}
+        {value > 0 && <span className="self-center text-xs text-zinc-500">{['','Poor','Fair','Good','Very Good','Excellent'][value]}</span>}
       </div>
     </div>
   );
@@ -661,7 +663,8 @@ function SIHFeedbackForm() {
         body: JSON.stringify({ q1_overall_experience: q1, q2_event_organisation: q2, q3_judging_fairness: q3, q4_ps_relevance: q4, q5_team_collaboration: q5, q6_mentorship_quality: q6, q7_venue_facilities: q7, q8_time_management: q8, q9_best_part: q9, q10_improvement: q10, q11_future_interest: q11, q12_recommend: q12, q13_general_feedback: q13 }),
       });
       setSubmitted(true);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Failed to submit feedback. Please try again.');
     } finally {
       setSubmitting(false);
@@ -681,7 +684,7 @@ function SIHFeedbackForm() {
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#d4af37]">SIH 2026 · Internal Hackathon</p>
+        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#d4af37]">SIH 2026 · Internal Hackathon</p>
         <h1 className="text-2xl font-extrabold font-serif text-white mt-1">Share Your Feedback</h1>
         <p className="text-sm text-zinc-400 mt-1">Help us improve future hackathons. Your honest feedback matters. (One submission per participant)</p>
       </div>
@@ -690,7 +693,7 @@ function SIHFeedbackForm() {
 
         {/* Section A: Overall Experience */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5 space-y-5">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">Section A — Overall Experience</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section A — Overall Experience</p>
           <StarRating value={q1} onChange={setQ1} label="1. Overall experience at SIH 2026 Internal Hackathon" />
           <StarRating value={q2} onChange={setQ2} label="2. How well was the event organised?" />
           <StarRating value={q3} onChange={setQ3} label="3. How fair did you find the judging process?" />
@@ -698,7 +701,7 @@ function SIHFeedbackForm() {
 
         {/* Section B: Problem Statement & Teamwork */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5 space-y-5">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">Section B — Problem Statement & Teamwork</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section B — Problem Statement & Teamwork</p>
           <RadioGroup value={q4} onChange={setQ4} label="4. How relevant was your Problem Statement to current industry needs?" options={['Very Relevant', 'Relevant', 'Neutral', 'Irrelevant']} />
           <RadioGroup value={q5} onChange={setQ5} label="5. How would you rate your team&apos;s collaboration during the hackathon?" options={['Excellent', 'Good', 'Fair', 'Poor']} />
           <RadioGroup value={q6} onChange={setQ6} label="6. How helpful was the mentorship / guidance provided?" options={['Very Helpful', 'Somewhat Helpful', 'Not Helpful', 'N/A']} />
@@ -706,33 +709,33 @@ function SIHFeedbackForm() {
 
         {/* Section C: Infrastructure */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5 space-y-5">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">Section C — Infrastructure & Logistics</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section C — Infrastructure & Logistics</p>
           <StarRating value={q7} onChange={setQ7} label="7. How satisfied were you with the venue / lab facilities?" />
           <RadioGroup value={q8} onChange={setQ8} label="8. How was the time management throughout the event?" options={['Well-managed', 'Mostly on time', 'Slightly delayed', 'Very delayed']} />
         </div>
 
         {/* Section D: Open Ended */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5 space-y-5">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">Section D — Your Thoughts</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section D — Your Thoughts</p>
           <div className="space-y-2">
             <label className="text-xs text-zinc-300 font-semibold">9. What did you enjoy the most about SIH 2026? *</label>
             <textarea value={q9} onChange={e => setQ9(e.target.value)} rows={3} maxLength={1000}
               className="w-full rounded-lg bg-zinc-900 border border-zinc-700 text-sm text-white px-3 py-2 focus:outline-none focus:border-[#d4af37] resize-none"
               placeholder="Tell us what stood out the most…" />
-            <p className="text-[10px] text-zinc-600 text-right">{q9.length}/1000</p>
+            <p className="text-xs text-zinc-600 text-right">{q9.length}/1000</p>
           </div>
           <div className="space-y-2">
             <label className="text-xs text-zinc-300 font-semibold">10. What could be improved for the next hackathon? *</label>
             <textarea value={q10} onChange={e => setQ10(e.target.value)} rows={3} maxLength={1000}
               className="w-full rounded-lg bg-zinc-900 border border-zinc-700 text-sm text-white px-3 py-2 focus:outline-none focus:border-[#d4af37] resize-none"
               placeholder="Suggestions, issues, or improvements…" />
-            <p className="text-[10px] text-zinc-600 text-right">{q10.length}/1000</p>
+            <p className="text-xs text-zinc-600 text-right">{q10.length}/1000</p>
           </div>
         </div>
 
         {/* Section E: Recommendation */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5 space-y-5">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">Section E — Future Participation</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section E — Future Participation</p>
           <RadioGroup value={q11} onChange={setQ11} label="11. Would you participate in SIH again in the future?" options={['Yes, definitely', 'Maybe', 'No']} />
           <RadioGroup value={q12} onChange={setQ12} label="12. Would you recommend Chakravyuha SIH participation to juniors?" options={['Yes', 'No', 'Maybe']} />
           <div className="space-y-2">
@@ -746,8 +749,8 @@ function SIHFeedbackForm() {
         {error && <p className="text-red-400 text-xs text-center bg-red-950/20 border border-red-900/40 rounded-lg px-4 py-3">{error}</p>}
 
         <button type="submit" disabled={submitting}
-          className="w-full py-3.5 rounded-xl font-black text-sm uppercase tracking-widest text-black transition disabled:opacity-50"
-          style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)' }}>
+          className="w-full py-3.5 rounded-xl font-bold text-sm uppercase tracking-widest text-black transition disabled:opacity-50"
+          style={{ background: 'var(--action)' }}>
           {submitting ? 'Submitting…' : '📝 Submit Feedback'}
         </button>
       </form>
@@ -756,15 +759,16 @@ function SIHFeedbackForm() {
 }
 
 export default function SihDashboard() {
+  const isDeadlinePassed = new Date() >= PS_SELECTION_DEADLINE;
   const router = useRouter();
-  const [teamData, setTeamData] = useState<any>(null);
+  const [teamData, setTeamData] = useState<MyTeam | null>(null);
   const [loadingTeam, setLoadingTeam] = useState(true);
   const [teamError, setTeamError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [comingSoonModal, setComingSoonModal] = useState<string | null>(null);
   const [expandedStep, setExpandedStep] = useState<number | null>(2);
   const [registrationClosed] = useState(new Date() >= REGISTRATION_DEADLINE);
-  const [myPS, setMyPS] = useState<any | null>(null);
+  const [myPS, setMyPS] = useState<Selection | null>(null);
 
   useEffect(() => {
     const token = getAuthToken();
@@ -774,11 +778,11 @@ export default function SihDashboard() {
       apiRequest('/api/dsa/events/sih/my-team'),
       apiRequest('/api/dsa/events/sih/my-ps').catch(() => ({ selection: null }))
     ])
-      .then(([teamRes, psRes]: [any, any]) => {
+      .then(([teamRes, psRes]) => {
         setTeamData(teamRes);
         setMyPS(psRes?.selection || null);
       })
-      .catch((err: any) => {
+      .catch((err) => {
         const msg = (err.message || '').toLowerCase();
         if (msg.includes('not found') || msg.includes('no team') || msg.includes('not registered') || msg.includes('404')) {
           router.push('/events');
@@ -801,23 +805,23 @@ export default function SihDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="sih-workspace min-h-screen bg-black text-white">
       <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-amber-950/10 rounded-full blur-[120px] pointer-events-none" />
-      <nav className="sticky top-0 z-50 border-b border-zinc-900/80 backdrop-blur-xl" style={{ background: 'rgba(5,4,0,0.92)' }}>
+      <nav aria-label="SIH dashboard" className="sticky top-16 z-40 border-b border-zinc-900/80 backdrop-blur-xl" style={{ background: 'var(--panel)' }}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14">
+          <div className="flex flex-wrap items-center justify-between min-h-14 gap-2 py-2">
             <div className="flex items-center gap-3">
-              <button onClick={() => router.push('/events')} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-white/5 transition">
+              <button aria-label="Back to events" onClick={() => router.push('/events')} className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-white/5 transition">
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <div className="h-4 w-px bg-zinc-800" />
               <Trophy className="h-5 w-5 text-[#d4af37]" />
               <div>
-                <p className="text-[10px] text-zinc-500 leading-none font-bold uppercase tracking-widest">Smart India Hackathon</p>
+                <p className="text-xs text-zinc-500 leading-none font-bold uppercase tracking-widest">Smart India Hackathon</p>
                 <p className="text-sm font-extrabold text-white leading-none font-serif">SIH 2026 Internal</p>
               </div>
             </div>
-            <div className="hidden md:flex items-center gap-1">
+            <div className="hidden lg:flex items-center gap-1">
               {(['home', 'ps', 'feedback'] as ActiveTab[]).map(t => (
                 <button key={t}
                   onClick={() => setActiveTab(t)}
@@ -834,13 +838,13 @@ export default function SihDashboard() {
               </button>
             </div>
             {registrationClosed ? (
-              <span className="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider bg-red-950/20 border border-red-900/40 text-red-400">Registrations Closed</span>
+              <span className="px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider bg-red-950/20 border border-red-900/40 text-red-400">Registrations Closed</span>
             ) : (
-              <span className="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-950/20 border border-emerald-900/40 text-emerald-400">Registered</span>
+              <span className="px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-950/20 border border-emerald-900/40 text-emerald-400">Registered</span>
             )}
           </div>
         </div>
-        <div className="md:hidden flex overflow-x-auto border-t border-zinc-900/40 px-4">
+        <div className="lg:hidden flex overflow-x-auto border-t border-zinc-900/40 px-4">
           {(['home', 'ps', 'feedback'] as ActiveTab[]).map(t => (
             <button key={t} onClick={() => setActiveTab(t)}
               className={`flex-shrink-0 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider transition ${activeTab === t ? 'text-[#d4af37] border-b-2 border-[#d4af37]/70' : 'text-zinc-500 hover:text-white'}`}
@@ -851,33 +855,33 @@ export default function SihDashboard() {
           <button onClick={() => setComingSoonModal('Internal Hackathon')} className="flex-shrink-0 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 hover:text-white transition">Hackathon</button>
         </div>
       </nav>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 relative z-10">
+      <div className="roadmap max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 relative z-10">
         
         {/* Countdown Banner */}
         <PSSelectionCountdown />
 
         {activeTab === 'home' && (
           <>
-            <div className="text-center space-y-3">
-              <span className="inline-block text-[10px] font-black uppercase tracking-[0.3em] text-[#818cf8] px-3 py-1 rounded-full border border-[#818cf8]/20 bg-[#818cf8]/5">Phase 02: PS Selection — Active</span>
-              <h1 className="text-3xl sm:text-4xl font-extrabold font-serif text-white tracking-wide">Chakravyuha SIH 2026 Selection Roadmap</h1>
+            <div className="roadmap-heading space-y-3">
+              <span className="inline-block text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8] px-3 py-1 rounded-full border border-[#818cf8]/20 bg-[#818cf8]/5">Phase 02: PS Selection</span>
+              <h1 className="text-3xl sm:text-4xl font-extrabold font-serif text-white tracking-wide">Chakravyuha SIH 2026 <em>Selection Roadmap</em></h1>
               <p className="text-sm text-zinc-400 max-w-2xl mx-auto">Follow the complete journey from team registration to the SIH Grand Finale</p>
             </div>
-            <section className="space-y-3">
+            <section className="timeline">
               {ROADMAP_STEPS.map((step) => {
                 const isOpen = expandedStep === step.num;
                 const isDone = step.status === 'done';
                 return (
                   <div key={step.num} className="rounded-xl overflow-hidden transition-all" style={{ border: `1px solid ${isOpen ? step.color + '40' : isDone ? 'rgba(52,211,153,0.15)' : 'rgba(255,255,255,0.05)'}`, background: isOpen ? 'rgba(20,16,0,0.6)' : isDone ? 'rgba(5,20,10,0.4)' : 'rgba(10,10,10,0.4)' }}>
-                    <button onClick={() => setExpandedStep(isOpen ? null : step.num)} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-white/[0.02] transition">
+                    <button aria-expanded={isOpen} onClick={() => setExpandedStep(isOpen ? null : step.num)} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-white/[0.02] transition">
                       <div className="flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center text-xl" style={{ background: step.color + '18', border: `1px solid ${step.color}40` }}>
-                        {isDone ? '✅' : step.icon}
+                    {String(step.num).padStart(2, "0")}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: step.color }}>Step {step.num}</span>
-                          {isDone && <span className="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">Completed</span>}
-                          {step.status === 'current' && <span className="text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">Current Phase</span>}
+                          <span className="text-xs font-bold uppercase tracking-widest" style={{ color: step.color }}>Step {step.num}</span>
+                          {isDone && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">Completed</span>}
+                          {step.status === 'current' && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-950/40 border border-indigo-800/30 text-indigo-300">{isDeadlinePassed ? 'Selection closed' : 'Current Phase'}</span>}
                         </div>
                         <p className="text-sm font-extrabold text-white">{step.title}</p>
                         <p className="text-[11px] text-zinc-500">{step.dates}</p>
@@ -898,7 +902,7 @@ export default function SihDashboard() {
                               <span><strong className="text-white">Deadline:</strong> {step.deadline}</span>
                             </div>
                             {step.status === 'current' && (
-                              <button onClick={() => setActiveTab('ps')} className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider bg-indigo-950/40 border border-indigo-800/40 text-indigo-300 hover:bg-indigo-900/40 transition">
+                              <button onClick={() => setActiveTab('ps')} className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider bg-indigo-950/40 border border-indigo-800/40 text-indigo-300 hover:bg-indigo-900/40 transition">
                                 <BookOpen className="h-3 w-3" />
                                 Select Problem Statement →
                               </button>
@@ -915,14 +919,14 @@ export default function SihDashboard() {
             {/* Selected Problem Statement Status */}
             <section className="space-y-4">
               {myPS ? (
-                <div className="rounded-2xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(212,175,55,0.25)', background: 'linear-gradient(135deg, rgba(20,16,0,0.85), rgba(10,8,0,0.95))' }}>
+                <div className="rounded-xl overflow-hidden shadow-2xl transition-all duration-300" style={{ border: '1px solid rgba(212,175,55,0.25)', background: 'var(--panel)' }}>
                   <div className="p-6 sm:p-8 space-y-4">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37]">Selected Problem Statement</p>
-                        <h2 className="text-xl font-black text-white mt-0.5">{myPS.ps_number}</h2>
+                        <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37]">Selected Problem Statement</p>
+                        <h2 className="text-xl font-bold text-white mt-0.5">{myPS.ps_number}</h2>
                       </div>
-                      <span className="px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 shadow-md">✓ Eligible for Hackathon</span>
+                      <span className="px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-950/40 border border-emerald-900/30 text-emerald-400 shadow-md">✓ Eligible for Hackathon</span>
                     </div>
                     <div className="border-t border-zinc-900/60 pt-4 space-y-2">
                       <h3 className="text-base font-extrabold text-white leading-snug">{myPS.title}</h3>
@@ -932,12 +936,12 @@ export default function SihDashboard() {
                       </p>
                       <div className="flex gap-2 flex-wrap pt-1">
                         {myPS.category && (
-                          <span className={`text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${myPS.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
+                          <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${myPS.category === 'Software' ? 'bg-sky-950/60 border border-sky-900/40 text-sky-400' : 'bg-purple-950/60 border border-purple-900/40 text-purple-400'}`}>
                             {myPS.category}
                           </span>
                         )}
                         {myPS.theme && (
-                          <span className="text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800/60 border border-zinc-700/40 text-zinc-300">
+                          <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-zinc-800/60 border border-zinc-700/40 text-zinc-300">
                             {myPS.theme}
                           </span>
                         )}
@@ -946,14 +950,14 @@ export default function SihDashboard() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-zinc-900/60 bg-zinc-950/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+                <div className="rounded-xl border border-zinc-900/60 bg-zinc-950/40 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-none">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#818cf8]">Status: Pending Selection</p>
-                    <h3 className="text-base font-extrabold text-white">No Problem Statement Selected Yet</h3>
+                    <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#818cf8]">Status: Pending Selection</p>
+                    <h2 className="text-base font-extrabold text-white">No Problem Statement Selected Yet</h2>
                     <p className="text-xs text-zinc-500">Select and confirm your problem statement before the deadline to become eligible.</p>
                   </div>
                   {teamData?.is_leader ? (
-                    <button onClick={() => setActiveTab('ps')} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:scale-105 active:scale-95 duration-200 transition" style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}>
+                    <button onClick={() => setActiveTab('ps')} className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider hover:scale-105 active:scale-95 duration-200 transition" style={{ background: 'var(--action)', color: '#000' }}>
                       Choose PS Now →
                     </button>
                   ) : (
@@ -967,10 +971,10 @@ export default function SihDashboard() {
             <section>
               {teamData?.room_number ? (
                 <div
-                  className="rounded-2xl overflow-hidden"
+                  className="rounded-xl overflow-hidden"
                   style={{
                     border: '2px solid rgba(212,175,55,0.5)',
-                    background: 'linear-gradient(135deg, rgba(30,20,0,0.95), rgba(10,8,0,0.98))',
+                    background: 'var(--panel)',
                     boxShadow: '0 0 40px rgba(212,175,55,0.12), 0 8px 32px rgba(0,0,0,0.6)'
                   }}
                 >
@@ -978,10 +982,10 @@ export default function SihDashboard() {
                   <div className="p-6 sm:p-8">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                       <div className="space-y-2">
-                        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#d4af37]">🏛️ Room Allocation — SIH 2026</p>
+                        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#d4af37]">🏛️ Room Allocation — SIH 2026</p>
                         <div className="flex items-center gap-3">
                           <span
-                            className="text-4xl font-black font-mono tracking-widest"
+                            className="text-4xl font-bold font-mono tracking-widest"
                             style={{ color: '#f6e05e', textShadow: '0 0 20px rgba(246,224,94,0.4)' }}
                           >
                             {teamData.room_number}
@@ -1000,22 +1004,22 @@ export default function SihDashboard() {
                         }}
                       >
                         <p className="text-2xl mb-1">🚀</p>
-                        <p className="text-xs font-black text-white tracking-wide">All the Best!</p>
-                        <p className="text-[10px] text-[#d4af37] mt-0.5">Give it your all!</p>
+                        <p className="text-xs font-bold text-white tracking-wide">All the Best!</p>
+                        <p className="text-xs text-[#d4af37] mt-0.5">Give it your all!</p>
                       </div>
                     </div>
                     <div className="mt-5 pt-4 border-t border-zinc-900/60">
                       <p className="text-[11px] text-zinc-500 leading-relaxed">
-                        💡 Bring your laptop, charger, and student ID. Hackathon begins at <span className="text-zinc-300 font-semibold">9:00 AM</span>. Judging starts at <span className="text-zinc-300 font-semibold">9:30 AM</span>. All the very best, Team <span className="text-[#d4af37] font-black">{teamData.team_name}</span>! 🎯
+                        💡 Bring your laptop, charger, and student ID. Hackathon begins at <span className="text-zinc-300 font-semibold">9:00 AM</span>. Judging starts at <span className="text-zinc-300 font-semibold">9:30 AM</span>. All the very best, Team <span className="text-[#d4af37] font-bold">{teamData.team_name}</span>! 🎯
                       </p>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-zinc-900/60 bg-zinc-950/40 p-5 flex items-center gap-4">
+                <div className="rounded-xl border border-zinc-900/60 bg-zinc-950/40 p-5 flex items-center gap-4">
                   <span className="text-2xl">🏛️</span>
                   <div>
-                    <p className="text-xs font-black uppercase tracking-wider text-zinc-400">Room Allocation</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Room Allocation</p>
                     <p className="text-[11px] text-zinc-600 mt-0.5">Room allocation will be announced soon. Check back later!</p>
                   </div>
                 </div>
@@ -1023,15 +1027,15 @@ export default function SihDashboard() {
             </section>
 
             <section>
-              <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid rgba(212,175,55,0.2)', background: 'linear-gradient(135deg, rgba(20,16,0,0.8), rgba(10,8,0,0.9))' }}>
+              <div className="rounded-xl overflow-hidden" style={{ border: '1px solid rgba(212,175,55,0.2)', background: 'var(--panel)' }}>
                 <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
                 <div className="p-6 sm:p-8">
                   <div className="flex items-center justify-between gap-4 mb-6">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37]">Your Team Status</p>
+                      <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37]">Your Team Status</p>
                       <h2 className="text-xl font-extrabold font-serif text-white mt-0.5">Registered Team Details</h2>
                     </div>
-                    <span className="flex-shrink-0 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-950/40 border border-emerald-900/40 text-emerald-400">Confirmed</span>
+                    <span className="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-950/40 border border-emerald-900/40 text-emerald-400">Confirmed</span>
                   </div>
                   {teamError ? (
                     <div className="flex items-start gap-2 rounded-lg border border-rose-950 bg-rose-950/20 p-3 text-sm text-rose-300"><AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" /><span>{teamError}</span></div>
@@ -1042,42 +1046,42 @@ export default function SihDashboard() {
                       <div className="flex items-center gap-3 pb-4 border-b border-zinc-900/60">
                         <Users className="h-5 w-5 text-[#d4af37]" />
                         <div>
-                          <p className="text-[10px] text-zinc-500 uppercase tracking-wider font-bold">Team Name</p>
+                          <p className="text-xs text-zinc-500 uppercase tracking-wider font-bold">Team Name</p>
                           <p className="text-lg font-extrabold text-white">{teamData.team_name}</p>
                         </div>
                         {teamData.created_at && (
                           <div className="ml-auto text-right">
-                            <p className="text-[10px] text-zinc-500 uppercase tracking-wider font-bold">Registered On</p>
+                            <p className="text-xs text-zinc-500 uppercase tracking-wider font-bold">Registered On</p>
                             <p className="text-xs text-zinc-300 font-semibold">{new Date(teamData.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                           </div>
                         )}
                       </div>
-                      <div className="overflow-x-auto rounded-xl border border-zinc-900/60">
+                      <div tabIndex={0} className="overflow-x-auto rounded-xl border border-zinc-900/60">
                         <table className="w-full text-left text-[11px]">
                           <thead>
                             <tr className="border-b border-zinc-900 bg-zinc-900/20">
-                              <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Role</th>
-                              <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Name</th>
-                              <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Roll No.</th>
-                              <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Branch / Year</th>
-                              <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Gender</th>
+                              <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Role</th>
+                              <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Name</th>
+                              <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Roll No.</th>
+                              <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Branch / Year</th>
+                              <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Gender</th>
                             </tr>
                           </thead>
                            <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
                             {(() => {
                               const allMembers = [
                                 ...(teamData.leader ? [{ ...teamData.leader, is_leader: true }] : []),
-                                ...(teamData.members || []).map((m: any) => ({ ...m, is_leader: false }))
+                                ...(teamData.members || []).map((m) => ({ ...m, is_leader: false }))
                               ];
-                              return allMembers.map((m: any, idx: number) => (
+                              return allMembers.map((m, idx: number) => (
                                 <tr key={idx} className="hover:bg-zinc-900/10">
                                   <td className="py-2.5 px-3">
                                     {m.is_leader ? (
-                                      <span className="px-1.5 py-0.5 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-[8px] font-black uppercase">
+                                      <span className="px-1.5 py-0.5 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-[11px] font-bold uppercase">
                                         Leader
                                       </span>
                                     ) : (
-                                      <span className="text-zinc-500 text-[9px] font-medium">Member</span>
+                                      <span className="text-zinc-500 text-xs font-medium">Member</span>
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3 font-semibold text-white">{m.full_name}</td>
@@ -1111,14 +1115,14 @@ export default function SihDashboard() {
               </div>
             </section>
             <section className="grid md:grid-cols-2 gap-8">
-              <div className="rounded-2xl border border-zinc-900/60 bg-zinc-950/40 p-6 space-y-4">
+              <div className="rounded-xl border border-zinc-900/60 bg-zinc-950/40 p-6 space-y-4">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37] mb-1">About</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37] mb-1">About</p>
                   <h2 className="text-lg font-extrabold font-serif text-white">Chakravyuha SIH Internal Hackathon</h2>
                 </div>
                 <p className="text-sm text-[#d4af37]/80 leading-relaxed">Chakravyuha Coding Club conducts internal evaluation rounds to identify top software and hardware teams to represent the institution at Smart India Hackathon 2026.</p>
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wider text-white mb-3">Key Evaluation Pillars</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-white mb-3">Key Evaluation Pillars</p>
                   <ul className="space-y-2">
                     {['Novelty & Technical Feasibility','Impact & Practical Utility','Working Prototype / Demo Depth','Presentation & Defense Quality'].map(p => (
                       <li key={p} className="flex items-start gap-2 text-sm text-zinc-300"><Star className="h-3.5 w-3.5 text-[#d4af37] flex-shrink-0 mt-0.5" />{p}</li>
@@ -1126,9 +1130,9 @@ export default function SihDashboard() {
                   </ul>
                 </div>
               </div>
-              <div className="rounded-2xl border border-zinc-900/60 bg-zinc-950/40 p-6 space-y-4">
+              <div className="rounded-xl border border-zinc-900/60 bg-zinc-950/40 p-6 space-y-4">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37] mb-1">Resources</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37] mb-1">Resources</p>
                   <h2 className="text-lg font-extrabold font-serif text-white">Official SIH National Resources</h2>
                 </div>
                 <p className="text-sm text-zinc-400">Access official documentation and templates:</p>
@@ -1155,11 +1159,11 @@ export default function SihDashboard() {
             <section className="md:hidden grid grid-cols-2 gap-4">
               <button onClick={() => setActiveTab('ps')} className="flex flex-col items-center gap-3 p-5 rounded-xl border border-indigo-900/40 bg-indigo-950/10 hover:border-indigo-700 transition">
                 <BookOpen className="h-6 w-6 text-indigo-400" />
-                <div className="text-center"><p className="text-xs font-black text-white uppercase tracking-wider">Problem Statements</p><p className="text-[10px] text-indigo-400 mt-0.5">Select Now →</p></div>
+                <div className="text-center"><p className="text-xs font-bold text-white uppercase tracking-wider">Problem Statements</p><p className="text-xs text-indigo-400 mt-0.5">Select Now →</p></div>
               </button>
               <button onClick={() => setComingSoonModal('Internal Hackathon — Panel & Room Allocation')} className="flex flex-col items-center gap-3 p-5 rounded-xl border border-zinc-900 bg-zinc-950/40 hover:border-zinc-700 transition">
                 <MapPin className="h-6 w-6 text-purple-400" />
-                <div className="text-center"><p className="text-xs font-black text-white uppercase tracking-wider">Internal Hackathon</p><p className="text-[10px] text-zinc-500 mt-0.5">Panel & Room — Soon</p></div>
+                <div className="text-center"><p className="text-xs font-bold text-white uppercase tracking-wider">Internal Hackathon</p><p className="text-xs text-zinc-500 mt-0.5">Panel & Room — Soon</p></div>
               </button>
             </section>
             <div className="text-center pb-4"><p className="text-[11px] text-zinc-600">SIH 2026 Internal Selection · Chakravyuha Coding Club</p></div>
@@ -1168,7 +1172,7 @@ export default function SihDashboard() {
         {activeTab === 'ps' && (
           <div className="space-y-6">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#818cf8]">Phase 02 · Active</p>
+              <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#818cf8]">Phase 02</p>
               <h1 className="text-2xl font-extrabold font-serif text-white mt-1">Problem Statement Selection</h1>
               <p className="text-sm text-zinc-400 mt-1">Browse all official SIH 2026 problem statements. {teamData?.is_leader ? 'Select one and confirm — this cannot be changed.' : 'Only the Team Leader can confirm a selection.'}</p>
             </div>

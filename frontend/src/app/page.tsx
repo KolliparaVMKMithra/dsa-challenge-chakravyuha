@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import ClubIntro from '@/components/ClubIntro';
 import Link from 'next/link';
-import { Shield, Lock, User, AlertCircle, LogIn, Mail, Phone, Award, BookOpen, ChevronLeft, ChevronRight, CheckCircle2, ArrowDown, Users, Flame, Terminal, Code, Cpu, Trophy, Activity, Map, Compass, ExternalLink, ArrowRight, Menu, X, TrendingUp, Sparkles, Quote, XCircle } from 'lucide-react';
-import { apiRequest, setAuthToken, getAuthToken, getUserType } from '@/utils/api';
+import { Shield, Lock, User, AlertCircle, Mail, Phone, Award, ChevronLeft, ChevronRight, CheckCircle2, Users, Terminal, Code, Cpu, Trophy, Activity, Map, Compass, ExternalLink, ArrowRight, X, TrendingUp, Sparkles, Quote, XCircle } from 'lucide-react';
+import { asError, apiRequest, setAuthToken, getAuthToken, getUserType } from '@/utils/api';
 
 interface TeamMember {
   name: string;
@@ -13,6 +15,23 @@ interface TeamMember {
   dept: 'founders' | 'core' | 'tech' | 'design' | 'events' | 'content' | 'community';
   title?: string; // optional special title shown in modal
 }
+
+const gallery = [
+  { src: '/DSC01551.JPG', category: 'Competitive Coding', title: 'High-Octane Coding Wars', description: 'Students testing their algorithms in local club battlegrounds and mock runs.' },
+  { src: '/DSC01678.JPG', category: 'Founders', title: 'Chakravyuha Founders', description: 'The builders who laid down the initial blueprints of algorithmic and coding mentorship at Amrita.' },
+  { src: '/DSC07025.JPG', category: 'Brainstorming', title: 'Hackathon Warfare Room', description: 'Cross-functional teams designing blueprints to solve national challenges for SIH.' },
+  { src: '/DSC07187.JPG.jpeg', category: 'Core Team', title: 'Chakravyuha Core Team', description: 'The elite squad coordinating sheets, contests, and hackathons for all club members.' },
+];
+
+const departments = [
+  { id: 'founders', label: 'Founders & Co-Founders' },
+  { id: 'core', label: 'Core Secretariat' },
+  { id: 'tech', label: 'Tech Leads' },
+  { id: 'design', label: 'Design Leads' },
+  { id: 'events', label: 'Events & PR Leads' },
+  { id: 'content', label: 'Content Leads' },
+  { id: 'community', label: 'Community Leads' },
+] as const;
 
 const graphMilestones = [
   {
@@ -173,7 +192,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
       setResetToken(data.reset_token);
       setStudentName(data.name);
       setStep('reset');
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Email verification failed.');
     } finally {
       setLoading(false);
@@ -192,7 +212,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
         body: JSON.stringify({ reset_token: resetToken, new_password: newPassword }),
       });
       setStep('done');
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Password reset failed.');
     } finally {
       setLoading(false);
@@ -200,21 +221,21 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}
+    <dialog aria-label="Password recovery" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => onClose()}
+      className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[200] flex items-center justify-center p-4"
+      style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
         className="relative w-full max-w-md rounded-2xl overflow-hidden"
         style={{
-          background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+          background: 'var(--panel)',
           border: '1px solid rgba(212,175,55,0.25)',
           boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
         }}
       >
         <div className="h-[3px] w-full" style={{ background: 'linear-gradient(90deg, #d4af37, #8c7030, #d4af37)' }} />
-        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
+        <button aria-label="Close password recovery" onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition z-20">
           <X className="h-4 w-4" />
         </button>
 
@@ -244,7 +265,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-rose-950 bg-rose-950/20 p-3 text-xs text-rose-300">
               <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-              <span>{error}</span>
+              <span role="alert">{error}</span>
             </div>
           )}
 
@@ -252,12 +273,12 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
           {step === 'email' && (
             <form onSubmit={handleVerifyEmail} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                <label htmlFor="recovery-email" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                   Registered Email Address
                 </label>
                 <div className="relative">
                   <Mail className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                  <input
+                  <input id="recovery-email"
                     type="email"
                     required
                     value={email}
@@ -286,10 +307,10 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
                 <span>Email verified! Welcome back, <strong>{studentName}</strong>.</span>
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">New Password</label>
+                <label htmlFor="new-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">New Password</label>
                 <div className="relative">
                   <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                  <input
+                  <input id="new-password"
                     type="password"
                     required
                     minLength={6}
@@ -301,10 +322,10 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">Confirm New Password</label>
+                <label htmlFor="confirm-new-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">Confirm New Password</label>
                 <div className="relative">
                   <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                  <input
+                  <input id="confirm-new-password"
                     type="password"
                     required
                     value={confirmPassword}
@@ -345,52 +366,15 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
 export default function Home() {
   const router = useRouter();
-  const authSectionRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = 1.35;
-    }
-  }, []);
-
-  // Custom client-side scroll reveal animation trigger using IntersectionObserver
-  useEffect(() => {
-    // Fail-safe timer: reveal everything anyway after a short delay if observer does not trigger
-    const fallbackTimer = setTimeout(() => {
-      document.querySelectorAll('.reveal-fade-up, .reveal-fade-left, .reveal-fade-right, .reveal-skew-up, .reveal-scale-up').forEach(el => {
-        el.classList.add('active');
-      });
-    }, 600);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('active');
-          }
-        });
-      },
-      { threshold: 0.01, rootMargin: '0px 0px 100px 0px' }
-    );
-
-    const elements = document.querySelectorAll('.reveal-fade-up, .reveal-fade-left, .reveal-fade-right, .reveal-skew-up, .reveal-scale-up');
-    elements.forEach((el) => observer.observe(el));
-
-    return () => {
-      clearTimeout(fallbackTimer);
-      elements.forEach((el) => observer.unobserve(el));
-      observer.disconnect();
-    };
-  }, []);
-  
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
+  const [photo, setPhoto] = useState(0);
+  const slide = gallery[photo];
   const [selectedDept, setSelectedDept] = useState<'founders' | 'core' | 'tech' | 'design' | 'events' | 'content' | 'community'>('founders');
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   
@@ -401,7 +385,7 @@ export default function Home() {
   const scrollTestimonials = (direction: 'left' | 'right') => {
     if (testimonialScrollRef.current) {
       const scrollAmount = direction === 'left' ? -380 : 380;
-      testimonialScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+      testimonialScrollRef.current.scrollBy({ left: scrollAmount, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   };
 
@@ -427,34 +411,19 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
-  // Carousel state
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const slides = [
-    {
-      title: "Breach the Formations of Code",
-      desc: "Welcome to Chakravyuha Club, the ultimate coding arena at Amrita. Master DSA and ace competitive programming.",
-      image: "/photos/1.jpg",
-      fallbackGrad: "from-blue-900/60 to-purple-950/60"
-    },
-    {
-      title: "YUKTI DSA Challenge",
-      desc: "Conquer topic-wise sheets, maintain daily solve streaks, and rank on the absolute leaderboard.",
-      image: "/photos/2.jpg",
-      fallbackGrad: "from-[#d4af37]/20 to-zinc-900/80"
-    },
-    {
-      title: "Smart India Hackathon 2026",
-      desc: "Join our upcoming internal hackathon and design solutions to tackle real-world national problems.",
-      image: "/photos/3.jpg",
-      fallbackGrad: "from-emerald-900/50 to-zinc-950/80"
-    }
-  ];
-
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
-    }, 6000);
-    return () => clearInterval(timer);
+    if (window.location.hash === '#portal') {
+      document.getElementById('portal')?.focus();
+    }
+    if (window.location.hash === '#register') {
+      setActiveTab('register');
+      const frame = requestAnimationFrame(() => {
+        const tab = document.getElementById('join-club');
+        tab?.focus({ preventScroll: true });
+        tab?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
   }, []);
 
   // Redirect if already logged in
@@ -539,7 +508,8 @@ export default function Home() {
       } else {
         router.push('/dashboard');
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
@@ -570,11 +540,11 @@ export default function Home() {
     setLoading(true);
 
     try {
-      const { confirm_password: _, ...payload } = registerForm;
+      const { full_name, college_email, roll_number, phone_number, branch, password } = registerForm;
       const data = await apiRequest('/api/auth/signup', {
         method: 'POST',
         body: JSON.stringify({
-          ...payload,
+          full_name, college_email, roll_number, phone_number, branch, password,
           year: parseInt(registerForm.year, 10),
         }),
       });
@@ -585,7 +555,8 @@ export default function Home() {
       setTimeout(() => {
         router.push('/dashboard');
       }, 1500);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setError(err.message || 'Signup failed. Please try again.');
     } finally {
       setLoading(false);
@@ -593,205 +564,51 @@ export default function Home() {
   };
 
   const scrollToAuth = () => {
-    authSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const tab = document.getElementById(activeTab === 'login' ? 'portal' : 'join-club');
+    tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: 'start' });
   };
 
   return (
-    <div className="flex flex-col bg-black text-white relative overflow-hidden min-h-screen pt-16">
+    <div className="club-home flex flex-col relative min-h-screen">
       
-      {/* =================== PREMIUM NAVBAR =================== */}
-      <header className="fixed top-0 left-0 w-full z-50 transition-all duration-500"
-        style={{background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(24px)', borderBottom: '1px solid rgba(212,175,55,0.08)'}}>
-        
-        {/* Ultra-thin gold accent line at very top */}
-        <div className="h-px w-full" style={{background: 'linear-gradient(90deg, transparent 0%, #d4af37 30%, #f6e05e 50%, #d4af37 70%, transparent 100%)', opacity: 0.6}}></div>
+      <ClubIntro enter={scrollToAuth} />
+      {/* 4. CLUB STATS PILLARS */}
+      <section className="club-totals">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
 
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-6 lg:px-12">
-          
-          {/* Logo */}
-          <div className="flex items-center gap-3.5 cursor-pointer group" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <div className="relative h-10 w-10 overflow-hidden rounded-full flex-shrink-0"
-              style={{border: '1.5px solid rgba(212,175,55,0.5)', boxShadow: '0 0 12px rgba(212,175,55,0.15)'}}>
-              <img 
-                src="/club_logo.jpg" 
-                alt="Chakravyuha Logo" 
-                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
             </div>
-            <div className="flex flex-col text-left">
-              <span className="text-sm font-black tracking-[0.15em] uppercase" style={{background: 'linear-gradient(135deg, #d4af37, #f6e05e, #d4af37)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', fontFamily: 'Georgia, serif'}}>CHAKRAVYUHA</span>
-              <span className="text-[9px] tracking-[0.25em] text-[#c5a059]/60 uppercase font-medium">Amrita · Amaravati</span>
+
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">5,000+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Problems Solved</span>
             </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">10+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Hackathons Won</span>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">30+</span>
+              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Rankings Placed</span>
+            </div>
+
           </div>
-
-          {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-10">
-            {[
-              { label: 'Impact & Growth', id: 'impact-section' },
-              { label: 'Our Team', id: 'team-section' },
-              { label: 'Campus Guide', id: 'campus-guide-section' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })}
-                className="relative text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400 hover:text-white transition-colors duration-300 group py-1"
-              >
-                {item.label}
-                <span className="absolute bottom-0 left-0 w-0 h-px group-hover:w-full transition-all duration-400" style={{background: 'linear-gradient(90deg, #d4af37, #f6e05e)'}}></span>
-              </button>
-            ))}
-            
-            <button 
-              onClick={scrollToAuth}
-              className="relative text-[11px] font-black uppercase tracking-[0.18em] text-black px-5 py-2.5 rounded-lg overflow-hidden transition-all duration-300 hover:scale-105"
-              style={{background: 'linear-gradient(135deg, #d4af37 0%, #f6e05e 50%, #8c7030 100%)', boxShadow: '0 4px 20px rgba(212,175,55,0.25)'}}
-            >
-              <span className="relative z-10">Login / Register</span>
-            </button>
-          </nav>
-
-          {/* Mobile */}
-          <div className="md:hidden flex items-center gap-3">
-            <button
-              onClick={scrollToAuth}
-              className="text-[10px] font-black uppercase tracking-wider text-black px-3 py-2 rounded-lg"
-              style={{background: 'linear-gradient(135deg, #d4af37, #8c7030)'}}
-            >
-              Login
-            </button>
-            <button 
-              onClick={() => {
-                const target = document.getElementById('mobile-nav');
-                if (target) target.classList.toggle('hidden');
-              }}
-              className="p-2 text-zinc-400 hover:text-[#d4af37] transition-colors"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-          </div>
-
-        </div>
-
-        {/* Mobile Nav dropdown */}
-        <div id="mobile-nav" className="hidden py-4 px-6 space-y-4"
-          style={{background: 'rgba(0,0,0,0.95)', borderTop: '1px solid rgba(212,175,55,0.1)'}}>
-
-          <button 
-            onClick={() => {
-              document.getElementById('impact-section')?.scrollIntoView({ behavior: 'smooth' });
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#d4af37] py-2 transition-colors"
-          >
-            Impact & Growth
-          </button>
-          <button 
-            onClick={() => {
-              document.getElementById('team-section')?.scrollIntoView({ behavior: 'smooth' });
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#d4af37] py-2 transition-colors"
-          >
-            Our Team
-          </button>
-          <button 
-            onClick={() => {
-              document.getElementById('campus-guide-section')?.scrollIntoView({ behavior: 'smooth' });
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#d4af37] py-2 transition-colors"
-          >
-            Campus Guide
-          </button>
-          <button 
-            onClick={() => {
-              scrollToAuth();
-              document.getElementById('mobile-nav')?.classList.add('hidden');
-            }}
-            className="block w-full text-left text-xs font-bold uppercase tracking-wider py-2 transition-colors"
-            style={{color: '#d4af37'}}
-          >
-            Login / Register →
-          </button>
-        </div>
-      </header>
-
-
-
-      {/* Background radial glows */}
-      <div className="absolute top-0 left-1/4 -translate-x-1/2 w-[600px] h-[600px] bg-amber-500/5 rounded-full blur-[140px] pointer-events-none"></div>
-      <div className="absolute top-1/2 right-0 w-[500px] h-[500px] bg-purple-900/10 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-0 left-1/3 w-[450px] h-[450px] bg-amber-500/5 rounded-full blur-[100px] pointer-events-none"></div>
-
-      {/* 1. HERO SECTION */}
-      <section className="relative min-h-[90vh] flex flex-col items-center justify-center text-center px-4 py-20 overflow-hidden">
-        
-        {/* Background Video */}
-        <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
-          <video 
-            ref={videoRef}
-            autoPlay 
-            loop 
-            muted
-            playsInline 
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 min-w-full min-h-full object-cover opacity-100"
-          >
-            <source src="/intro_reveal.mp4" type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black"></div>
-        </div>
-
-        <div className="max-w-3xl mx-auto space-y-6 sm:space-y-8 select-none relative z-10 bg-black/40 backdrop-blur-md border border-[#8c7030]/25 p-5 sm:p-8 md:p-12 rounded-2xl sm:rounded-3xl shadow-2xl shadow-black/90 w-full">
-          
-          <div className="mx-auto flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-[#d4af37]/80 bg-zinc-950 shadow-lg gold-border-glow">
-            <Shield className="h-8 w-8 sm:h-9 sm:w-9 text-[#d4af37]" />
-          </div>
-
-          <div className="space-y-4">
-            <h1 className="text-3xl xs:text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-wider font-serif text-gold-gradient py-1 sm:py-2 drop-shadow-[0_4px_16px_rgba(212,175,55,0.45)]">
-              CHAKRAVYUHA
-            </h1>
-            <p className="text-xs sm:text-sm md:text-base font-black tracking-widest text-[#d4af37] uppercase max-w-xl mx-auto border-y border-[#8c7030]/20 py-2.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-              Official Coding & DSA Club of Amrita
-            </p>
-          </div>
-
-          <p className="text-xs sm:text-sm md:text-base text-zinc-200 max-w-2xl mx-auto font-normal leading-relaxed drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-            We are the vanguard of competitive programmers, algorithmic thinkers, and software engineers. Join our ranks to conquer weekly challenges, construct production systems, and launch into national hackathons.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center pt-2 sm:pt-4 relative z-20 w-full">
-            <button
-              onClick={scrollToAuth}
-              className="w-full sm:w-auto px-6 sm:px-8 py-3 rounded-lg border border-[#d4af37] bg-gradient-to-r from-[#d4af37] to-[#8c7030] text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider hover:from-[#f6e05e] hover:to-[#d4af37] transition-all shadow-xl shadow-amber-500/5"
-            >
-              Enter Club Portal
-            </button>
-            <button
-              onClick={() => {
-                document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="w-full sm:w-auto px-6 sm:px-8 py-3 rounded-lg border border-zinc-800 bg-zinc-900/60 hover:bg-zinc-800 hover:text-white text-zinc-300 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all"
-            >
-              Learn More
-            </button>
-          </div>
-        </div>
-
-        {/* Scroll Indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce cursor-pointer flex flex-col items-center gap-1.5 text-zinc-500" onClick={() => {
-          document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' });
-        }}>
-          <span className="text-[10px] uppercase font-bold tracking-widest">Scroll Down</span>
-          <ArrowDown className="h-4 w-4 text-[#d4af37]" />
         </div>
       </section>
+
+
 
       {/* 2. ABOUT THE CLUB SECTION */}
       <section id="about-section" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center">
           
-          <div className="lg:col-span-6 space-y-6 reveal-skew-up">
+          <div className="lg:col-span-6 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/40 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
               <Code className="h-3.5 w-3.5" /> Who We Are
             </div>
@@ -799,7 +616,7 @@ export default function Home() {
               Shaping the Next Generation of <span className="text-gold-gradient glow-text-gold">Tech Leaders</span>
             </h2>
             <p className="text-base text-zinc-200 font-normal leading-relaxed">
-              Chakravyuha is Amrita's premier technical hub for coders. We provide a structured environment to cultivate coding standards, algorithmic problem-solving capabilities, and software design skills.
+              Chakravyuha is Amrita&apos;s premier technical hub for coders. We provide a structured environment to cultivate coding standards, algorithmic problem-solving capabilities, and software design skills.
             </p>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
@@ -808,7 +625,7 @@ export default function Home() {
                   <Terminal className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-white text-sm">DSA Challenges</h4>
+                  <p className="font-extrabold text-white text-sm">DSA Challenges</p>
                   <p className="text-xs text-zinc-300 mt-1 font-light leading-relaxed">Topic-wise daily sheets curated for beginners and experts.</p>
                 </div>
               </div>
@@ -818,7 +635,7 @@ export default function Home() {
                   <Cpu className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-white text-sm">Hackathon Mentorship</h4>
+                  <p className="font-extrabold text-white text-sm">Hackathon Mentorship</p>
                   <p className="text-xs text-zinc-300 mt-1 font-light leading-relaxed">Preparation blueprints and mentorship for SIH 2026.</p>
                 </div>
               </div>
@@ -826,16 +643,16 @@ export default function Home() {
           </div>
 
           {/* Featured Visual Frame */}
-          <div className="lg:col-span-6 space-y-4 select-none reveal-scale-up">
+          <div className="lg:col-span-6 space-y-4 select-none">
             <div className="relative rounded-2xl border border-zinc-800 bg-zinc-950/40 backdrop-blur-md overflow-hidden aspect-[16/10] shadow-2xl group p-3 slashed-clip gradient-border-animated">
               <div className="w-full h-full relative rounded-xl overflow-hidden border border-zinc-900 bg-zinc-950">
-                <img 
-                  src="/DSC01551.JPG" 
+                <Image fill sizes="(max-width: 768px) 100vw, 600px"
+                  src="/DSC01551.JPG"
                   alt="Chakravyuha Featured Visual"
                   className="w-full h-full object-cover opacity-60 group-hover:opacity-85 transition-all duration-700 group-hover:scale-103"
                 />
                 <div className="absolute inset-0 bg-gradient-to-br from-[#d4af37]/15 to-zinc-955/90 mix-blend-multiply"></div>
-                <div className="absolute bottom-6 left-6 right-6 space-y-1.5">
+                <div className="photo-overlay absolute bottom-6 left-6 right-6 space-y-1.5">
                   <span className="text-[9px] uppercase font-black text-[#d4af37] tracking-widest bg-[#d4af37]/10 px-2 py-0.5 rounded border border-[#d4af37]/20">Featured Arena</span>
                   <h3 className="text-xl font-bold tracking-wide font-serif text-[#d4af37]">
                     The Amrita Vanguard
@@ -852,8 +669,8 @@ export default function Home() {
       </section>
 
       {/* 3. SHOWCASE GALLERY SECTION */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3 reveal-skew-up">
+      <section id="gallery" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative ">
+        <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
             <Trophy className="h-3.5 w-3.5" /> Club Showcase
           </div>
@@ -865,76 +682,22 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
-          
-          {/* Photo 1 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC01551.JPG" 
-                alt="Chakravyuha coding lab session" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-[#d4af37] tracking-widest bg-[#d4af37]/15 px-2 py-0.5 rounded border border-[#d4af37]/30">Competitive Coding</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">High-Octane Coding Wars</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">Students testing their algorithms in local club battlegrounds and mock runs.</p>
-              </div>
+        <div className="gallery-spread">
+          <figure>
+            <Image key={slide.src} fill sizes="(max-width: 800px) 100vw, 850px" src={slide.src} alt={slide.title} />
+          </figure>
+          <div>
+            <div className="photo-caption" aria-live="polite">
+              <small>0{photo + 1} / 04</small>
+              <h3>{slide.title}</h3>
+              <p>{slide.description}</p>
             </div>
+            {gallery.map((item, index) => (
+              <button key={item.src} aria-pressed={photo === index} onClick={() => setPhoto(index)}>
+                <span>0{index + 1}</span>{item.category}<ArrowRight size={18}/>
+              </button>
+            ))}
           </div>
-
-          {/* Photo 2 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-100 slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC01678.JPG" 
-                alt="Chakravyuha Founders" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-[#d4af37] tracking-widest bg-[#d4af37]/15 px-2 py-0.5 rounded border border-[#d4af37]/30">Founders</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">Chakravyuha Founders</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">The builders who laid down the initial blueprints of algorithmic and coding mentorship at Amrita.</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Photo 3 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-200 slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC07025.JPG" 
-                alt="Hackathon team whiteboarding" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-purple-400 tracking-widest bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">Brainstorming</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">Hackathon Warfare Room</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">Cross-functional teams designing blueprints to solve national challenges for SIH.</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Photo 4 */}
-          <div className="group relative overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-xl reveal-scale-up delay-300 slashed-clip gradient-border-animated">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-zinc-900 bg-zinc-950">
-              <img 
-                src="/DSC07187.JPG.jpeg" 
-                alt="Award ceremonies" 
-                className="w-full h-full object-cover image-glow-hover opacity-70 group-hover:opacity-100 transition-all duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent"></div>
-              <div className="absolute bottom-6 left-6 right-6 space-y-2">
-                <span className="text-[9px] uppercase font-black text-emerald-400 tracking-widest bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Core Team</span>
-                <h3 className="text-lg font-bold text-white font-serif tracking-wide">Chakravyuha Core Team</h3>
-                <p className="text-xs text-zinc-200 font-normal leading-relaxed">The elite squad coordinating sheets, contests, and hackathons for all club members.</p>
-              </div>
-            </div>
-          </div>
-
         </div>
       </section>
 
@@ -942,13 +705,13 @@ export default function Home() {
       <section id="impact-section" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-20 space-y-4 reveal-skew-up">
+        <div className="text-center max-w-3xl mx-auto mb-20 space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#8c7030]/40 bg-zinc-950/90 text-[10px] font-black text-[#d4af37] uppercase tracking-[0.2em] shadow-lg">
             <TrendingUp className="h-3.5 w-3.5 text-[#d4af37]" /> Exponential Growth & Impact
           </div>
           <h2 className="text-4xl sm:text-5xl md:text-6xl font-black font-serif text-white tracking-tight leading-tight">
             How We Revolutionized <br />
-            <span className="text-gold-gradient glow-text-gold">Amrita's Tech Ecosystem</span>
+            <span className="text-gold-gradient glow-text-gold">Amrita&apos;s Tech Ecosystem</span>
           </h2>
           <p className="text-sm sm:text-base text-zinc-300 font-normal leading-relaxed max-w-2xl mx-auto">
             From isolated coders working in silence to a high-octane national powerhouse of hackathon champions, daily problem solvers, and peer mentors.
@@ -956,9 +719,9 @@ export default function Home() {
         </div>
 
         {/* 1. KEY METRICS & MILESTONE CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">
+        <div className="impact-index">
           
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4 text-[#d4af37] group-hover:scale-110 transition-transform">
               <Trophy className="h-6 w-6" />
             </div>
@@ -966,11 +729,11 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">12x</span>
               <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Surge</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">Hackathon Participation</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">Hackathon Participation</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">From 5 scattered entries to 65+ registered squads in SIH & national hackathons.</p>
           </div>
 
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up delay-100 hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mb-4 text-blue-400 group-hover:scale-110 transition-transform">
               <Users className="h-6 w-6" />
             </div>
@@ -978,11 +741,11 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">350+</span>
               <span className="text-xs font-bold text-blue-400 uppercase tracking-wider">Warriors</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">Daily Active Coders</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">Daily Active Coders</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Active student community solving YUKTI DSA sheets with live leaderboard tracking.</p>
           </div>
 
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up delay-200 hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-4 text-emerald-400 group-hover:scale-110 transition-transform">
               <Terminal className="h-6 w-6" />
             </div>
@@ -990,11 +753,11 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">45k+</span>
               <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Submissions</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">DSA Problems Solved</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">DSA Problems Solved</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Algorithmic submissions logged across LeetCode, CodeChef, and platform sheets.</p>
           </div>
 
-          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 reveal-scale-up delay-300 hover:-translate-y-1 shadow-xl">
+          <div className="relative group p-6 rounded-2xl border border-zinc-800 bg-zinc-950/60 backdrop-blur-md hover:border-[#d4af37]/50 transition-all duration-500 hover:-translate-y-1 shadow-xl">
             <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-4 text-purple-400 group-hover:scale-110 transition-transform">
               <Award className="h-6 w-6" />
             </div>
@@ -1002,14 +765,14 @@ export default function Home() {
               <span className="text-4xl font-black font-serif text-white tracking-tight">18+</span>
               <span className="text-xs font-bold text-purple-400 uppercase tracking-wider">Finalists</span>
             </div>
-            <h4 className="text-sm font-bold text-zinc-200 mb-1">National Finalist Teams</h4>
+            <p className="text-sm font-bold text-zinc-200 mb-1">National Finalist Teams</p>
             <p className="text-xs text-zinc-400 font-light leading-relaxed">Teams selected for national stages in SIH and inter-collegiate hackathons.</p>
           </div>
 
         </div>
 
         {/* 2. INTERACTIVE HACKATHON PARTICIPATION GRAPH */}
-        <div className="mb-24 rounded-3xl border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden reveal-scale-up">
+        <div className="mb-24 rounded-lg border border-zinc-800 bg-zinc-950/80 backdrop-blur-xl p-6 sm:p-10 shadow-2xl relative overflow-hidden">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 border-b border-zinc-800/80 pb-6">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-1">
@@ -1023,7 +786,7 @@ export default function Home() {
           </div>
 
           {/* SVG Vector Chart */}
-          <div className="relative w-full overflow-x-auto">
+          <div tabIndex={0} className="relative w-full overflow-x-auto">
             <div className="min-w-[650px]">
               <svg viewBox="0 0 800 240" className="w-full h-auto overflow-visible select-none">
                 <defs>
@@ -1040,15 +803,15 @@ export default function Home() {
                 </defs>
 
                 {/* Horizontal Grid lines */}
-                <line x1="40" y1="40" x2="760" y2="40" stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
-                <line x1="40" y1="100" x2="760" y2="100" stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
-                <line x1="40" y1="160" x2="760" y2="160" stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
+                <line x1="40" y1="40" x2="760" y2="40" stroke="var(--rule)" strokeDasharray="4 4" />
+                <line x1="40" y1="100" x2="760" y2="100" stroke="var(--rule)" strokeDasharray="4 4" />
+                <line x1="40" y1="160" x2="760" y2="160" stroke="var(--rule)" strokeDasharray="4 4" />
 
                 {/* Y-Axis Labels */}
-                <text x="30" y="44" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">450+</text>
-                <text x="30" y="104" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">180</text>
-                <text x="30" y="164" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">48</text>
-                <text x="30" y="214" fill="#71717a" fontSize="10" textAnchor="end" fontFamily="monospace">12</text>
+                <text x="30" y="44" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">450+</text>
+                <text x="30" y="104" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">180</text>
+                <text x="30" y="164" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">48</text>
+                <text x="30" y="214" fill="var(--muted-ink)" fontSize="10" textAnchor="end" fontFamily="monospace">12</text>
 
                 {/* Area Fill Under Curve */}
                 <path
@@ -1075,7 +838,13 @@ export default function Home() {
                   const item = graphMilestones[node.idx];
                   const isSelected = selectedGraphEra === node.idx;
                   return (
-                    <g key={node.idx} className="cursor-pointer group" onClick={() => setSelectedGraphEra(node.idx)}>
+                    <g role="button" tabIndex={0} aria-pressed={selectedGraphEra === node.idx}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedGraphEra(node.idx);
+                        }
+                      }} key={node.idx} className="cursor-pointer group" onClick={() => setSelectedGraphEra(node.idx)}>
                       {isSelected && (
                         <circle cx={node.x} cy={node.y} r="14" fill="none" stroke={item.color} strokeWidth="2" className="animate-ping opacity-75" />
                       )}
@@ -1083,15 +852,15 @@ export default function Home() {
                         cx={node.x}
                         cy={node.y}
                         r={isSelected ? "9" : "7"}
-                        fill="#0b0b0c"
+                        fill="var(--panel)"
                         stroke={item.color}
                         strokeWidth="3"
                         className="transition-all duration-300 group-hover:scale-125"
                       />
-                      <text x={node.x} y={node.y - 16} fill={isSelected ? "#ffffff" : "#a1a1aa"} fontSize="11" fontWeight="bold" textAnchor="middle">
+                      <text x={node.x} y={node.y - 16} fill={isSelected ? "var(--ink)" : "var(--muted-ink)"} fontSize="11" fontWeight="bold" textAnchor="middle">
                         {item.participants} Warriors
                       </text>
-                      <text x={node.x} y="230" fill={isSelected ? "#d4af37" : "#71717a"} fontSize="10" fontWeight="bold" textAnchor="middle">
+                      <text x={node.x} y="230" fill={isSelected ? "var(--gold)" : "var(--muted-ink)"} fontSize="10" fontWeight="bold" textAnchor="middle">
                         {item.year}
                       </text>
                     </g>
@@ -1106,9 +875,9 @@ export default function Home() {
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-3">
                 <span className="w-3 h-3 rounded-full" style={{ background: graphMilestones[selectedGraphEra].color }}></span>
-                <h4 className="text-lg font-bold text-white font-serif">{graphMilestones[selectedGraphEra].era}</h4>
+                <p className="text-lg font-bold text-white font-serif">{graphMilestones[selectedGraphEra].era}</p>
                 <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border"
-                  style={{ color: graphMilestones[selectedGraphEra].color, borderColor: `${graphMilestones[selectedGraphEra].color}40`, backgroundColor: `${graphMilestones[selectedGraphEra].color}15` }}>
+                  style={{ color: 'var(--ink)', borderColor: `${graphMilestones[selectedGraphEra].color}40`, backgroundColor: `${graphMilestones[selectedGraphEra].color}15` }}>
                   {graphMilestones[selectedGraphEra].tag}
                 </span>
               </div>
@@ -1130,7 +899,7 @@ export default function Home() {
         </div>
 
         {/* 3. BEFORE vs AFTER CHAKRAVYUHA COMPARISON */}
-        <div className="mb-24 reveal-skew-up">
+        <div className="mb-24">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-2">
               <Sparkles className="h-4 w-4" /> The Paradigm Shift
@@ -1142,7 +911,7 @@ export default function Home() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
             {/* BEFORE CARD */}
-            <div className="p-8 rounded-3xl border border-red-950/60 bg-zinc-950/90 relative overflow-hidden shadow-xl group">
+            <div className="p-8 rounded-lg border border-red-950/60 bg-zinc-950/90 relative overflow-hidden shadow-xl group">
               <div className="absolute top-0 right-0 w-32 h-32 bg-red-900/10 rounded-full blur-3xl pointer-events-none"></div>
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-red-950/60">
                 <div className="flex items-center gap-2.5">
@@ -1151,7 +920,7 @@ export default function Home() {
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-red-500">The Past Era</span>
-                    <h4 className="text-lg font-bold text-white font-serif">Before Chakravyuha</h4>
+                    <p className="text-lg font-bold text-white font-serif">Before Chakravyuha</p>
                   </div>
                 </div>
                 <span className="text-xs font-mono text-zinc-500">Pre-2024</span>
@@ -1169,7 +938,7 @@ export default function Home() {
                       <span className="text-xs">✕</span>
                     </div>
                     <div>
-                      <h5 className="text-sm font-bold text-zinc-200">{item.title}</h5>
+                      <p className="text-sm font-bold text-zinc-200">{item.title}</p>
                       <p className="text-xs text-zinc-400 font-light mt-0.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </li>
@@ -1178,7 +947,7 @@ export default function Home() {
             </div>
 
             {/* AFTER CARD */}
-            <div className="p-8 rounded-3xl border border-[#d4af37]/40 bg-zinc-950/90 relative overflow-hidden shadow-2xl group shadow-[#d4af37]/5">
+            <div className="p-8 rounded-lg border border-[#d4af37]/40 bg-zinc-950/90 relative overflow-hidden shadow-2xl group shadow-[#d4af37]/5">
               <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#d4af37]/20">
                 <div className="flex items-center gap-2.5">
@@ -1187,7 +956,7 @@ export default function Home() {
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">The Golden Era</span>
-                    <h4 className="text-lg font-bold text-white font-serif">After Chakravyuha</h4>
+                    <p className="text-lg font-bold text-white font-serif">After Chakravyuha</p>
                   </div>
                 </div>
                 <span className="text-xs font-mono text-[#d4af37] font-bold">Present Era</span>
@@ -1205,7 +974,7 @@ export default function Home() {
                       <span className="text-xs">✓</span>
                     </div>
                     <div>
-                      <h5 className="text-sm font-bold text-white">{item.title}</h5>
+                      <p className="text-sm font-bold text-white">{item.title}</p>
                       <p className="text-xs text-zinc-300 font-light mt-0.5 leading-relaxed">{item.desc}</p>
                     </div>
                   </li>
@@ -1217,7 +986,7 @@ export default function Home() {
         </div>
 
         {/* 4. STUDENT FEEDBACK & LOVE (HORIZONTAL SCROLL REVEAL CAROUSEL) */}
-        <div className="reveal-skew-up">
+        <div className="">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#d4af37] mb-2">
@@ -1247,14 +1016,14 @@ export default function Home() {
 
           {/* Horizontal Scroll Track */}
           <div
-            ref={testimonialScrollRef}
+            tabIndex={0} ref={testimonialScrollRef}
             className="flex gap-6 overflow-x-auto pb-8 scrollbar-none snap-x snap-mandatory select-none"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {studentTestimonials.map((t, i) => (
               <div
                 key={i}
-                className="w-[320px] sm:w-[380px] flex-shrink-0 snap-start p-7 rounded-3xl border border-zinc-800 bg-zinc-950/70 backdrop-blur-xl hover:border-[#d4af37]/40 transition-all duration-500 flex flex-col justify-between shadow-xl hover:-translate-y-1 group"
+                className="w-[320px] sm:w-[380px] flex-shrink-0 snap-start p-7 rounded-lg border border-zinc-800 bg-zinc-950/70 backdrop-blur-xl hover:border-[#d4af37]/40 transition-all duration-500 flex flex-col justify-between shadow-xl hover:-translate-y-1 group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
@@ -1266,7 +1035,7 @@ export default function Home() {
                     </span>
                   </div>
                   <p className="text-sm text-zinc-200 font-light leading-relaxed mb-6 italic">
-                    "{t.quote}"
+                    &quot;{t.quote}&quot;
                   </p>
                 </div>
 
@@ -1275,7 +1044,7 @@ export default function Home() {
                     <User className="h-4 w-4" />
                   </div>
                   <div>
-                    <h5 className="text-sm font-bold text-white group-hover:text-[#d4af37] transition-colors">{t.name}</h5>
+                    <p className="text-sm font-bold text-white group-hover:text-[#d4af37] transition-colors">{t.name}</p>
                     <p className="text-xs text-zinc-400 font-light">{t.role}</p>
                   </div>
                 </div>
@@ -1287,243 +1056,43 @@ export default function Home() {
       </section>
 
       {/* =================== TEAM SECTION =================== */}
-      <section id="team-section" className="relative z-10 overflow-hidden"
-        style={{background: 'linear-gradient(180deg, #050505 0%, #080600 50%, #050505 100%)'}}>
-        
-        {/* Cyber grid background */}
-        <div className="absolute inset-0 opacity-[0.025] pointer-events-none" style={{
-          backgroundImage: `linear-gradient(rgba(212,175,55,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(212,175,55,0.6) 1px, transparent 1px)`,
-          backgroundSize: '60px 60px'
-        }}></div>
-        
-        {/* Ambient glow orbs */}
-        <div className="absolute top-0 left-1/4 w-[600px] h-[400px] pointer-events-none opacity-[0.03]"
-          style={{background: 'radial-gradient(ellipse, #d4af37, transparent 70%)', filter: 'blur(80px)'}}></div>
-        <div className="absolute bottom-0 right-1/4 w-[500px] h-[300px] pointer-events-none opacity-[0.03]"
-          style={{background: 'radial-gradient(ellipse, #d4af37, transparent 70%)', filter: 'blur(60px)'}}></div>
-
-        <div className="max-w-[1500px] mx-auto px-6 lg:px-16 py-28">
-
-          {/* HEADER */}
-          <div className="mb-20 reveal-skew-up">
-            <div className="flex items-center gap-4 mb-6">
-              <div className="h-px flex-1 max-w-[80px]" style={{background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.5))'}}></div>
-              <span className="text-[10px] uppercase tracking-[0.5em] font-black" style={{color: 'rgba(212,175,55,0.6)'}}>CHAKRAVYUHA · PERSONNEL DATABASE</span>
-              <div className="h-px flex-1" style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.5), transparent)'}}></div>
-            </div>
-            <h2 className="text-6xl md:text-8xl lg:text-[9rem] font-black leading-none tracking-tight mb-4" style={{
-              fontFamily: 'Georgia, serif',
-              background: 'linear-gradient(135deg, #ffffff 0%, #d4af37 40%, #8c7030 70%, #d4af37 100%)',
-              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-              letterSpacing: '-0.03em'
-            }}>
-              THE PANTHEON
-            </h2>
-            <p className="text-zinc-500 text-base max-w-lg font-light tracking-wide mt-4" style={{letterSpacing: '0.05em'}}>
-              Authorized Personnel Only — Chakravyuha Command Structure
-            </p>
+      <section id="team-section" className="roster">
+        <div>
+          <div className="chapter">Chakravyuha · Personnel Database</div>
+          <h2>The <em>Pantheon</em></h2>
+          <p>Authorized Personnel Only — Chakravyuha Command Structure</p>
+          <div className="departments" aria-label="Division select" role="group">
+            {departments.map(({id, label}) => (
+              <button key={id} aria-pressed={selectedDept === id} onClick={() => setSelectedDept(id)}>
+                {label} <sup>{teamMembers.filter(m => m.dept === id).length}</sup>
+              </button>
+            ))}
           </div>
-
-          {/* MAIN LAYOUT */}
-          <div className="flex flex-col lg:flex-row gap-12 items-start">
-
-            {/* LEFT: Sidebar */}
-            <div className="lg:w-64 flex-shrink-0">
-              <div className="lg:sticky lg:top-24 overflow-hidden" style={{
-                background: 'rgba(10,8,0,0.8)',
-                border: '1px solid rgba(212,175,55,0.08)',
-                backdropFilter: 'blur(30px)',
-                clipPath: 'polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px))'
-              }}>
-                {/* Sidebar header */}
-                <div className="px-5 py-4 flex items-center gap-2" style={{borderBottom: '1px solid rgba(212,175,55,0.06)'}}>
-                  <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{background: '#d4af37', boxShadow: '0 0 6px #d4af37'}}></div>
-                  <p className="text-[9px] uppercase tracking-[0.4em] font-black" style={{color: 'rgba(212,175,55,0.5)'}}>DIVISION SELECT</p>
-                </div>
-                {[
-                  { id: 'founders', label: 'Founders & Co-Founders', count: 7 },
-                  { id: 'core', label: 'Core Secretariat', count: 3 },
-                  { id: 'tech', label: 'Tech Leads', count: 5 },
-                  { id: 'design', label: 'Design Leads', count: 4 },
-                  { id: 'events', label: 'Events & PR Leads', count: 7 },
-                  { id: 'content', label: 'Content Leads', count: 2 },
-                  { id: 'community', label: 'Community Leads', count: 2 },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setSelectedDept(tab.id as any)}
-                    className="w-full flex items-center gap-3 px-5 py-4 text-left transition-all duration-300 relative group"
-                    style={{
-                      borderBottom: '1px solid rgba(212,175,55,0.04)',
-                      borderLeft: selectedDept === tab.id ? '2px solid #d4af37' : '2px solid transparent',
-                      background: selectedDept === tab.id ? 'linear-gradient(90deg, rgba(212,175,55,0.07), transparent)' : 'transparent'
-                    }}
-                  >
-                    {/* Active scan line */}
-                    {selectedDept === tab.id && (
-                      <div className="absolute inset-0 pointer-events-none opacity-30"
-                        style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.1), transparent 60%)'}}></div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className={`font-bold text-xs uppercase tracking-wider truncate transition-colors ${selectedDept === tab.id ? 'text-[#d4af37]' : 'text-zinc-600 group-hover:text-zinc-300'}`}
-                        style={{letterSpacing: '0.12em'}}>
-                        {tab.label}
-                      </p>
-                    </div>
-                    <span className="text-[9px] font-black flex-shrink-0"
-                      style={{color: selectedDept === tab.id ? 'rgba(212,175,55,0.7)' : 'rgba(255,255,255,0.1)'}}>
-                      {String(tab.count).padStart(2, '0')}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* RIGHT: Cards */}
-            <div className="flex-1 min-w-0">
-              {/* Section title */}
-              <div className="mb-10 dept-slide-in" key={selectedDept}>
-                <div className="flex items-center gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-[9px] uppercase tracking-[0.5em] font-black mb-1" style={{color: 'rgba(212,175,55,0.4)'}}>
-                      DIVISION
-                    </span>
-                    <h3 className="text-3xl font-black text-white uppercase" style={{fontFamily: 'Georgia, serif', letterSpacing: '0.05em'}}>
-                      {selectedDept === 'founders' ? 'Founders & Co-Founders' :
-                       selectedDept === 'core' ? 'Core Secretariat' :
-                       selectedDept === 'tech' ? 'Tech Leads' :
-                       selectedDept === 'design' ? 'Design Leads' :
-                       selectedDept === 'events' ? 'Events & PR Leads' :
-                       selectedDept === 'content' ? 'Content Leads' : 'Community Leads'}
-                    </h3>
-                  </div>
-                  <div className="flex-1 h-px" style={{background: 'linear-gradient(90deg, rgba(212,175,55,0.3), transparent)'}}></div>
-                </div>
-              </div>
-
-              {/* Member Cards — Futuristic Portrait Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-                {teamMembers
-                  .filter((m) => m.dept === selectedDept)
-                  .map((member, idx) => (
-                    <div
-                      key={`${selectedDept}-${idx}`}
-                      onClick={() => setSelectedMember(member)}
-                      className="group relative cursor-pointer overflow-hidden"
-                      style={{
-                        aspectRatio: (selectedDept === 'founders' || selectedDept === 'core') ? '1/1' : '4/5',
-                        background: '#0a0800',
-                        transition: 'all 0.5s cubic-bezier(0.23, 1, 0.32, 1)',
-                        clipPath: 'polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px))',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'translateY(-10px) scale(1.03)';
-                        e.currentTarget.style.boxShadow = '0 40px 80px rgba(0,0,0,0.8), 0 0 0 1px rgba(212,175,55,0.4), 0 0 30px rgba(212,175,55,0.06)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'translateY(0px) scale(1)';
-                        e.currentTarget.style.boxShadow = '0 0 0 1px rgba(212,175,55,0.08)';
-                      }}
-                    >
-                      {/* Outer border via box-shadow on rest */}
-                      <div className="absolute inset-0" style={{boxShadow: 'inset 0 0 0 1px rgba(212,175,55,0.08)'}}></div>
-
-                      {/* Photo - Centered to match exact aspect ratio */}
-                      <img
-                        src={member.img}
-                        alt={member.name}
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        style={{objectPosition: 'center center'}}
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          const p = e.currentTarget.parentElement!;
-                          p.style.background = 'linear-gradient(160deg, #1a1200 0%, #0a0800 100%)';
-                        }}
-                      />
-
-                      {/* Bottom gradient for text readability */}
-                      <div className="absolute inset-0" style={{
-                        background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.05) 50%, rgba(0,0,0,0.7) 75%, rgba(0,0,0,0.95) 100%)'
-                      }}></div>
-
-
-                      {/* Scan line effect */}
-                      <div className="absolute inset-0 opacity-[0.04] pointer-events-none group-hover:opacity-[0.07] transition-opacity" style={{
-                        backgroundImage: 'repeating-linear-gradient(0deg, rgba(212,175,55,0.8) 0px, rgba(212,175,55,0.8) 1px, transparent 1px, transparent 3px)',
-                        backgroundSize: '100% 3px'
-                      }}></div>
-
-                      {/* Hover neon border glow */}
-                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
-                        style={{boxShadow: 'inset 0 0 0 1px rgba(212,175,55,0.35), inset 0 0 20px rgba(212,175,55,0.05)'}}></div>
-
-                      {/* Top-right diagonal slash decoration */}
-                      <div className="absolute top-0 right-0 w-8 h-8 opacity-40 group-hover:opacity-80 transition-opacity duration-300"
-                        style={{background: 'linear-gradient(225deg, rgba(212,175,55,0.5) 0%, transparent 60%)'}}></div>
-
-                      {/* Index number — top left */}
-                      <div className="absolute top-3 left-3">
-                        <span className="text-[10px] font-black" style={{
-                          color: 'rgba(212,175,55,0.35)',
-                          fontFamily: 'monospace',
-                          letterSpacing: '0.1em'
-                        }}>{String(idx + 1).padStart(2, '0')}</span>
-                      </div>
-
-                      {/* Bottom info panel */}
-                      <div className="absolute bottom-0 left-0 right-0 p-4">
-                        {/* Role badge — appears on hover */}
-                        <div className="mb-2 overflow-hidden" style={{height: '0', transition: 'height 0.3s ease'}}>
-                          <span className="text-[8px] uppercase tracking-[0.25em] font-black px-2 py-0.5 block w-fit"
-                            style={{
-                              background: 'rgba(212,175,55,0.1)',
-                              border: '1px solid rgba(212,175,55,0.25)',
-                              color: '#d4af37',
-                              clipPath: 'polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 0 100%)'
-                            }}>
-                            {member.dept === 'founders' ? (member.role === 'Founder' ? 'FOUNDER' : 'CO-FOUNDER') : member.role.toUpperCase()}
-                          </span>
-                        </div>
-
-                        <h4 className="text-white font-black text-base leading-tight" style={{
-                          fontFamily: 'Georgia, serif',
-                          textShadow: '0 2px 20px rgba(0,0,0,1)',
-                          letterSpacing: '0.02em'
-                        }}>
-                          {member.name}
-                        </h4>
-
-                        {/* Expandable role text on hover */}
-                        <p className="text-xs font-medium mt-0.5 translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300"
-                          style={{color: 'rgba(212,175,55,0.65)'}}>
-                          {member.role}
-                        </p>
-
-                        {/* CTA line */}
-                        <div className="flex items-center gap-2 mt-3 translate-y-2 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-400">
-                          <div className="h-px w-4" style={{background: '#d4af37'}}></div>
-                          <span className="text-[8px] uppercase tracking-[0.3em] font-black" style={{color: 'rgba(212,175,55,0.5)'}}>VIEW FILE</span>
-                        </div>
-                      </div>
-
-                    </div>
-                  ))}
-              </div>
-            </div>
+          <div className="portraits" key={selectedDept}>
+            {teamMembers.filter(m => m.dept === selectedDept).map(member => (
+              <button key={member.img} onClick={() => setSelectedMember(member)}>
+                <span className="portrait">
+                  <Image fill sizes="(max-width: 700px) 45vw, 280px" src={member.img} alt={member.name} />
+                  <span>View file ↗</span>
+                </span>
+                <strong>{member.name}</strong>
+                <small>{member.role}</small>
+              </button>
+            ))}
           </div>
         </div>
       </section>
 
       {/* =================== MEMBER MODAL =================== */}
       {selectedMember && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
-          style={{background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(20px)'}}
+        <dialog aria-label="Member details" ref={node => { if (node && !node.open) node.showModal(); }} onCancel={() => setSelectedMember(null)}
+          className="w-screen h-[100dvh] max-w-none max-h-none text-white fixed inset-0 z-[100] flex items-center justify-center p-4 modal-backdrop-enter"
+          style={{background: 'var(--scrim)', backdropFilter: 'blur(20px)'}}
           onClick={(e) => { if (e.target === e.currentTarget) setSelectedMember(null); }}
         >
           <div className="modal-enter relative w-full max-w-4xl overflow-hidden"
             style={{
-              background: '#060500',
+              background: 'var(--panel)',
               border: '1px solid rgba(212,175,55,0.15)',
               maxHeight: '92vh',
               overflow: 'auto',
@@ -1538,7 +1107,7 @@ export default function Home() {
 
             {/* Close */}
             <button
-              onClick={() => setSelectedMember(null)}
+              aria-label="Close member details" onClick={() => setSelectedMember(null)}
               className="absolute top-5 right-5 z-20 w-10 h-10 flex items-center justify-center transition-all duration-300 hover:scale-110 group"
               style={{background: 'rgba(212,175,55,0.05)', border: '1px solid rgba(212,175,55,0.15)',
                 clipPath: 'polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px))'}}
@@ -1550,7 +1119,7 @@ export default function Home() {
 
               {/* LEFT: Full photo */}
               <div className="relative overflow-hidden min-h-[320px] md:min-h-0 bg-[#080600] flex items-center justify-center p-3">
-                <img
+                <Image width={520} height={520}
                   src={selectedMember.img}
                   alt={selectedMember.name}
                   className="w-full h-full object-contain max-h-[520px] transition-transform duration-500"
@@ -1563,10 +1132,10 @@ export default function Home() {
                 />
                 {/* Gradient fades for blending */}
                 <div className="absolute inset-0 hidden md:block" style={{
-                  background: 'linear-gradient(90deg, transparent 60%, #060500 100%)'
+                  background: 'linear-gradient(90deg, transparent 60%, var(--panel) 100%)'
                 }}></div>
                 <div className="absolute inset-0 md:hidden" style={{
-                  background: 'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 40%, rgba(6,5,0,1) 95%)'
+                  background: 'linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 40%, var(--panel) 95%)'
                 }}></div>
                 {/* Scan lines */}
                 <div className="absolute inset-0 opacity-[0.05] pointer-events-none" style={{
@@ -1581,7 +1150,7 @@ export default function Home() {
                 {/* Top classification badge */}
                 <div className="flex items-center gap-3 mb-8">
                   <div className="w-2 h-2 rounded-full animate-pulse" style={{background: '#d4af37', boxShadow: '0 0 8px #d4af37'}}></div>
-                  <span className="text-[9px] uppercase tracking-[0.5em] font-black" style={{color: 'rgba(212,175,55,0.5)'}}>
+                  <span className="text-[9px] uppercase tracking-[0.5em] font-black" style={{color: 'var(--gold)'}}>
                     {selectedMember.dept === 'founders' ? 'FOUNDER CIRCLE' : selectedMember.dept === 'core' ? 'CORE SECRETARIAT' : 'DIVISION COMMANDER'}
                   </span>
                 </div>
@@ -1591,12 +1160,11 @@ export default function Home() {
                   fontFamily: 'Georgia, serif',
                   fontSize: 'clamp(2rem, 4vw, 3rem)',
                   letterSpacing: '-0.01em',
-                  background: 'linear-gradient(135deg, #fff 0%, rgba(212,175,55,0.8) 100%)',
-                  WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text'
+                  color: 'var(--ink)'
                 }}>
                   {selectedMember.name}
                 </h2>
-                <p className="text-sm font-semibold uppercase tracking-widest" style={{color: 'rgba(212,175,55,0.6)'}}>
+                <p className="text-sm font-semibold uppercase tracking-widest" style={{color: 'var(--gold)'}}>
                   {selectedMember.role}
                 </p>
 
@@ -1609,7 +1177,7 @@ export default function Home() {
                       clipPath: 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))'
                     }}>
                     <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{background: '#d4af37', boxShadow: '0 0 6px #d4af37'}}></div>
-                    <span className="text-xs font-black uppercase tracking-widest" style={{color: '#d4af37'}}>
+                    <span className="text-xs font-black uppercase tracking-widest" style={{color: 'var(--gold)'}}>
                       {selectedMember.title}
                     </span>
                   </div>
@@ -1632,7 +1200,7 @@ export default function Home() {
                         <div className="w-1 h-1 mt-[5px] rounded-full" style={{background: 'rgba(212,175,55,0.5)'}}></div>
                       </div>
                       <div>
-                        <p className="text-[9px] uppercase tracking-[0.3em] mb-0.5" style={{color: 'rgba(212,175,55,0.35)'}}>
+                        <p className="text-[9px] uppercase tracking-[0.3em] mb-0.5" style={{color: 'var(--gold)'}}>
                           {row.label}
                         </p>
                         <p className="text-sm font-medium text-zinc-200">{row.value}</p>
@@ -1646,7 +1214,7 @@ export default function Home() {
                   onClick={() => setSelectedMember(null)}
                   className="w-full py-4 font-black text-xs uppercase tracking-[0.4em] text-black transition-all duration-300 hover:opacity-90 hover:scale-[1.02]"
                   style={{
-                    background: 'linear-gradient(135deg, #d4af37 0%, #f6e05e 50%, #8c7030 100%)',
+                    background: 'var(--action)',
                     clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))'
                   }}
                 >
@@ -1655,52 +1223,23 @@ export default function Home() {
               </div>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
 
 
-      {/* 4. CLUB STATS PILLARS */}
-      <section className="py-20 border-y border-[#8c7030]/15 bg-zinc-950/30 backdrop-blur-md z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            
-            <div className="space-y-1.5 reveal-scale-up">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">390+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Active Warriors</span>
-            </div>
-
-            <div className="space-y-1.5 reveal-scale-up delay-100">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">5,000+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Problems Solved</span>
-            </div>
-
-            <div className="space-y-1.5 reveal-scale-up delay-200">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">10+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Hackathons Won</span>
-            </div>
-
-            <div className="space-y-1.5 reveal-scale-up delay-300">
-              <span className="block text-4xl sm:text-5xl font-extrabold text-[#d4af37] font-serif glow-text-gold">30+</span>
-              <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-widest">Rankings Placed</span>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
       {/* 4.5 CAMPUS COMPASS SECTION */}
-      <section id="campus-guide-section" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid border-t border-[#8c7030]/10">
+      <section id="campus-guide-section" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative  border-t border-[#8c7030]/10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left: Card visual linking to Haseeb's, Karthi's, and Narendra's sites */}
-          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 order-2 lg:order-1 reveal-scale-up">
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 order-2 lg:order-1">
             
             {/* Card 1: Karthi */}
             <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
               <div className="space-y-3">
                 <Compass className="h-5 w-5 text-amber-400" />
-                <h4 className="text-sm font-bold text-white font-serif">Campus Compass</h4>
+                <p className="text-sm font-bold text-white font-serif">Campus Compass</p>
                 <p className="text-[10px] text-zinc-300 font-light leading-relaxed">
                   Interactive campus mapping, contact directory, and leave guides.
                 </p>
@@ -1719,7 +1258,7 @@ export default function Home() {
             <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
               <div className="space-y-3">
                 <Compass className="h-5 w-5 text-cyan-400" />
-                <h4 className="text-sm font-bold text-white font-serif">Profound Alpaca</h4>
+                <p className="text-sm font-bold text-white font-serif">Profound Alpaca</p>
                 <p className="text-[10px] text-zinc-300 font-light leading-relaxed">
                   Freshman orientation checklist, academic calendar, and photo gallery.
                 </p>
@@ -1738,7 +1277,7 @@ export default function Home() {
             <div className="rounded-xl border border-purple-500/25 bg-purple-500/5 p-5 flex flex-col justify-between hover:scale-103 transition-transform">
               <div className="space-y-3">
                 <Compass className="h-5 w-5 text-purple-400" />
-                <h4 className="text-sm font-bold text-white font-serif">Whimsical Selkie</h4>
+                <p className="text-sm font-bold text-white font-serif">Whimsical Selkie</p>
                 <p className="text-[10px] text-zinc-300 font-light leading-relaxed">
                   Grading system details, academic guidelines, and student rules.
                 </p>
@@ -1756,7 +1295,7 @@ export default function Home() {
           </div>
 
           {/* Right: Symmetrical text block describing the event */}
-          <div className="lg:col-span-6 space-y-6 order-1 lg:order-2 reveal-skew-up">
+          <div className="lg:col-span-6 space-y-6 order-1 lg:order-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/20 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
               <Map className="h-3.5 w-3.5 text-[#d4af37]" /> Campus Compass Guide
             </div>
@@ -1783,11 +1322,11 @@ export default function Home() {
       </section>
 
       {/* 5. MAIN REGISTRATION AND LOGIN SECTION */}
-      <section ref={authSectionRef} className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative tech-dot-grid">
+      <section id="membership" className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto z-10 w-full relative ">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left Column: Descriptive info leading to registration */}
-          <div className="lg:col-span-6 space-y-8 reveal-skew-up">
+          <div className="lg:col-span-6 space-y-8">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#8c7030]/30 bg-zinc-950/80 text-[10px] font-extrabold text-[#d4af37] uppercase tracking-wider">
                 <Activity className="h-3.5 w-3.5" /> Portal Gateways
@@ -1807,7 +1346,7 @@ export default function Home() {
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm">Unified Authentication</h4>
+                  <p className="font-bold text-white text-sm">Unified Authentication</p>
                   <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed font-light">One single account connects you across all sheets, challenges, and mock events.</p>
                 </div>
               </div>
@@ -1817,7 +1356,7 @@ export default function Home() {
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm">Flexible Profiles</h4>
+                  <p className="font-bold text-white text-sm">Flexible Profiles</p>
                   <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed font-light">Supports non-standard roll numbers and personal emails for incoming 2026 Batch warriors.</p>
                 </div>
               </div>
@@ -1827,25 +1366,19 @@ export default function Home() {
                   <CheckCircle2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-sm">Dynamic Battlefield Stats</h4>
+                  <p className="font-bold text-white text-sm">Dynamic Battlefield Stats</p>
                   <p className="text-xs text-zinc-300 mt-0.5 leading-relaxed font-light">Live updates, rank streaks, and secure digital certificate generation.</p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Symmetrical Vertical line separator (only visible on lg screens) */}
-          <div className="hidden lg:flex lg:col-span-1 justify-center h-96 relative">
-            <div className="w-[1px] glowing-portal-line h-full"></div>
-          </div>
-
-          {/* Right Column: Tabbed Auth Card */}
-          <div className="lg:col-span-5 flex flex-col justify-center w-full reveal-scale-up">
-            <div className="rounded-2xl relative w-full cyber-card-glow p-6 sm:p-8 slashed-clip">
+          <div className="lg:col-span-6 w-full">
+            <div className="club-auth relative w-full p-5 sm:p-8">
               
               {/* Tab Selector */}
               <div className="flex border-b border-zinc-900 mb-6 gap-6">
-                <button
+                <button id="portal" aria-pressed={activeTab === 'login'}
                   onClick={() => { setActiveTab('login'); setError(null); }}
                   className={`pb-3 text-sm font-bold uppercase tracking-wider transition-all relative ${activeTab === 'login' ? 'text-[#d4af37]' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
@@ -1853,7 +1386,7 @@ export default function Home() {
                   {activeTab === 'login' && <div className="absolute bottom-0 left-0 w-full h-[2px] bg-[#d4af37]"></div>}
                 </button>
                 <button
-                  onClick={() => { setActiveTab('register'); setError(null); }}
+                  id="join-club" aria-pressed={activeTab === 'register'} onClick={() => { setActiveTab('register'); setError(null); }}
                   className={`pb-3 text-sm font-bold uppercase tracking-wider transition-all relative ${activeTab === 'register' ? 'text-[#d4af37]' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   Join (Register)
@@ -1864,7 +1397,7 @@ export default function Home() {
               {error && (
                 <div className="mb-5 flex items-start gap-2.5 rounded-md border border-rose-950 bg-rose-950/20 p-3 text-xs text-rose-300">
                   <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                  <span>{error}</span>
+                  <span role="alert">{error}</span>
                 </div>
               )}
 
@@ -1879,12 +1412,12 @@ export default function Home() {
               {activeTab === 'login' && (
                 <form onSubmit={handleLogin} className="space-y-5">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="login-name" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Email or Roll Number
                     </label>
                     <div className="relative">
                       <User className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="login-name" autoComplete="username"
                         type="text"
                         required
                         value={loginUsername}
@@ -1896,12 +1429,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Password
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="login-password" autoComplete="current-password"
                         type="password"
                         required
                         value={loginPassword}
@@ -1917,7 +1450,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setForgotPasswordOpen(true)}
-                      className="text-[11px] text-[#d4af37]/70 hover:text-[#d4af37] transition underline underline-offset-2"
+                      className="text-[11px] text-[var(--gold)] hover:text-[var(--pine)] transition underline underline-offset-2"
                     >
                       Forgot Password?
                     </button>
@@ -1940,14 +1473,14 @@ export default function Home() {
 
               {/* REGISTER FORM */}
               {activeTab === 'register' && (
-                <form onSubmit={handleRegister} className="space-y-4 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                <form onSubmit={handleRegister} className="join-form">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="full-name" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Full Name *
                     </label>
                     <div className="relative">
                       <User className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="full-name"
                         type="text"
                         name="full_name"
                         required
@@ -1960,12 +1493,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="register-email" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       College or Personal Email *
                     </label>
                     <div className="relative">
                       <Mail className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="register-email"
                         type="email"
                         name="college_email"
                         required
@@ -1982,14 +1515,14 @@ export default function Home() {
 
                   <div>
                     <div className="flex justify-between items-center mb-1.5">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37]">
+                      <label htmlFor="roll-number" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37]">
                         Roll Number (AV...)
                       </label>
                       <span className="text-[10px] text-zinc-400 font-light">Optional for 2026 Batch</span>
                     </div>
                     <div className="relative">
                       <Award className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="roll-number"
                         type="text"
                         name="roll_number"
                         value={registerForm.roll_number}
@@ -2004,12 +1537,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="phone" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Phone Number *
                     </label>
                     <div className="relative">
                       <Phone className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="phone"
                         type="text"
                         name="phone_number"
                         required
@@ -2026,10 +1559,10 @@ export default function Home() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                      <label htmlFor="branch" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                         Branch
                       </label>
-                      <select
+                      <select id="branch"
                         name="branch"
                         value={registerForm.branch}
                         onChange={handleRegisterChange}
@@ -2045,10 +1578,10 @@ export default function Home() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                      <label htmlFor="year" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                         Year
                       </label>
-                      <select
+                      <select id="year"
                         name="year"
                         value={registerForm.year}
                         onChange={handleRegisterChange}
@@ -2063,12 +1596,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="register-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Password *
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="register-password"
                         type="password"
                         name="password"
                         required
@@ -2084,12 +1617,12 @@ export default function Home() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
+                    <label htmlFor="confirm-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">
                       Confirm Password *
                     </label>
                     <div className="relative">
                       <Lock className="absolute inset-y-0 left-3 h-full w-4 text-zinc-500 flex items-center" />
-                      <input
+                      <input id="confirm-password"
                         type="password"
                         name="confirm_password"
                         required

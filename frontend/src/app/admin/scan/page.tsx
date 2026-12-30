@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
-import { QrCode, ClipboardCheck, Users, Calendar, AlertCircle, Play, Square, RefreshCw, CheckCircle, XCircle, FileSpreadsheet, Lock, User } from 'lucide-react';
-import { Html5Qrcode } from 'html5-qrcode';
-import { apiRequest, getAuthToken, getUserType, clearAuth, setAuthToken } from '@/utils/api';
+import { useCallback, useState, useEffect, useRef } from 'react';
+import { QrCode, ClipboardCheck, Users, AlertCircle, Play, Square, RefreshCw, CheckCircle, XCircle, FileSpreadsheet, Lock, User } from 'lucide-react';
+import type { Html5Qrcode } from 'html5-qrcode';
+import { asError, apiRequest, getAuthToken, getUserType, setAuthToken } from '@/utils/api';
 
 interface AttendanceRecord {
   name: string;
@@ -16,8 +15,6 @@ interface AttendanceRecord {
 }
 
 export default function QrScannerPage() {
-  const router = useRouter();
-  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -49,6 +46,7 @@ export default function QrScannerPage() {
   const [endDate, setEndDate] = useState('');
   const [exportLoading, setExportLoading] = useState(false);
 
+  const scanAttempt = useRef(0);
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
 
   const [session, setSession] = useState<'forenoon' | 'afternoon'>('forenoon');
@@ -91,7 +89,7 @@ export default function QrScannerPage() {
   // Helper to play synthesized beep sounds using browser AudioContext API
   const playBeep = (type: 'success' | 'error') => {
     try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       
@@ -120,24 +118,6 @@ export default function QrScannerPage() {
     }
   };
 
-  const checkAdminAuth = async () => {
-    const token = getAuthToken();
-    const type = getUserType();
-    
-    if (!token || type !== 'attendance_admin') {
-      setIsAdmin(false);
-      setShowLoginPrompt(true);
-      setLoading(false);
-      return;
-    }
-    
-    setIsAdmin(true);
-    setShowLoginPrompt(false);
-    setLoading(false);
-    fetchTodayAttendance();
-    fetchEvents();
-  };
-
   const fetchEvents = async () => {
     try {
       const data = await apiRequest('/api/dsa/events');
@@ -162,18 +142,18 @@ export default function QrScannerPage() {
       }
 
       setAuthToken(data.access_token, data.user_type, data.name);
-      setIsAdmin(true);
       setShowLoginPrompt(false);
       fetchTodayAttendance();
       fetchEvents();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setLoginError(err.message || 'Login failed. Please check credentials.');
     } finally {
       setLoginLoading(false);
     }
   };
 
-  const fetchTodayAttendance = async (
+  const fetchTodayAttendance = useCallback(async (
     sessionVal = sessionRef.current,
     eventIdVal = selectedEventIdRef.current,
     typeVal = attendanceTypeRef.current
@@ -195,15 +175,22 @@ export default function QrScannerPage() {
       }
       const data = await apiRequest(url);
       setAttendanceRecords(data);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       console.error(err);
     } finally {
       setRecordsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    checkAdminAuth();
+    const allowed = !!getAuthToken() && getUserType() === 'attendance_admin';
+    setShowLoginPrompt(!allowed);
+    setLoading(false);
+    if (allowed) {
+      fetchTodayAttendance();
+      fetchEvents();
+    }
     
     // Automatically poll attendance list every 3 seconds to keep multiple scanners synced
     const syncInterval = setInterval(() => {
@@ -218,16 +205,19 @@ export default function QrScannerPage() {
       stopScanning();
       clearInterval(syncInterval);
     };
-  }, []);
+  }, [fetchTodayAttendance]);
 
   const startScanning = async () => {
     setError(null);
     setScanResult(null);
+    const attempt = ++scanAttempt.current;
     setIsScanning(true);
     
     // Wait briefly for DOM node to mount
     setTimeout(async () => {
       try {
+        const { Html5Qrcode } = await import('html5-qrcode');
+        if (attempt !== scanAttempt.current || !document.getElementById('scanner-container')) return;
         const scanner = new Html5Qrcode('scanner-container');
         qrScannerRef.current = scanner;
         
@@ -240,7 +230,9 @@ export default function QrScannerPage() {
           onScanSuccess,
           onScanFailure
         );
-      } catch (err: any) {
+        if (attempt !== scanAttempt.current && scanner.isScanning) await scanner.stop();
+      } catch (cause) {
+        const err = asError(cause);
         console.error(err);
         setError('Failed to access webcam camera. Make sure permissions are granted.');
         setIsScanning(false);
@@ -249,6 +241,7 @@ export default function QrScannerPage() {
   };
 
   const stopScanning = async () => {
+    scanAttempt.current++;
     if (qrScannerRef.current && qrScannerRef.current.isScanning) {
       try {
         await qrScannerRef.current.stop();
@@ -264,7 +257,7 @@ export default function QrScannerPage() {
     stopScanning();
     
     try {
-      const payload: any = { qr_key: decodedText };
+      const payload: { qr_key: string; event_id?: number | null; session?: string } = { qr_key: decodedText };
       if (attendanceTypeRef.current === 'event') {
         if (!selectedEventIdRef.current) {
           throw new Error('Please select an event first.');
@@ -291,7 +284,8 @@ export default function QrScannerPage() {
       
       // Reload attendance logs
       fetchTodayAttendance(sessionRef.current, selectedEventIdRef.current, attendanceTypeRef.current);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       playBeep('error');
       setScanResult({
         success: false,
@@ -300,7 +294,7 @@ export default function QrScannerPage() {
     }
   };
 
-  const onScanFailure = (error: any) => {
+  const onScanFailure = () => {
     // This fires continuously while search happens, usually okay to ignore logs
   };
 
@@ -323,7 +317,8 @@ export default function QrScannerPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export attendance.');
     } finally {
       setExportLoading(false);
@@ -354,7 +349,7 @@ export default function QrScannerPage() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-8 shadow-xl backdrop-blur-sm glass-panel">
+          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-8 shadow-none  glass-panel">
             {loginError && (
               <div className="mb-6 flex items-start gap-2.5 rounded-md border border-rose-950 bg-rose-950/20 p-3 text-xs text-rose-300">
                 <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
@@ -418,11 +413,12 @@ export default function QrScannerPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="desk scanner mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* Title Widget */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
+      <div className="masthead flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
         <div>
+          <p className="route-label">Attendance desk</p>
           <h1 className="text-2xl font-bold tracking-tight text-white font-serif flex items-center gap-2">
             <QrCode className="h-6 w-6 text-[#d4af37]" />
             Attendance Marker Scanner
@@ -433,11 +429,11 @@ export default function QrScannerPage() {
         </div>
 
         {/* Session / Event Selector */}
-        <div className="flex flex-col sm:flex-row items-end gap-4">
+        <div className="scan-options flex flex-col sm:flex-row items-end gap-4">
           <div className="flex flex-col">
-            <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1">Attendance Type</span>
+            <span className="text-xs text-zinc-500 font-bold uppercase tracking-wider mb-1">Attendance Type</span>
             <select
-              value={attendanceType}
+              aria-label="Attendance type" value={attendanceType}
               onChange={(e) => handleAttendanceTypeChange(e.target.value as 'daily' | 'event')}
               className="bg-zinc-900 border border-[#8c7030]/20 rounded-md px-3 py-1.5 text-xs text-white focus:border-[#d4af37] focus:outline-none"
             >
@@ -448,11 +444,11 @@ export default function QrScannerPage() {
 
           {attendanceType === 'daily' ? (
             <div className="flex flex-col">
-              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1">Daily Session</span>
+              <span className="text-xs text-zinc-500 font-bold uppercase tracking-wider mb-1">Daily Session</span>
               <div className="flex bg-zinc-900/80 rounded-md border border-[#8c7030]/20 p-1">
                 <button
                   onClick={() => handleSessionChange('forenoon')}
-                  className={`px-4 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-all focus:outline-none ${
+                  className={`px-4 py-1 text-xs font-bold uppercase tracking-wider rounded transition-all focus:outline-none ${
                     session === 'forenoon'
                       ? 'bg-[#d4af37] text-black'
                       : 'text-zinc-400 hover:text-white'
@@ -462,7 +458,7 @@ export default function QrScannerPage() {
                 </button>
                 <button
                   onClick={() => handleSessionChange('afternoon')}
-                  className={`px-4 py-1 text-[10px] font-bold uppercase tracking-wider rounded transition-all focus:outline-none ${
+                  className={`px-4 py-1 text-xs font-bold uppercase tracking-wider rounded transition-all focus:outline-none ${
                     session === 'afternoon'
                       ? 'bg-[#d4af37] text-black'
                       : 'text-zinc-400 hover:text-white'
@@ -474,9 +470,9 @@ export default function QrScannerPage() {
             </div>
           ) : (
             <div className="flex flex-col">
-              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1">Select Event</span>
+              <span className="text-xs text-zinc-500 font-bold uppercase tracking-wider mb-1">Select Event</span>
               <select
-                value={selectedEventId || ''}
+                aria-label="Select event" value={selectedEventId || ''}
                 onChange={(e) => handleEventChange(e.target.value ? parseInt(e.target.value, 10) : null)}
                 className="bg-zinc-900 border border-[#8c7030]/20 rounded-md px-3 py-1.5 text-xs text-white focus:border-[#d4af37] focus:outline-none w-56"
               >
@@ -493,18 +489,18 @@ export default function QrScannerPage() {
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="scan-columns grid grid-cols-1 lg:grid-cols-12 gap-8">
         
         {/* Left Column: QR Code webcam scanner container (L: 5 cols) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 w-full text-center flex items-center justify-center gap-2">
+          <div className="camera rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col items-center">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 w-full text-center flex items-center justify-center gap-2">
               <ClipboardCheck className="h-4.5 w-4.5 text-[#d4af37]" />
               Battlefield Scanner
-            </h3>
+            </h2>
             
             {/* Webcam Window Panel */}
-            <div className="relative w-full aspect-square max-w-[320px] rounded-lg border-2 border-dashed border-zinc-800 bg-black flex items-center justify-center overflow-hidden mb-6">
+            <div className="finder relative w-full aspect-square max-w-[320px] rounded-lg border-2 border-dashed border-zinc-800 bg-black flex items-center justify-center overflow-hidden mb-6">
               
               {isScanning ? (
                 <div id="scanner-container" className="w-full h-full object-cover"></div>
@@ -562,7 +558,7 @@ export default function QrScannerPage() {
               {scanResult.success ? (
                 <div className="space-y-3">
                   <CheckCircle className="mx-auto h-12 w-12 text-emerald-400" />
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">Attendance Marked</h3>
+                  <h2 className="text-sm font-bold text-white uppercase tracking-wider">Attendance Marked</h2>
                   
                   <div className="bg-zinc-900/60 p-3.5 rounded border border-zinc-900/80 text-left text-xs space-y-2">
                     <p className="text-zinc-400">Warrior: <span className="font-semibold text-white">{scanResult.name}</span></p>
@@ -581,7 +577,7 @@ export default function QrScannerPage() {
               ) : (
                 <div className="space-y-3">
                   <XCircle className="mx-auto h-12 w-12 text-rose-400" />
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">Scan Blocked</h3>
+                  <h2 className="text-sm font-bold text-white uppercase tracking-wider">Scan Blocked</h2>
                   <p className="text-xs text-rose-300 max-w-sm mx-auto">{scanResult.message}</p>
                   
                   <button 
@@ -601,27 +597,27 @@ export default function QrScannerPage() {
         <div className="lg:col-span-7 space-y-6">
           
           {/* Styled Excel Report Exporter */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-2">
+          <div className="exports rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-2">
               <FileSpreadsheet className="h-4.5 w-4.5 text-[#d4af37]" />
               Export Attendance Reports
-            </h3>
+            </h2>
             
             <form onSubmit={handleExportExcel} className="flex flex-col sm:flex-row items-end gap-4">
               <div className="w-full">
-                <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Start Date</label>
+                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Start Date</label>
                 <input
                   type="date"
-                  value={startDate}
+                  aria-label="Start date" value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-[#d4af37] focus:outline-none"
                 />
               </div>
               <div className="w-full">
-                <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">End Date</label>
+                <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">End Date</label>
                 <input
                   type="date"
-                  value={endDate}
+                  aria-label="End date" value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2 text-xs text-white focus:border-[#d4af37] focus:outline-none"
                 />
@@ -637,14 +633,14 @@ export default function QrScannerPage() {
           </div>
 
           {/* Today's Check-ins Roster */}
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
+          <div className="attendance-log rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
             <div className="flex items-center justify-between border-b border-zinc-900 pb-3 mb-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-2">
                 <Users className="h-4.5 w-4.5 text-[#d4af37]" />
-                Today's Attendance Roster
-              </h3>
+                Today&apos;s Attendance Roster
+              </h2>
               <button 
-                onClick={() => fetchTodayAttendance()}
+                aria-label="Refresh attendance" onClick={() => fetchTodayAttendance()}
                 disabled={recordsLoading}
                 className="text-zinc-500 hover:text-white"
               >
@@ -661,7 +657,7 @@ export default function QrScannerPage() {
                 No scans recorded today. Launch camera above and start scanning credentials!
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider">

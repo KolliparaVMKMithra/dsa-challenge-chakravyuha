@@ -1,56 +1,75 @@
-# Chakravyuha — Daily DSA Challenge Platform
+# Chakravyuha Club
 
-Welcome to the **Chakravyuha Daily DSA Challenge Platform**! This repository hosts a customized web application designed for managing topic-wise problem sheets, monitoring daily attendance, and maintaining super-admin oversight with a premium Mahabharata battlefield aesthetic.
+Amrita Amaravati's coding and DSA platform brings the club's projects, campus resources, challenges, attendance and events together. Students can search problems, submit LeetCode solution links, record CodeChef participation, review progress and download eligible certificates. Administrators manage attendance, member directories, event teams, SIH selections, judging and reports.
 
----
+![Club landing page](docs/modernization/screens/chakra-dark.jpg)
 
-## 🏛️ Project Architecture
-The platform is organized into two core layers:
-* **`backend/`**: FastAPI (Python) server handling SQLite auto-migration, JWT authentication, OpenPyXL styled Excel exports, and real-time validations.
-* **`frontend/`**: Next.js 14 client built with Next App Router, Lucide icons, custom responsive dashboards, and camera QR scanning overlays.
+[Light and dark previews](docs/modernization/IMPLEMENTATION_REPORT.md#official-branding-and-themes) · [Original, first and second designs](docs/modernization/IMPLEMENTATION_REPORT.md) · [Route inventory](docs/modernization/FEATURE_INVENTORY.md) · [API inventory](docs/modernization/API_INVENTORY.md) · [Test results](docs/modernization/TESTING_REPORT.md) · [Release limitations](docs/modernization/KNOWN_ISSUES.md)
 
----
+## Architecture
 
-## 🚀 Port Assignments & URL Addresses
+- `frontend/src/app` contains Next.js 14 App Router pages, React 18 client state and Tailwind CSS. Shared navigation and the club intro live in `frontend/src/components`. The layout loads local Geist fonts. Sharp handles responsive photography. QR rendering stays in the browser.
+- `frontend/src/utils/api.ts` manages stored sessions, authenticated JSON and binary downloads. `contracts.ts` describes the fields used by clients. Authorization remains server-side.
+- FastAPI mounts `backend/routes/{auth,dsa,admin}.py` under `/api`. See `/docs` on the running API for OpenAPI models. `GET /api/health` checks availability. Login returns a bearer token used by member and admin calls. Validation errors use the FastAPI detail field.
+- SQLAlchemy maps students, submissions, attendance, events, SIH teams and scores. Startup can change schema and seed records. Use a new disposable SQLite file for local work. Production uses PostgreSQL.
 
-* **Client Application**: `http://localhost:3000` (Web UI interface)
-* **Backend API Gateway**: `http://localhost:8000` (Swagger docs available at `http://localhost:8000/docs`)
+## Run locally
 
+Use Python 3.12, Node.js with npm and two terminals. Run from the repository root. The commands below use PowerShell. Keep the virtual environment outside the checkout. Use an isolated shell without real webhook or database settings.
 
-## 🛠️ Step-by-Step Setup Guide
-
-### 1. Backend Server Setup
-From the repository root, execute the following commands in your shell:
-```bash
-# Navigate to the backend directory
-cd backend
-
-# Activate the virtual environment
-.\venv\Scripts\activate
-
-# Install requirements
-pip install -r requirements.txt
-
-# Start the FastAPI server using Uvicorn
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```powershell
+python -m venv ../club-venv
+../club-venv/Scripts/python -m pip install -r backend/requirements.txt
+$env:DATABASE_URL = 'sqlite:///./local-club.db'
+$env:JWT_SECRET_KEY = [guid]::NewGuid().ToString('N')
+$env:RESET_TOKEN_SECRET = [guid]::NewGuid().ToString('N')
+../club-venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-### 2. Frontend Next.js Client Setup
-Open a separate terminal window and run:
-```bash
-# Navigate to the frontend directory
-cd frontend
-
-# Install Node.js dependencies
-npm install
-
-# Spin up the Next.js development client
+```powershell
+Set-Location frontend
+npm ci
 npm run dev
 ```
 
----
+Open http://localhost:3000. The scanner needs browser camera permission and a secure context or localhost.
 
-## 🌟 Premium Features Summary
+## Configuration
+
+Variable | Where | Purpose
+---|---|---
+NEXT_PUBLIC_API_URL | Next build | Public API origin without trailing slash, defaults to http://localhost:8000
+DATABASE_URL | API | SQLAlchemy connection string, separate per environment
+JWT_SECRET_KEY | API | Session signing secret
+RESET_TOKEN_SECRET | API | Recovery signing secret
+POWER_AUTOMATE_WEBHOOK_URL | API | General notification flow
+POWER_AUTOMATE_SIGNUP_WEBHOOK_URL | API | Registration flow
+POWER_AUTOMATE_EVENT_WEBHOOK_URL | API | Event notifications
+POWER_AUTOMATE_SIH_WEBHOOK_URL | API | SIH communications
+
+Keep webhook URLs and signing material in the server environment. Review existing fallback configuration before connecting any service. Avoid running operational scripts in `scratch` against shared data.
+
+## Verification
+
+From the root run `python -m unittest backend.test_schemas` in the activated environment. From `frontend` run the following checks separately because the existing build configuration skips its internal type and lint stages.
+
+```powershell
+npm run lint
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:ui
+```
+
+For UI tests keep the local site running. Restart the development server after building or use a separate preview. TEST_PORT defaults to 3000. Set TEST_BROWSER to chrome to use installed Chrome. The authenticated tests use TEST_STUDENT and TEST_SUPER_ADMIN bearer tokens from disposable local accounts and skip when absent. Never use production sessions. The student needs an unsolved problem and an attendance QR key.
+
+## Deployment and contributions
+
+Retain the frontend standalone build, public assets, Next static chunks, API origin, Nginx routing and PostgreSQL configuration. See [AWS operations](AWS_PRODUCTION_DEPLOYMENT_GUIDE.md) and [deployment manual](aws_deployment_manual.md). Changes to main trigger EC2 deployment. Validate Linux containers, isolated credentials, mail and real camera scanning in staging before merging. Review [known issues](docs/modernization/KNOWN_ISSUES.md) first.
+
+Use a feature branch and a reviewed pull request. Include test results, screenshot comparisons and any API or data implications. Keep local databases, browser artifacts, credentials and participant exports out of Git.
+
+## Existing operational features
 
 ### 1. Direct-URL Inline Auth Prompts
 Administrators bookmarking or navigating directly to `/admin/scan` or `/admin/super` will not be kicked back to the landing page. Instead, they will be greeted with an inline **"Authentication Required"** form. Entering correct credentials immediately unlocks the view.
@@ -68,7 +87,7 @@ Webcam QR scans utilize the browser `AudioContext` API to generate distinct freq
 Super Admins can download high-fidelity spreadsheets containing student progress summaries. These spreadsheets are custom styled with corporate gold `#8C7030` header fills, font hierarchies, bordered cells, and auto-scaled columns.
 
 ### 6. Live Validation Checks
-* **Domain Check**: Blocks public email providers (gmail, yahoo, outlook) to enforce institutional student email registrations.
+* Students may use a valid personal or college email.
 * **Format Regex**: Student roll numbers are validated on the fly against formats like `AV.SC.U4CSE23233` (allowing periods).
 
 ---
@@ -121,7 +140,9 @@ To make the backend invoke your flow:
 
 ---
 
-## ☁️ AWS Cloud Production Deployment Guide
+## Historical AWS App Runner reference
+
+The following architecture is retained for reference. The checked-in automatic workflow uses EC2. Follow the current deployment guide linked above for the existing installation.
 
 This guide details a step-by-step, secure, production-grade deployment of the Chakravyuha platform to Amazon Web Services (AWS) using **Amazon RDS (PostgreSQL)**, **AWS Secrets Manager**, **Amazon ECR**, and **AWS App Runner** (or **Amazon ECS Fargate**).
 

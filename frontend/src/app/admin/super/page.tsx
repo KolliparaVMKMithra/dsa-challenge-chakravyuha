@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { ShieldCheck, BarChart3, Users, FolderKanban, Megaphone, Search, Filter, Download, Plus, Pencil, Trash2, Calendar, RefreshCw, Send, Check, X, ShieldAlert, ArrowUpRight, Clock, Award, CheckCircle, Lock, User, AlertCircle, MessageSquare, Star, Terminal, Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
-import { apiRequest, getAuthToken, getUserType, clearAuth, setAuthToken } from '@/utils/api';
+import type { Ranking, Member, Team, Statement, TeamSelection, Participant, Score, Registrations, Admin, EventSummary, TeamStats, SelectionStats, MailResult, Feedback, SihFeedback } from '@/utils/contracts';
+import { useCallback, useState, useEffect } from 'react';
+import { ShieldCheck, BarChart3, Users, FolderKanban, Megaphone, Search, Download, Plus, Pencil, Trash2, Calendar, RefreshCw, Send, X, ShieldAlert, ArrowUpRight, Clock, Award, CheckCircle, Lock, User, AlertCircle, MessageSquare, Star, Terminal, Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
+import { asError, apiRequest, getAuthToken, getUserType, setAuthToken } from '@/utils/api';
 
 interface StudentSummary {
   id: string;
@@ -117,26 +117,25 @@ function AdminPSSelectionCountdown() {
 
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-indigo-800/40 bg-indigo-950/30 text-xs">
-      <span className="text-zinc-400 font-bold uppercase tracking-wider text-[10px]">PS Selection Countdown:</span>
-      <span className={`font-black font-mono ${isExpired ? 'text-rose-400' : 'text-[#d4af37]'}`}>{timeLeft}</span>
+      <span className="text-zinc-400 font-bold uppercase tracking-wider text-xs">PS Selection Countdown:</span>
+      <span className={`font-bold font-mono ${isExpired ? 'text-rose-400' : 'text-[#d4af37]'}`}>{timeLeft}</span>
     </div>
   );
 }
 
 export default function SuperAdminPage() {
-  const router = useRouter();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'analytics' | 'directory' | 'problems' | 'broadcast' | 'scan_admins' | 'super_admins' | 'leaderboard' | 'feedback' | 'events'>('analytics');
-  const [feedbacks, setFeedbacks] = useState<any[]>([]);
+  const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [feedbacksLoading, setFeedbacksLoading] = useState(false);
   const [expandedFeedbackId, setExpandedFeedbackId] = useState<number | null>(null);
 
   // Event Management states
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<EventSummary[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
-  const [eventRegistrations, setEventRegistrations] = useState<any | null>(null);
+  const [eventRegistrations, setEventRegistrations] = useState<Registrations | null | null>(null);
   const [regsLoading, setRegsLoading] = useState(false);
   const [newEvent, setNewEvent] = useState({
     name: '',
@@ -145,8 +144,8 @@ export default function SuperAdminPage() {
   });
   
   // SIH 2026 Specific States
-  const [sihTeams, setSihTeams] = useState<any[]>([]);
-  const [sihAnalytics, setSihAnalytics] = useState<any | null>(null);
+  const [sihTeams, setSihTeams] = useState<Team[]>([]);
+  const [sihAnalytics, setSihAnalytics] = useState<TeamStats | null>(null);
   const [sihExpandedTeamId, setSihExpandedTeamId] = useState<number | null>(null);
   const [sihSearch, setSihSearch] = useState('');
   const [sihRoomFilter, setSihRoomFilter] = useState('');
@@ -154,36 +153,35 @@ export default function SuperAdminPage() {
   const SIH_PAGE_SIZE = 5;
   // Marks sub-section
   const [sihSubTab, setSihSubTab] = useState<'overview'|'marks'|'leaderboard'|'email'|'feedback_sih'>('overview');
-  const [sihMarks, setSihMarks] = useState<any[]>([]);
+  const [sihMarks, setSihMarks] = useState<Score[]>([]);
   const [sihMarksLoading, setSihMarksLoading] = useState(false);
   const [marksModalOpen, setMarksModalOpen] = useState(false);
-  const [marksModalTeam, setMarksModalTeam] = useState<any>(null);
+  const [marksModalTeam, setMarksModalTeam] = useState<Team | null>(null);
   const [marksForm, setMarksForm] = useState<Record<string,number>>({});
   const [marksSaving, setMarksSaving] = useState(false);
   const [marksError, setMarksError] = useState<string|null>(null);
   const [marksRoomFilter, setMarksRoomFilter] = useState('');
   const [deleteMarksConfirm, setDeleteMarksConfirm] = useState<number|null>(null);
-  const [sihFeedbacks, setSihFeedbacks] = useState<any[]>([]);
+  const [sihFeedbacks, setSihFeedbacks] = useState<SihFeedback[]>([]);
   const [sihFeedbacksLoading, setSihFeedbacksLoading] = useState(false);
   const [sihFeedbackSearch, setSihFeedbackSearch] = useState('');
   const [sihFeedbackQuestionsOpen, setSihFeedbackQuestionsOpen] = useState(true);
   const [sihEmailSending, setSihEmailSending] = useState(false);
-  const [sihEmailPreviewOpen, setSihEmailPreviewOpen] = useState(false);
-  const [sihEmailResult, setSihEmailResult] = useState<any>(null);
-  const [sihParticipants, setSihParticipants] = useState<any[]>([]);
+  const [sihEmailResult, setSihEmailResult] = useState<MailResult | null>(null);
+  const [sihParticipants, setSihParticipants] = useState<Participant[]>([]);
   const [sihParticipantsLoading, setSihParticipantsLoading] = useState(false);
   const [sihEmailTargetMode, setSihEmailTargetMode] = useState<'all' | 'selected'>('all');
   const [sihSelectedMemberIds, setSihSelectedMemberIds] = useState<number[]>([]);
   const [sihParticipantSearch, setSihParticipantSearch] = useState('');
-  const [sihPreviewMember, setSihPreviewMember] = useState<any | null>(null);
+  const [sihPreviewMember, setSihPreviewMember] = useState<Participant | null>(null);
 
   const fetchSihParticipants = async () => {
     setSihParticipantsLoading(true);
     try {
-      const data: any = await apiRequest('/api/admin/sih/participants');
+      const data = await apiRequest('/api/admin/sih/participants');
       setSihParticipants(data || []);
       if (data && data.length > 0) {
-        setSihPreviewMember((prev: any) => prev || data[0]);
+        setSihPreviewMember((prev) => prev || data[0]);
       }
     } catch (err) {
       console.error('Failed to fetch SIH participants:', err);
@@ -195,10 +193,10 @@ export default function SuperAdminPage() {
   const [editingSihTeamId, setEditingSihTeamId] = useState<number | null>(null);
   const [editingSihTeamName, setEditingSihTeamName] = useState('');
   const [editingSihRoomNumber, setEditingSihRoomNumber] = useState('');
-  const [editingSihLeader, setEditingSihLeader] = useState<any>({
+  const [editingSihLeader, setEditingSihLeader] = useState<Member>({
     full_name: '', college_email: '', personal_email: '', phone_number: '', study_year: 1, branch: 'CSE', roll_number: '', gender: ''
   });
-  const [editingSihMembers, setEditingSihMembers] = useState<any[]>(
+  const [editingSihMembers, setEditingSihMembers] = useState<Member[]>(
     Array.from({ length: 5 }, () => ({
       full_name: '', college_email: '', personal_email: '', phone_number: '', study_year: 1, branch: 'CSE', roll_number: '', gender: ''
     }))
@@ -213,16 +211,16 @@ export default function SuperAdminPage() {
   const [addSihTeamName, setAddSihTeamName] = useState('');
   const [addSihRoomNumber, setAddSihRoomNumber] = useState('');
   const EMPTY_MEMBER = { full_name: '', college_email: '', personal_email: '', phone_number: '', study_year: 1, branch: 'CSE', roll_number: '', gender: 'Woman' };
-  const [addSihLeader, setAddSihLeader] = useState<any>({ ...EMPTY_MEMBER });
-  const [addSihMembers, setAddSihMembers] = useState<any[]>(Array.from({ length: 5 }, () => ({ ...EMPTY_MEMBER })));
+  const [addSihLeader, setAddSihLeader] = useState<Member>({ ...EMPTY_MEMBER });
+  const [addSihMembers, setAddSihMembers] = useState<Member[]>(Array.from({ length: 5 }, () => ({ ...EMPTY_MEMBER })));
   const [addSihActiveTab, setAddSihActiveTab] = useState<number>(0);
   const [addSihSubmitting, setAddSihSubmitting] = useState(false);
   const [addSihError, setAddSihError] = useState<string | null>(null);
   const [addSihSuccess, setAddSihSuccess] = useState<string | null>(null);
 
   // PS Selection Analytics States
-  const [psAnalytics, setPsAnalytics] = useState<any | null>(null);
-  const [psTeams, setPsTeams] = useState<any[]>([]);
+  const [psAnalytics, setPsAnalytics] = useState<SelectionStats | null>(null);
+  const [psTeams, setPsTeams] = useState<TeamSelection[]>([]);
   const [psTeamsTotal, setPsTeamsTotal] = useState(0);
   const [psFilter, setPsFilter] = useState<'all' | 'confirmed' | 'not_confirmed'>('all');
   const [psTeamsPage, setPsTeamsPage] = useState(1);
@@ -232,9 +230,9 @@ export default function SuperAdminPage() {
   const [psOverrideTeamId, setPsOverrideTeamId] = useState<number | null>(null);
   const [psOverrideTeamName, setPsOverrideTeamName] = useState('');
   const [psOverrideSearch, setPsOverrideSearch] = useState('');
-  const [psOverrideList, setPsOverrideList] = useState<any[]>([]);
+  const [psOverrideList, setPsOverrideList] = useState<Statement[]>([]);
   const [psOverrideLoading, setPsOverrideLoading] = useState(false);
-  const [psOverrideSelected, setPsOverrideSelected] = useState<any | null>(null);
+  const [psOverrideSelected, setPsOverrideSelected] = useState<Statement | null>(null);
   const [psOverrideSubmitting, setPsOverrideSubmitting] = useState(false);
   const [psOverrideMsg, setPsOverrideMsg] = useState<string | null>(null);
   const PS_TEAMS_PAGE_SIZE = 10;
@@ -242,7 +240,7 @@ export default function SuperAdminPage() {
   useEffect(() => {
     if (!isAdmin) return;
     apiRequest('/api/admin/sih/ps-analytics')
-      .then((d: any) => setPsAnalytics(d))
+      .then((d) => setPsAnalytics(d))
       .catch((err) => console.error('Error fetching PS analytics:', err));
   }, [isAdmin]);
 
@@ -250,7 +248,7 @@ export default function SuperAdminPage() {
     if (!isAdmin) return;
     setPsTeamsLoading(true);
     apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`)
-      .then((d: any) => {
+      .then((d) => {
         setPsTeams(d.items || []);
         setPsTeamsTotal(d.total || 0);
       })
@@ -262,7 +260,7 @@ export default function SuperAdminPage() {
     if (isAdmin && sihSubTab === 'email' && sihParticipants.length === 0) {
       fetchSihParticipants();
     }
-  }, [isAdmin, sihSubTab]);
+  }, [isAdmin, sihSubTab, sihParticipants.length]);
 
   // Inline Login states
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -272,7 +270,7 @@ export default function SuperAdminPage() {
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Scan/Super Admins management states
-  const [scanAdmins, setScanAdmins] = useState<any[]>([]);
+  const [scanAdmins, setScanAdmins] = useState<Admin[]>([]);
   const [adminsLoading, setAdminsLoading] = useState(false);
   const [newAdminForm, setNewAdminForm] = useState({
     full_name: '',
@@ -282,7 +280,7 @@ export default function SuperAdminPage() {
     password: ''
   });
 
-  const [superAdmins, setSuperAdmins] = useState<any[]>([]);
+  const [superAdmins, setSuperAdmins] = useState<Admin[]>([]);
   const [superAdminsLoading, setSuperAdminsLoading] = useState(false);
   const [newSuperAdminForm, setNewSuperAdminForm] = useState({
     full_name: '',
@@ -293,7 +291,7 @@ export default function SuperAdminPage() {
   });
 
   // Leaderboard states
-  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [leaderboard, setLeaderboard] = useState<Ranking[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
 
   // Pagination states
@@ -309,7 +307,7 @@ export default function SuperAdminPage() {
   const [eventItemsPerPage, setEventItemsPerPage] = useState(25);
 
   // Broadcaster Search & Selection States
-  const [broadcasterStudents, setBroadcasterStudents] = useState<any[]>([]);
+  const [broadcasterStudents, setBroadcasterStudents] = useState<StudentSummary[]>([]);
   const [broadcasterSearch, setBroadcasterSearch] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [broadcasterLoading, setBroadcasterLoading] = useState(false);
@@ -321,7 +319,7 @@ export default function SuperAdminPage() {
   const [selectedBranch, setSelectedBranch] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedStudentDetail, setSelectedStudentDetail] = useState<StudentDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [, setDetailLoading] = useState(false);
 
   // Analytics State
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -385,7 +383,8 @@ export default function SuperAdminPage() {
       setAuthToken(data.access_token, data.user_type, data.name);
       setIsAdmin(true);
       setShowLoginPrompt(false);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setLoginError(err.message || 'Login failed. Please check credentials.');
     } finally {
       setLoginLoading(false);
@@ -434,7 +433,8 @@ export default function SuperAdminPage() {
       setActionSuccess('Event created successfully.');
       setNewEvent({ name: '', description: '', status: 'active' });
       fetchEvents();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to create event.');
     } finally {
       setActionLoading(false);
@@ -455,7 +455,8 @@ export default function SuperAdminPage() {
         setSelectedEventId(null);
         setEventRegistrations(null);
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to delete event.');
     }
   };
@@ -470,18 +471,19 @@ export default function SuperAdminPage() {
       ]);
       setSihTeams(teamsData || []);
       setSihAnalytics(analyticsData || null);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to delete team.');
     }
   };
 
-  const handleStartEditTeam = (team: any) => {
+  const handleStartEditTeam = (team: Team) => {
     setEditingSihTeamId(team.id);
     setEditingSihTeamName(team.team_name);
     setEditingSihRoomNumber(team.room_number || '');
     
-    const leaderData = team.members.find((m: any) => m.is_leader);
-    const teammatesData = team.members.filter((m: any) => !m.is_leader);
+    const leaderData = team.members.find((m) => m.is_leader);
+    const teammatesData = team.members.filter((m) => !m.is_leader);
     
     if (leaderData) {
       setEditingSihLeader({ ...leaderData });
@@ -522,7 +524,8 @@ export default function SuperAdminPage() {
 
       const data = await apiRequest(`/api/admin/events/${eventId}/registrations`);
       setEventRegistrations(data);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       console.error(err);
     } finally {
       setRegsLoading(false);
@@ -548,7 +551,8 @@ export default function SuperAdminPage() {
         password: ''
       });
       fetchSuperAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to add Super Admin.');
     } finally {
       setActionLoading(false);
@@ -565,7 +569,8 @@ export default function SuperAdminPage() {
       });
       setActionSuccess('Super Admin removed successfully.');
       fetchSuperAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to remove Super Admin.');
     }
   };
@@ -582,7 +587,8 @@ export default function SuperAdminPage() {
       });
       setActionSuccess(`Student "${studentName}" deleted successfully.`);
       fetchStudentsDirectory();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to delete student.');
     }
   };
@@ -644,6 +650,22 @@ export default function SuperAdminPage() {
     return list;
   };
 
+  const fetchStudentsDirectory = useCallback(async () => {
+    try {
+      let url = '/api/admin/students';
+      const params = [];
+      if (searchQuery) params.push(`search=${encodeURIComponent(searchQuery)}`);
+      if (selectedBranch) params.push(`branch=${encodeURIComponent(selectedBranch)}`);
+      if (selectedYear) params.push(`year=${selectedYear}`);
+
+      if (params.length > 0) url += `?${params.join('&')}`;
+      const data = await apiRequest(url);
+      setStudents(data);
+    } catch (e) {
+      console.error(e);
+    }
+  }, [searchQuery, selectedBranch, selectedYear]);
+
   useEffect(() => {
     if (!isAdmin) return;
     
@@ -666,7 +688,7 @@ export default function SuperAdminPage() {
     } else if (activeTab === 'events') {
       fetchEvents();
     }
-  }, [activeTab, isAdmin, searchQuery, selectedBranch, selectedYear]);
+  }, [activeTab, isAdmin, fetchStudentsDirectory]);
 
   useEffect(() => {
     setDirectoryPage(1);
@@ -729,7 +751,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export feedback.');
     }
   };
@@ -753,7 +776,8 @@ export default function SuperAdminPage() {
         password: ''
       });
       fetchScanAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to add Scan Admin.');
     } finally {
       setActionLoading(false);
@@ -770,26 +794,13 @@ export default function SuperAdminPage() {
       });
       setActionSuccess('Scan Admin removed successfully.');
       fetchScanAdmins();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to remove Scan Admin.');
     }
   };
 
-  const fetchStudentsDirectory = async () => {
-    try {
-      let url = '/api/admin/students';
-      const params = [];
-      if (searchQuery) params.push(`search=${encodeURIComponent(searchQuery)}`);
-      if (selectedBranch) params.push(`branch=${encodeURIComponent(selectedBranch)}`);
-      if (selectedYear) params.push(`year=${selectedYear}`);
-      
-      if (params.length > 0) url += `?${params.join('&')}`;
-      const data = await apiRequest(url);
-      setStudents(data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
+
 
   const fetchProblems = async () => {
     try {
@@ -832,7 +843,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export students.');
     }
   };
@@ -849,7 +861,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export SIH teams.');
     }
   };
@@ -869,7 +882,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export SIH judging sheet.');
     }
   };
@@ -889,7 +903,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export SIH room allocations.');
     }
   };
@@ -905,7 +920,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export full leaderboard.');
     }
   };
@@ -921,7 +937,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export Top-50 shortlist.');
     }
   };
@@ -938,7 +955,8 @@ export default function SuperAdminPage() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(dlUrl);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       alert(err.message || 'Failed to export event registrations.');
     }
   };
@@ -960,7 +978,8 @@ export default function SuperAdminPage() {
       setActionSuccess('Problem added successfully.');
       setNewProblem({ title: '', topic: '', difficulty: 'Easy', leetcode_link: '' });
       fetchProblems();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to add problem.');
     } finally {
       setActionLoading(false);
@@ -984,7 +1003,8 @@ export default function SuperAdminPage() {
       setActionSuccess('Problem updated successfully.');
       setEditingProblem(null);
       fetchProblems();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to update problem.');
     } finally {
       setActionLoading(false);
@@ -1004,7 +1024,8 @@ export default function SuperAdminPage() {
       
       setActionSuccess('Problem deleted successfully.');
       fetchProblems();
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to delete problem.');
     }
   };
@@ -1028,7 +1049,8 @@ export default function SuperAdminPage() {
       
       setActionSuccess('CodeChef weekly challenge updated successfully.');
       setCodechefForm({ week_number: '', contest_link: '', deadline: '' });
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to update contest link.');
     } finally {
       setActionLoading(false);
@@ -1043,7 +1065,7 @@ export default function SuperAdminPage() {
     setActionSuccess(null);
 
     try {
-      const payload: any = {
+      const payload: { subject: string; body: string; filter_type: string; student_ids?: string[] } = {
         subject: emailForm.subject,
         body: emailForm.body,
         filter_type: emailForm.filter_type
@@ -1064,7 +1086,8 @@ export default function SuperAdminPage() {
       setActionSuccess(`Bulk email broadcast complete! Simulated sending to ${res.recipient_count} student(s). Logs saved to debug outbox.`);
       setEmailForm({ subject: '', body: '', filter_type: 'all' });
       setSelectedStudentIds([]);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = asError(cause);
       setActionError(err.message || 'Failed to send bulk email.');
     } finally {
       setActionLoading(false);
@@ -1095,7 +1118,7 @@ export default function SuperAdminPage() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-8 shadow-xl backdrop-blur-sm glass-panel">
+          <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-8 shadow-none  glass-panel">
             {loginError && (
               <div className="mb-6 flex items-start gap-2.5 rounded-md border border-rose-950 bg-rose-950/20 p-3 text-xs text-rose-300">
                 <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
@@ -1159,14 +1182,15 @@ export default function SuperAdminPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="desk control mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       
       {/* Title Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
+      <div className="masthead flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[#8c7030]/20 pb-6">
         <div>
+          <p className="route-label">Administration</p>
           <h1 className="text-2xl font-bold tracking-tight text-white font-serif flex items-center gap-2">
             <ShieldCheck className="h-6.5 w-6.5 text-[#d4af37]" />
-            Super Admin Control Center
+            Super Admin <em>Control Center</em>
           </h1>
           <p className="text-xs text-zinc-500">
             Complete platform oversight: detailed student tracking, sheet controls, and messaging gateways.
@@ -1175,9 +1199,9 @@ export default function SuperAdminPage() {
       </div>
 
       {/* Tabs Row */}
-      <div className="flex border-b border-zinc-900 bg-zinc-950/40 p-1 rounded-lg max-w-4xl border border-[#8c7030]/15 overflow-x-auto">
+      <div className="control-tabs" role="group" aria-label="Administration sections">
         <button
-          onClick={() => setActiveTab('analytics')}
+          aria-pressed={activeTab === 'analytics'} onClick={() => setActiveTab('analytics')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'analytics' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1186,7 +1210,7 @@ export default function SuperAdminPage() {
           Analytics
         </button>
         <button
-          onClick={() => setActiveTab('directory')}
+          aria-pressed={activeTab === 'directory'} onClick={() => setActiveTab('directory')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'directory' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1195,7 +1219,7 @@ export default function SuperAdminPage() {
           Directory
         </button>
         <button
-          onClick={() => setActiveTab('problems')}
+          aria-pressed={activeTab === 'problems'} onClick={() => setActiveTab('problems')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'problems' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1204,7 +1228,7 @@ export default function SuperAdminPage() {
           DSA Sheet
         </button>
         <button
-          onClick={() => setActiveTab('scan_admins')}
+          aria-pressed={activeTab === 'scan_admins'} onClick={() => setActiveTab('scan_admins')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'scan_admins' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1213,7 +1237,7 @@ export default function SuperAdminPage() {
           Scan Admins
         </button>
         <button
-          onClick={() => setActiveTab('super_admins')}
+          aria-pressed={activeTab === 'super_admins'} onClick={() => setActiveTab('super_admins')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'super_admins' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1222,7 +1246,7 @@ export default function SuperAdminPage() {
           Super Admins
         </button>
         <button
-          onClick={() => setActiveTab('events')}
+          aria-pressed={activeTab === 'events'} onClick={() => setActiveTab('events')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'events' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1231,7 +1255,7 @@ export default function SuperAdminPage() {
           Events
         </button>
         <button
-          onClick={() => setActiveTab('leaderboard')}
+          aria-pressed={activeTab === 'leaderboard'} onClick={() => setActiveTab('leaderboard')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'leaderboard' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1240,7 +1264,7 @@ export default function SuperAdminPage() {
           Leaderboard
         </button>
         <button
-          onClick={() => setActiveTab('broadcast')}
+          aria-pressed={activeTab === 'broadcast'} onClick={() => setActiveTab('broadcast')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'broadcast' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1249,7 +1273,7 @@ export default function SuperAdminPage() {
           Broadcaster
         </button>
         <button
-          onClick={() => setActiveTab('feedback')}
+          aria-pressed={activeTab === 'feedback'} onClick={() => setActiveTab('feedback')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold uppercase tracking-wider rounded transition-colors whitespace-nowrap ${
             activeTab === 'feedback' ? 'bg-[#d4af37] text-black' : 'text-zinc-400 hover:text-white'
           }`}
@@ -1277,16 +1301,16 @@ export default function SuperAdminPage() {
       
       {/* 1. ANALYTICS TAB */}
       {activeTab === 'analytics' && analytics && (
-        <div className="space-y-8">
+        <div className="report space-y-8">
           {/* Key Aggregates Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="measures grid grid-cols-1 md:grid-cols-3 gap-6">
             
             {/* Registered Solvers */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Active Solvers</span>
-                <h3 className="text-3xl font-extrabold text-white mt-1">{analytics.total_students}</h3>
-                <p className="text-[10px] text-zinc-500 mt-1">Registered members in directory</p>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Active Solvers</span>
+                <h2 className="text-3xl font-extrabold text-white mt-1">{analytics.total_students}</h2>
+                <p className="text-xs text-zinc-500 mt-1">Registered members in directory</p>
               </div>
               <div className="h-12 w-12 rounded-full bg-[#d4af37]/10 border border-[#d4af37]/20 flex items-center justify-center">
                 <Users className="h-6 w-6 text-[#d4af37]" />
@@ -1296,9 +1320,9 @@ export default function SuperAdminPage() {
             {/* Total DSA Problems */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">Total Problems</span>
-                <h3 className="text-3xl font-extrabold text-white mt-1">{analytics.total_problems}</h3>
-                <p className="text-[10px] text-zinc-500 mt-1">Active questions in the sheet</p>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Total Problems</span>
+                <h2 className="text-3xl font-extrabold text-white mt-1">{analytics.total_problems}</h2>
+                <p className="text-xs text-zinc-500 mt-1">Active questions in the sheet</p>
               </div>
               <div className="h-12 w-12 rounded-full bg-[#d4af37]/10 border border-[#d4af37]/20 flex items-center justify-center">
                 <FolderKanban className="h-6 w-6 text-[#d4af37]" />
@@ -1308,11 +1332,11 @@ export default function SuperAdminPage() {
             {/* CodeChef Weekly Compliance */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-zinc-500 uppercase font-semibold">CodeChef Compliance</span>
-                <h3 className="text-3xl font-extrabold text-emerald-400 mt-1">
+                <span className="text-xs text-zinc-500 uppercase font-semibold">CodeChef Compliance</span>
+                <h2 className="text-3xl font-extrabold text-emerald-400 mt-1">
                   {analytics.codechef_compliance.rate}%
-                </h3>
-                <p className="text-[10px] text-zinc-500 mt-1">
+                </h2>
+                <p className="text-xs text-zinc-500 mt-1">
                   Week {analytics.codechef_compliance.week || 'N/A'} (Attended: {analytics.codechef_compliance.attended})
                 </p>
               </div>
@@ -1323,13 +1347,13 @@ export default function SuperAdminPage() {
 
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="report-grid grid grid-cols-1 lg:grid-cols-2 gap-8">
             
             {/* Topic-Wise Solve Rates */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3">
                 Topic Solve Percentage Across Club
-              </h3>
+              </h2>
               
               {analytics.topic_solve_rates.length === 0 ? (
                 <div className="text-center py-10 text-xs text-zinc-500">No submissions recorded yet.</div>
@@ -1339,7 +1363,7 @@ export default function SuperAdminPage() {
                     <div key={idx}>
                       <div className="flex justify-between text-xs mb-1">
                         <span className="font-semibold text-zinc-300">{ts.topic}</span>
-                        <span className="text-zinc-400 font-bold">{ts.rate}% <span className="text-[10px] font-normal text-zinc-500">({ts.solved_count} solves)</span></span>
+                        <span className="text-zinc-400 font-bold">{ts.rate}% <span className="text-xs font-normal text-zinc-500">({ts.solved_count} solves)</span></span>
                       </div>
                       <div className="h-2 w-full bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
                         <div 
@@ -1355,15 +1379,15 @@ export default function SuperAdminPage() {
 
             {/* Leaderboard */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                 <Award className="h-4.5 w-4.5 text-[#d4af37]" />
                 Top Performers Leaderboard
-              </h3>
+              </h2>
               
               {analytics.leaderboard.length === 0 ? (
                 <div className="text-center py-10 text-xs text-zinc-500">No student statistics logged.</div>
               ) : (
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider">
@@ -1382,7 +1406,7 @@ export default function SuperAdminPage() {
                           </td>
                           <td className="py-2.5 px-2 font-semibold text-white">
                             {student.name}
-                            <span className="block text-[10px] text-zinc-500 font-normal">{student.roll_number}</span>
+                            <span className="block text-xs text-zinc-500 font-normal">{student.roll_number}</span>
                           </td>
                           <td className="py-2.5 px-2">{student.branch} - Yr {student.year}</td>
                           <td className="py-2.5 px-2 text-center font-bold text-orange-400">
@@ -1401,17 +1425,17 @@ export default function SuperAdminPage() {
 
             {/* Attendance trends */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel lg:col-span-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                 <Clock className="h-4.5 w-4.5 text-[#d4af37]" />
                 Daily Attendance Trends (Last 7 Days)
-              </h3>
+              </h2>
               
               <div className="grid grid-cols-2 sm:grid-cols-7 gap-4 text-center">
                 {analytics.attendance_trend.map((day, idx) => (
                   <div key={idx} className="bg-zinc-900/40 border border-zinc-900 p-3 rounded">
-                    <span className="text-[10px] text-zinc-400 font-bold uppercase block mb-2">{day.date}</span>
+                    <span className="text-xs text-zinc-400 font-bold uppercase block mb-2">{day.date}</span>
                     <div className="space-y-1">
-                      <p className="text-sm font-bold text-emerald-400">{day.present} <span className="text-[9px] font-normal text-zinc-500">Present</span></p>
+                      <p className="text-sm font-bold text-emerald-400">{day.present} <span className="text-xs font-normal text-zinc-500">Present</span></p>
                       <p className="text-xs font-semibold text-zinc-500">{day.absent} Absent</p>
                     </div>
                   </div>
@@ -1508,7 +1532,7 @@ export default function SuperAdminPage() {
 
               return (
                 <div className="space-y-4">
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider">
@@ -1536,7 +1560,7 @@ export default function SuperAdminPage() {
                             <td className="py-3.5 px-3">{student.branch} - Yr {student.year}</td>
                             <td className="py-3.5 px-3 text-zinc-500">
                               {student.email}
-                              <span className="block text-[10px]">{student.phone}</span>
+                              <span className="block text-xs">{student.phone}</span>
                             </td>
                             <td className="py-3.5 px-3 text-center font-bold text-orange-400">
                               {student.streak} 🔥
@@ -1546,7 +1570,7 @@ export default function SuperAdminPage() {
                             </td>
                             <td className="py-3.5 px-3 text-right">
                               <span className="font-bold text-[#d4af37]">{student.percentage}%</span>
-                              <span className="block text-[10px] text-zinc-500 font-normal">({student.solved}/{student.total_problems} solved)</span>
+                              <span className="block text-xs text-zinc-500 font-normal">({student.solved}/{student.total_problems} solved)</span>
                             </td>
                             <td className="py-3.5 px-3 text-center">
                               <button
@@ -1601,14 +1625,14 @@ export default function SuperAdminPage() {
           {/* Create/Edit Form (L: 1 col) */}
           <div className="space-y-6">
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
                 <FolderKanban className="h-4.5 w-4.5 text-[#d4af37]" />
                 {editingProblem ? 'Edit DSA Problem' : 'Add New Problem'}
-              </h3>
+              </h2>
               
               <form onSubmit={editingProblem ? handleUpdateProblem : handleCreateProblem} className="space-y-4 text-xs">
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Problem Title</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Problem Title</label>
                   <input
                     type="text"
                     required
@@ -1623,7 +1647,7 @@ export default function SuperAdminPage() {
                 </div>
                 
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Topic Group</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Topic Group</label>
                   <input
                     type="text"
                     required
@@ -1638,11 +1662,11 @@ export default function SuperAdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Difficulty</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Difficulty</label>
                   <select
                     value={editingProblem ? editingProblem.difficulty : newProblem.difficulty}
                     onChange={(e) => {
-                      if (editingProblem) setEditingProblem({ ...editingProblem, difficulty: e.target.value as any });
+                      if (editingProblem) setEditingProblem({ ...editingProblem, difficulty: e.target.value as Problem['difficulty'] });
                       else setNewProblem({ ...newProblem, difficulty: e.target.value });
                     }}
                     className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2.5 text-white focus:border-[#d4af37] focus:outline-none"
@@ -1654,7 +1678,7 @@ export default function SuperAdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">LeetCode Link</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">LeetCode Link</label>
                   <input
                     type="url"
                     required
@@ -1692,9 +1716,9 @@ export default function SuperAdminPage() {
 
           {/* Problems List (R: 2 cols) */}
           <div className="lg:col-span-2 rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3">
               DSA Problems List
-            </h3>
+            </h2>
             
             <div className="overflow-x-auto max-h-[560px] overflow-y-auto pr-1">
               <table className="w-full text-left text-xs border-collapse">
@@ -1724,7 +1748,7 @@ export default function SuperAdminPage() {
                           </a>
                         </td>
                         <td className="py-3 px-2">
-                          <span className={`inline-block px-2 py-0.5 rounded border font-bold text-[9px] uppercase tracking-wider ${colors[prob.difficulty]}`}>
+                          <span className={`inline-block px-2 py-0.5 rounded border font-bold text-xs uppercase tracking-wider ${colors[prob.difficulty]}`}>
                             {prob.difficulty}
                           </span>
                         </td>
@@ -1760,14 +1784,14 @@ export default function SuperAdminPage() {
             {/* CodeChef Weekly Challenge Link Updater */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel flex flex-col justify-between">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
                   <Calendar className="h-4.5 w-4.5 text-[#d4af37]" />
                   Update Weekly CodeChef Challenge
-                </h3>
+                </h2>
                 
                 <form onSubmit={handleUpdateCodeChef} className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Contest Week Number</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Contest Week Number</label>
                     <input
                       type="number"
                       min="1"
@@ -1779,7 +1803,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">CodeChef Contest URL</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">CodeChef Contest URL</label>
                     <input
                       type="url"
                       required
@@ -1791,7 +1815,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Participation Deadline</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Participation Deadline</label>
                     <input
                       type="datetime-local"
                       required
@@ -1816,33 +1840,33 @@ export default function SuperAdminPage() {
             
             {/* Bulk Email Sender */}
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
                 <Megaphone className="h-4.5 w-4.5 text-[#d4af37]" />
                 Simulated Bulk Email Sender
-              </h3>
+              </h2>
               
               <form onSubmit={handleSendBulkEmail} className="space-y-4 text-xs">
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Target Recipient Group</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Target Recipient Group</label>
                   <select
                     value={emailForm.filter_type}
                     onChange={(e) => setEmailForm({ ...emailForm, filter_type: e.target.value })}
                     className="block w-full rounded border border-zinc-900 bg-zinc-900 px-3 py-2.5 text-white focus:border-[#d4af37] focus:outline-none"
                   >
                     <option value="all">Broadcast to All Students</option>
-                    <option value="missed_codechef">Students who missed this week's CodeChef</option>
+                    <option value="missed_codechef">Students who missed this week&apos;s CodeChef</option>
                     <option value="inactive">Inactive Students (0 Solved Problems)</option>
                     <option value="custom">Custom Selection (Select Specific Warriors Below)</option>
                   </select>
                   {emailForm.filter_type === 'custom' && (
-                    <div className="mt-2 text-[10px] text-[#d4af37] font-semibold">
+                    <div className="mt-2 text-xs text-[#d4af37] font-semibold">
                       Selected Recipients: {selectedStudentIds.length} student(s) selected in directory.
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Email Subject</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Email Subject</label>
                   <input
                     type="text"
                     required
@@ -1854,7 +1878,7 @@ export default function SuperAdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Message Body</label>
+                  <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Message Body</label>
                   <textarea
                     required
                     rows={6}
@@ -1883,11 +1907,11 @@ export default function SuperAdminPage() {
           <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-900 pb-4 mb-4">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-1.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-1.5">
                   <Users className="h-4.5 w-4.5 text-[#d4af37]" />
                   Warrior Recipient Directory ({broadcasterStudents.length} Registered)
-                </h3>
-                <p className="text-[10px] text-zinc-500">
+                </h2>
+                <p className="text-xs text-zinc-500">
                   Search and select specific students to target with custom email broadcasts.
                 </p>
               </div>
@@ -1912,7 +1936,7 @@ export default function SuperAdminPage() {
               <div className="overflow-x-auto max-h-80 overflow-y-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider text-[10px]">
+                    <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider text-xs">
                       <th className="py-2 px-2 text-center w-12">
                         <input
                           type="checkbox"
@@ -2001,10 +2025,10 @@ export default function SuperAdminPage() {
             {/* Left Column: List Scan Admins (8 cols) */}
             <div className="lg:col-span-8 space-y-6">
               <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                   <ShieldCheck className="h-4.5 w-4.5 text-[#d4af37]" />
                   Active Scan Admins Directory
-                </h3>
+                </h2>
 
                 {adminsLoading && scanAdmins.length === 0 ? (
                   <div className="text-center py-10">
@@ -2015,7 +2039,7 @@ export default function SuperAdminPage() {
                     No scan admins registered. Create one using the form on the right.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider">
@@ -2035,7 +2059,7 @@ export default function SuperAdminPage() {
                             <td className="py-3 px-3 text-zinc-400">{adm.phone_number}</td>
                             <td className="py-3 px-3 text-center">
                               {adm.roll_number === 'AVATTENDANCE' ? (
-                                <span className="text-[10px] text-zinc-600 font-bold uppercase">System Default</span>
+                                <span className="text-xs text-zinc-600 font-bold uppercase">System Default</span>
                               ) : (
                                 <button
                                   onClick={() => handleDeleteScanAdmin(adm.id)}
@@ -2058,14 +2082,14 @@ export default function SuperAdminPage() {
             {/* Right Column: Add Scan Admin Form (4 cols) */}
             <div className="lg:col-span-4 space-y-6">
               <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                   <Plus className="h-4.5 w-4.5 text-[#d4af37]" />
                   Add Scan Admin
-                </h3>
+                </h2>
 
                 <form onSubmit={handleAddScanAdmin} className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
                     <input
                       type="text"
                       required
@@ -2077,7 +2101,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">College Email</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">College Email</label>
                     <input
                       type="email"
                       required
@@ -2089,7 +2113,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Roll Number / Username</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Roll Number / Username</label>
                     <input
                       type="text"
                       required
@@ -2101,7 +2125,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
                     <input
                       type="text"
                       required
@@ -2113,7 +2137,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Password (Min 6 chars)</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Password (Min 6 chars)</label>
                     <input
                       type="password"
                       required
@@ -2150,10 +2174,10 @@ export default function SuperAdminPage() {
             {/* Left Column: List Super Admins (8 cols) */}
             <div className="lg:col-span-8 space-y-6">
               <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                   <ShieldCheck className="h-4.5 w-4.5 text-[#d4af37]" />
                   Active Super Admins Directory
-                </h3>
+                </h2>
 
                 {superAdminsLoading && superAdmins.length === 0 ? (
                   <div className="text-center py-10">
@@ -2164,7 +2188,7 @@ export default function SuperAdminPage() {
                     No other super admins registered. Create one using the form on the right.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-zinc-900 text-zinc-500 font-bold uppercase tracking-wider">
@@ -2184,7 +2208,7 @@ export default function SuperAdminPage() {
                             <td className="py-3 px-3 text-zinc-400">{adm.phone_number}</td>
                             <td className="py-3 px-3 text-center">
                               {adm.roll_number === 'AVSUPERADMIN' || adm.college_email === 'mithra@chakravyuha.club' ? (
-                                <span className="text-[10px] text-zinc-600 font-bold uppercase">Primary Owner</span>
+                                <span className="text-xs text-zinc-600 font-bold uppercase">Primary Owner</span>
                               ) : (
                                 <button
                                   onClick={() => handleDeleteSuperAdmin(adm.id)}
@@ -2207,14 +2231,14 @@ export default function SuperAdminPage() {
             {/* Right Column: Add Super Admin Form (4 cols) */}
             <div className="lg:col-span-4 space-y-6">
               <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-5 shadow-md glass-panel">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                   <Plus className="h-4.5 w-4.5 text-[#d4af37]" />
                   Add Super Admin
-                </h3>
+                </h2>
 
                 <form onSubmit={handleAddSuperAdmin} className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Full Name</label>
                     <input
                       type="text"
                       required
@@ -2226,7 +2250,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">College Email</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">College Email</label>
                     <input
                       type="email"
                       required
@@ -2238,7 +2262,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Roll Number / Username</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Roll Number / Username</label>
                     <input
                       type="text"
                       required
@@ -2250,7 +2274,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Phone Number</label>
                     <input
                       type="text"
                       required
@@ -2262,7 +2286,7 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Password (Min 6 chars)</label>
+                    <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Password (Min 6 chars)</label>
                     <input
                       type="password"
                       required
@@ -2294,10 +2318,10 @@ export default function SuperAdminPage() {
       {/* 7. LEADERBOARD TAB */}
       {activeTab === 'leaderboard' && (
         <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel animate-fade-in">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
             <Award className="h-5 w-5 text-[#d4af37]" />
             Global Solver Leaderboard Directory
-          </h3>
+          </h2>
           
           {leaderboardLoading ? (
             <div className="text-center py-12">
@@ -2315,10 +2339,10 @@ export default function SuperAdminPage() {
 
             return (
               <div className="space-y-4">
-                <div className="overflow-x-auto">
+                <div tabIndex={0} className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-zinc-900 text-[10px] uppercase font-bold tracking-wider text-zinc-500">
+                      <tr className="border-b border-zinc-900 text-xs uppercase font-bold tracking-wider text-zinc-500">
                         <th className="py-3 px-4 text-center w-16">Rank</th>
                         <th className="py-3 px-4">Warrior Name</th>
                         <th className="py-3 px-4">Roll Number</th>
@@ -2338,11 +2362,11 @@ export default function SuperAdminPage() {
                         >
                           <td className="py-3 px-4 text-center font-bold">
                             {row.rank === 1 ? (
-                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#d4af37] text-black font-extrabold text-[10px]">1</span>
+                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#d4af37] text-black font-extrabold text-xs">1</span>
                             ) : row.rank === 2 ? (
-                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-zinc-400 text-black font-extrabold text-[10px]">2</span>
+                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-zinc-400 text-black font-extrabold text-xs">2</span>
                             ) : row.rank === 3 ? (
-                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-amber-700 text-white font-extrabold text-[10px]">3</span>
+                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-amber-700 text-white font-extrabold text-xs">3</span>
                             ) : (
                               <span className="text-zinc-500 font-mono">#{row.rank}</span>
                             )}
@@ -2412,11 +2436,11 @@ export default function SuperAdminPage() {
         <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel animate-fade-in space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-900 pb-4">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] flex items-center gap-2">
                 <MessageSquare className="h-5 w-5 text-[#d4af37]" />
                 Warrior Insights & Event Feedback ({feedbacks.length} Responses)
-              </h3>
-              <p className="text-[10px] text-zinc-500">
+              </h2>
+              <p className="text-xs text-zinc-500">
                 Track how students evaluate overall event satisfaction, DSA concepts learning, and platform usability.
               </p>
             </div>
@@ -2462,12 +2486,12 @@ export default function SuperAdminPage() {
                             {fb.student_roll}
                           </span>
                         </div>
-                        <p className="text-[10px] text-zinc-500">
+                        <p className="text-xs text-zinc-500">
                           {fb.student_email} • {fb.student_branch} - Yr {fb.student_year}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-4 text-[10px] uppercase font-bold tracking-wider text-zinc-400">
+                      <div className="flex flex-wrap items-center gap-4 text-xs uppercase font-bold tracking-wider text-zinc-400">
                         <div className="flex items-center gap-1">
                           <span>Overall Event:</span>
                           <span className="text-[#d4af37] font-bold">{fb.q1_dsa_difficulty || 0}/5 ⭐</span>
@@ -2484,7 +2508,7 @@ export default function SuperAdminPage() {
                           <span>Platform:</span>
                           <span className="text-[#d4af37] font-bold">{fb.q10_platform_rating || 0}/5 ⭐</span>
                         </div>
-                        <div className="text-[10px] text-zinc-500 font-mono font-normal">
+                        <div className="text-xs text-zinc-500 font-mono font-normal">
                           {fb.submitted_at ? new Date(fb.submitted_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : 'N/A'}
                         </div>
                       </div>
@@ -2497,10 +2521,10 @@ export default function SuperAdminPage() {
                           
                           {/* Event Experience section */}
                           <div className="space-y-4">
-                            <h4 className="font-bold text-[#c5a059] uppercase tracking-wide text-[10px] border-b border-zinc-900 pb-1.5 flex items-center gap-1.5">
+                            <h3 className="font-bold text-[#c5a059] uppercase tracking-wide text-xs border-b border-zinc-900 pb-1.5 flex items-center gap-1.5">
                               <Terminal className="h-4 w-4" />
                               Section 1: Event Experience & Satisfaction
-                            </h4>
+                            </h3>
                             
                             <div className="space-y-2">
                               <p className="text-zinc-500 font-medium">1. Overall Event Rating:</p>
@@ -2542,10 +2566,10 @@ export default function SuperAdminPage() {
 
                           {/* DSA Concepts & AI section */}
                           <div className="space-y-4">
-                            <h4 className="font-bold text-[#c5a059] uppercase tracking-wide text-[10px] border-b border-zinc-900 pb-1.5 flex items-center gap-1.5">
+                            <h3 className="font-bold text-[#c5a059] uppercase tracking-wide text-xs border-b border-zinc-900 pb-1.5 flex items-center gap-1.5">
                               <Terminal className="h-4 w-4" />
                               Section 2: DSA Concepts & AI Assistance
-                            </h4>
+                            </h3>
 
                             <div className="space-y-2">
                               <p className="text-zinc-500 font-medium">6. DSA Concept Understanding Rating:</p>
@@ -2591,10 +2615,10 @@ export default function SuperAdminPage() {
 
                         {/* Open Ended & Future Section */}
                         <div className="space-y-4 pt-4 border-t border-zinc-900">
-                          <h4 className="font-bold text-[#c5a059] uppercase tracking-wide text-[10px] border-b border-zinc-900 pb-1.5 flex items-center gap-1.5">
+                          <h3 className="font-bold text-[#c5a059] uppercase tracking-wide text-xs border-b border-zinc-900 pb-1.5 flex items-center gap-1.5">
                             <Terminal className="h-4 w-4" />
                             Section 3: Open Responses & Future Outreach
-                          </h4>
+                          </h3>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
@@ -2696,25 +2720,25 @@ export default function SuperAdminPage() {
             <div className="space-y-6 animate-fade-in text-left">
               
               {/* Detailed Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-950/70 border border-zinc-900 p-6 rounded-2xl shadow-md">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-950/70 border border-zinc-900 p-6 rounded-xl shadow-md">
                 <div className="flex items-center gap-4">
                   <button
                     onClick={() => {
                       setSelectedEventId(null);
                       setEventRegistrations(null);
                     }}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white font-bold text-[10px] uppercase tracking-wider transition"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white font-bold text-xs uppercase tracking-wider transition"
                   >
                     <ChevronLeft className="h-4 w-4" /> Back
                   </button>
                   <div>
-                    <h3 className="text-base font-bold text-white font-serif tracking-wide flex items-center gap-2">
+                    <h2 className="text-base font-bold text-white font-serif tracking-wide flex items-center gap-2">
                       {eventRegistrations.event_name}
-                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded border bg-emerald-950/30 text-emerald-400 border-emerald-500/20">
+                      <span className="text-xs font-bold uppercase px-2 py-0.5 rounded border bg-emerald-950/30 text-emerald-400 border-emerald-500/20">
                         Active
                       </span>
-                    </h3>
-                    <p className="text-[10px] text-zinc-500 mt-1">Detailed registration roster and solver metrics.</p>
+                    </h2>
+                    <p className="text-xs text-zinc-500 mt-1">Detailed registration roster and solver metrics.</p>
                   </div>
                 </div>
                 
@@ -2722,20 +2746,20 @@ export default function SuperAdminPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={handleExportSihTeams}
-                      className="flex items-center justify-center gap-1.5 bg-zinc-950/40 text-zinc-400 hover:text-white border border-zinc-800 hover:border-zinc-700 px-4 py-2 rounded text-[10px] font-extrabold uppercase tracking-wider transition"
+                      className="flex items-center justify-center gap-1.5 bg-zinc-950/40 text-zinc-400 hover:text-white border border-zinc-800 hover:border-zinc-700 px-4 py-2 rounded text-xs font-extrabold uppercase tracking-wider transition"
                     >
                       <Download className="h-4 w-4" /> Roster Report
                     </button>
                     <button
                       onClick={handleExportSihRooms}
-                      className="flex items-center justify-center gap-1.5 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-950/60 border border-emerald-500/20 px-4 py-2 rounded text-[10px] font-extrabold uppercase tracking-wider transition"
+                      className="flex items-center justify-center gap-1.5 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-950/60 border border-emerald-500/20 px-4 py-2 rounded text-xs font-extrabold uppercase tracking-wider transition"
                       title={sihRoomFilter ? `Export room allocation for ${sihRoomFilter}` : "Export all room allocations"}
                     >
                       <Download className="h-4 w-4" /> Room Allocations {sihRoomFilter ? `(${sihRoomFilter})` : ''}
                     </button>
                     <button
                       onClick={handleExportSihJudging}
-                      className="flex items-center justify-center gap-1.5 bg-blue-950/40 text-blue-400 hover:bg-blue-950/60 border border-blue-500/20 px-4 py-2 rounded text-[10px] font-extrabold uppercase tracking-wider transition"
+                      className="flex items-center justify-center gap-1.5 bg-blue-950/40 text-blue-400 hover:bg-blue-950/60 border border-blue-500/20 px-4 py-2 rounded text-xs font-extrabold uppercase tracking-wider transition"
                       title={sihRoomFilter ? `Export judging sheets for ${sihRoomFilter}` : "Export all judging sheets"}
                     >
                       <Download className="h-4 w-4" /> Judging Sheets {sihRoomFilter ? `(${sihRoomFilter})` : ''}
@@ -2744,7 +2768,7 @@ export default function SuperAdminPage() {
                 ) : (
                   <button
                     onClick={() => handleExportEventRegistrations(selectedEventId!, eventRegistrations.event_name)}
-                    className="flex items-center justify-center gap-1.5 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-950/60 border border-emerald-500/20 px-4 py-2 rounded text-[10px] font-extrabold uppercase tracking-wider transition"
+                    className="flex items-center justify-center gap-1.5 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-950/60 border border-emerald-500/20 px-4 py-2 rounded text-xs font-extrabold uppercase tracking-wider transition"
                   >
                     <Download className="h-4 w-4" /> Download Excel Report
                   </button>
@@ -2768,7 +2792,7 @@ export default function SuperAdminPage() {
                               if (tab === 'marks' || tab === 'leaderboard') {
                                 setSihMarksLoading(true);
                                 apiRequest('/api/admin/sih/marks')
-                                  .then((d:any) => setSihMarks(d || []))
+                                  .then((d) => setSihMarks(d || []))
                                   .finally(() => setSihMarksLoading(false));
                               }
                               if (tab === 'email') {
@@ -2777,12 +2801,12 @@ export default function SuperAdminPage() {
                               if (tab === 'feedback_sih') {
                                 setSihFeedbacksLoading(true);
                                 apiRequest('/api/admin/sih/feedback')
-                                  .then((d:any) => setSihFeedbacks(d || []))
+                                  .then((d) => setSihFeedbacks(d || []))
                                   .catch(() => {})
                                   .finally(() => setSihFeedbacksLoading(false));
                               }
                             }}
-                            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition ${sihSubTab===tab ? 'text-black' : 'bg-zinc-900/40 text-zinc-400 hover:text-white'}`}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition ${sihSubTab===tab ? 'text-black' : 'bg-zinc-900/40 text-zinc-400 hover:text-white'}`}
                             style={sihSubTab===tab ? {background:'linear-gradient(135deg,#d4af37,#8c7030)'} : {}}
                           >
                             {tab === 'overview' ? '📊 Overview' : tab === 'marks' ? '✏️ Marks Entry' : tab === 'leaderboard' ? '🏆 Leaderboard' : tab === 'email' ? '📧 Send Emails' : '💬 Feedback'}
@@ -2795,23 +2819,23 @@ export default function SuperAdminPage() {
                         <div className="space-y-3">
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                              <span className="block text-xl font-black text-[#d4af37]">{sihAnalytics.total_teams}</span>
-                              <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Total Teams</span>
+                              <span className="block text-xl font-bold text-[#d4af37]">{sihAnalytics.total_teams}</span>
+                              <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Total Teams</span>
                             </div>
                             
                             <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                              <span className="block text-xl font-black text-white">{sihAnalytics.total_students}</span>
-                              <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Total Students</span>
+                              <span className="block text-xl font-bold text-white">{sihAnalytics.total_students}</span>
+                              <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Total Students</span>
                             </div>
 
                             <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                              <span className="block text-xl font-black text-rose-400">{sihAnalytics.gender_breakdown.Woman}</span>
-                              <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Women Participation</span>
+                              <span className="block text-xl font-bold text-rose-400">{sihAnalytics.gender_breakdown.Woman}</span>
+                              <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Women Participation</span>
                             </div>
 
                             <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                              <span className="block text-xl font-black text-blue-400">{sihAnalytics.gender_breakdown.Man}</span>
-                              <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Men Participation</span>
+                              <span className="block text-xl font-bold text-blue-400">{sihAnalytics.gender_breakdown.Man}</span>
+                              <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Men Participation</span>
                             </div>
                           </div>
 
@@ -2829,16 +2853,16 @@ export default function SuperAdminPage() {
                           >
                             <div className="flex items-center justify-between flex-wrap gap-2">
                               <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">
+                                <p className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">
                                   🎓 All-1st-Year Teams Registered
                                 </p>
-                                <p className="text-[10px] text-zinc-500 mt-0.5">
+                                <p className="text-xs text-zinc-500 mt-0.5">
                                   Teams where every member is a 1st-year student. Max cap: 20.
                                 </p>
                               </div>
                               <div className="text-right flex-shrink-0">
                                 <span
-                                  className="text-2xl font-black"
+                                  className="text-2xl font-bold"
                                   style={{
                                     color: sihAnalytics.all_first_year_teams >= 20 ? '#ef4444' : '#d4af37'
                                   }}
@@ -2847,7 +2871,7 @@ export default function SuperAdminPage() {
                                 </span>
                                 <span className="text-sm font-bold text-zinc-500"> / 20</span>
                                 {sihAnalytics.all_first_year_teams >= 20 && (
-                                  <p className="text-[9px] font-extrabold text-red-400 uppercase tracking-widest mt-0.5">Cap Reached</p>
+                                  <p className="text-xs font-extrabold text-red-400 uppercase tracking-widest mt-0.5">Cap Reached</p>
                                 )}
                               </div>
                             </div>
@@ -2863,7 +2887,7 @@ export default function SuperAdminPage() {
                                 }}
                               />
                             </div>
-                            <p className="text-[9px] text-zinc-600 text-right">
+                            <p className="text-xs text-zinc-600 text-right">
                               {Math.max(0, 20 - sihAnalytics.all_first_year_teams)} slot{Math.max(0, 20 - sihAnalytics.all_first_year_teams) !== 1 ? 's' : ''} remaining
                             </p>
                           </div>
@@ -2874,9 +2898,9 @@ export default function SuperAdminPage() {
                       {sihSubTab === 'overview' && sihAnalytics && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-5 space-y-3">
-                            <h4 className="text-[10px] font-black uppercase tracking-widest text-[#d4af37] border-b border-zinc-900 pb-2">Branch Distribution</h4>
+                            <h3 className="text-xs font-bold uppercase tracking-widest text-[#d4af37] border-b border-zinc-900 pb-2">Branch Distribution</h3>
                             <div className="grid grid-cols-2 gap-2 text-xs text-zinc-300">
-                              {Object.entries(sihAnalytics.branch_breakdown).map(([br, count]: any) => (
+                              {Object.entries(sihAnalytics.branch_breakdown).map(([br, count]) => (
                                 <div key={br} className="flex justify-between p-1 bg-zinc-900/40 rounded border border-zinc-900">
                                   <span>{br}</span>
                                   <span className="font-bold text-white">{count}</span>
@@ -2889,9 +2913,9 @@ export default function SuperAdminPage() {
                           </div>
 
                           <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-5 space-y-3">
-                            <h4 className="text-[10px] font-black uppercase tracking-widest text-[#d4af37] border-b border-zinc-900 pb-2">Study Year Distribution</h4>
+                            <h3 className="text-xs font-bold uppercase tracking-widest text-[#d4af37] border-b border-zinc-900 pb-2">Study Year Distribution</h3>
                             <div className="grid grid-cols-2 gap-2 text-xs text-zinc-300">
-                              {Object.entries(sihAnalytics.year_breakdown).map(([yr, count]: any) => (
+                              {Object.entries(sihAnalytics.year_breakdown).map(([yr, count]) => (
                                 <div key={yr} className="flex justify-between p-1 bg-zinc-900/40 rounded border border-zinc-900">
                                   <span>Year {yr}</span>
                                   <span className="font-bold text-white">{count}</span>
@@ -2909,7 +2933,7 @@ export default function SuperAdminPage() {
                       {sihSubTab === 'overview' && (
                       <div className="rounded-xl border border-indigo-900/30 bg-indigo-950/10 p-5 space-y-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <h4 className="text-sm font-bold text-white font-serif">Problem Statement Selection Analytics</h4>
+                          <h3 className="text-sm font-bold text-white font-serif">Problem Statement Selection Analytics</h3>
                           <AdminPSSelectionCountdown />
                         </div>
 
@@ -2917,25 +2941,25 @@ export default function SuperAdminPage() {
                         {psAnalytics && (
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/10 p-4 text-center flex flex-col justify-center">
-                              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 mb-1">PS Confirmed</p>
-                              <span className="text-2xl font-black text-emerald-400">{psAnalytics.confirmed}</span>
-                              <p className="text-[10px] text-zinc-500 mt-1">of {psAnalytics.total_teams} teams</p>
+                              <p className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1">PS Confirmed</p>
+                              <span className="text-2xl font-bold text-emerald-400">{psAnalytics.confirmed}</span>
+                              <p className="text-xs text-zinc-500 mt-1">of {psAnalytics.total_teams} teams</p>
                             </div>
                             <div className="rounded-xl border border-rose-900/40 bg-rose-950/10 p-4 text-center flex flex-col justify-center">
-                              <p className="text-[10px] font-black uppercase tracking-wider text-rose-400 mb-1">Not Selected</p>
-                              <span className="text-2xl font-black text-rose-400">{psAnalytics.not_confirmed}</span>
-                              <p className="text-[10px] text-zinc-500 mt-1">pending selection</p>
+                              <p className="text-xs font-bold uppercase tracking-wider text-rose-400 mb-1">Not Selected</p>
+                              <span className="text-2xl font-bold text-rose-400">{psAnalytics.not_confirmed}</span>
+                              <p className="text-xs text-zinc-500 mt-1">pending selection</p>
                             </div>
                             <div className="rounded-xl border border-[#d4af37]/20 bg-[#d4af37]/5 p-4 flex flex-col max-h-[140px]">
-                              <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37] mb-2 flex-shrink-0">PS Choice Distribution (All Chose Counts)</p>
+                              <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-2 flex-shrink-0">PS Choice Distribution (All Chose Counts)</p>
                               <div className="flex-1 overflow-y-auto pr-1 space-y-1.5 scrollbar-thin">
-                                {psAnalytics.ps_distribution.map((row: any, idx: number) => (
+                                {psAnalytics.ps_distribution.map((row, idx: number) => (
                                   <div key={idx} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-zinc-900 last:border-0">
                                     <div className="min-w-0">
                                       <p className="text-zinc-300 font-mono font-semibold">{row.ps_number}</p>
-                                      <p className="text-[9px] text-zinc-500 truncate" title={row.title}>{row.title}</p>
+                                      <p className="text-xs text-zinc-500 truncate" title={row.title}>{row.title}</p>
                                     </div>
-                                    <span className="text-[#d4af37] font-black flex-shrink-0 ml-2">{row.team_count} team{row.team_count !== 1 ? 's' : ''}</span>
+                                    <span className="text-[#d4af37] font-bold flex-shrink-0 ml-2">{row.team_count} team{row.team_count !== 1 ? 's' : ''}</span>
                                   </div>
                                 ))}
                                 {psAnalytics.ps_distribution.length === 0 && <p className="text-xs text-zinc-600">No selections yet</p>}
@@ -2950,7 +2974,7 @@ export default function SuperAdminPage() {
                             <button
                               key={f}
                               onClick={() => { setPsFilter(f); setPsTeamsPage(1); }}
-                              className={`px-3 py-1.5 rounded text-[10px] font-black uppercase tracking-wider transition ${
+                              className={`px-3 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition ${
                                 psFilter === f
                                   ? f === 'confirmed' ? 'bg-emerald-950/40 border border-emerald-900/40 text-emerald-300'
                                   : f === 'not_confirmed' ? 'bg-rose-950/40 border border-rose-900/40 text-rose-300'
@@ -2980,26 +3004,26 @@ export default function SuperAdminPage() {
                           <p className="text-sm text-zinc-500 text-center py-6">No teams match the filter.</p>
                         ) : (
                           <div className="space-y-2">
-                            {psTeams.map((team: any) => (
+                            {psTeams.map((team) => (
                               <div key={team.id} className="rounded-xl border border-zinc-900/60 bg-zinc-950/30 p-4 flex items-start gap-4 flex-wrap">
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-xs font-black text-white">{team.team_name}</p>
-                                  <p className="text-[10px] text-zinc-400 mt-0.5">Leader: {team.leader_name}</p>
-                                  <p className="text-[10px] text-zinc-500 mt-0.5">Registered: {new Date(team.created_at).toLocaleDateString('en-IN')}</p>
+                                  <p className="text-xs font-bold text-white">{team.team_name}</p>
+                                  <p className="text-xs text-zinc-400 mt-0.5">Leader: {team.leader_name}</p>
+                                  <p className="text-xs text-zinc-500 mt-0.5">Registered: {new Date(team.created_at).toLocaleDateString('en-IN')}</p>
                                 </div>
                                 {team.ps_selection ? (
                                   <div className="text-right space-y-0.5 flex-shrink-0">
                                     <div className="flex items-center gap-2 justify-end">
-                                      <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">✓ Confirmed</span>
-                                      <span className="text-[10px] font-black text-[#d4af37] font-mono">{team.ps_selection.ps_number}</span>
+                                      <span className="text-xs font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/30 text-emerald-400">✓ Confirmed</span>
+                                      <span className="text-xs font-bold text-[#d4af37] font-mono">{team.ps_selection.ps_number}</span>
                                       {team.ps_selection.last_edited_by_admin && (
                                         <span className="text-[8px] font-bold uppercase px-1 py-0.5 rounded bg-blue-950/40 border border-blue-800/40 text-blue-400">Admin Edited</span>
                                       )}
                                     </div>
-                                    <p className="text-[10px] text-zinc-400 text-right">{team.ps_selection.title?.slice(0, 60)}{team.ps_selection.title?.length > 60 ? '...' : ''}</p>
+                                    <p className="text-xs text-zinc-400 text-right">{team.ps_selection.title?.slice(0, 60)}{team.ps_selection.title?.length > 60 ? '...' : ''}</p>
                                   </div>
                                 ) : (
-                                  <span className="text-[9px] font-black uppercase px-2 py-1 rounded bg-rose-950/30 border border-rose-900/30 text-rose-400">Not Selected</span>
+                                  <span className="text-xs font-bold uppercase px-2 py-1 rounded bg-rose-950/30 border border-rose-900/30 text-rose-400">Not Selected</span>
                                 )}
                                 <div className="flex gap-2 flex-shrink-0">
                                   {team.ps_selection && (
@@ -3011,18 +3035,19 @@ export default function SuperAdminPage() {
                                             alert('PS selection removed successfully!');
                                             
                                             // Refresh ps teams list
-                                            const d: any = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
+                                            const d = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
                                             setPsTeams(d.items); 
                                             setPsTeamsTotal(d.total);
                                             
-                                            const a: any = await apiRequest('/api/admin/sih/ps-analytics');
+                                            const a = await apiRequest('/api/admin/sih/ps-analytics');
                                             setPsAnalytics(a);
-                                          } catch (err: any) {
+                                          } catch (cause) {
+                                            const err = asError(cause);
                                             alert(err.message || 'Failed to remove PS selection.');
                                           }
                                         }
                                       }}
-                                      className="px-2.5 py-1.5 rounded text-[9px] font-black uppercase tracking-wider border border-rose-900/40 bg-rose-950/15 text-rose-400 hover:bg-rose-950/30 hover:border-rose-700 transition"
+                                      className="px-2.5 py-1.5 rounded text-xs font-bold uppercase tracking-wider border border-rose-900/40 bg-rose-950/15 text-rose-400 hover:bg-rose-950/30 hover:border-rose-700 transition"
                                     >
                                       Remove PS
                                     </button>
@@ -3036,7 +3061,7 @@ export default function SuperAdminPage() {
                                       setPsOverrideList([]);
                                       setPsOverrideMsg(null);
                                     }}
-                                    className="px-2.5 py-1.5 rounded text-[9px] font-black uppercase tracking-wider border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500 transition"
+                                    className="px-2.5 py-1.5 rounded text-xs font-bold uppercase tracking-wider border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500 transition"
                                   >
                                     Edit PS
                                   </button>
@@ -3062,16 +3087,16 @@ export default function SuperAdminPage() {
 
                       {/* Admin PS Override Modal */}
                       {psOverrideTeamId !== null && (
-                        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(12px)' }}>
-                          <div className="relative w-full max-w-lg rounded-2xl overflow-hidden" style={{ background: '#0a0900', border: '1px solid rgba(212,175,55,0.3)' }}>
+                        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'var(--scrim)', backdropFilter: 'blur(12px)' }}>
+                          <div className="relative w-full max-w-lg rounded-xl overflow-hidden" style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.3)' }}>
                             <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#8c7030,#d4af37)' }} />
                             <button onClick={() => setPsOverrideTeamId(null)} className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-500 hover:text-white hover:bg-white/10 transition">
                               <X className="h-4 w-4" />
                             </button>
                             <div className="p-6 space-y-4">
                               <div>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">Admin Override — PS Selection</p>
-                                <h3 className="text-base font-extrabold text-white mt-0.5">{psOverrideTeamName}</h3>
+                                <p className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">Admin Override — PS Selection</p>
+                                <h2 className="text-base font-extrabold text-white mt-0.5">{psOverrideTeamName}</h2>
                               </div>
                               <div className="flex gap-2">
                                 <input
@@ -3083,7 +3108,7 @@ export default function SuperAdminPage() {
                                     if (e.key === 'Enter') {
                                       setPsOverrideLoading(true);
                                       try {
-                                        const d: any = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
+                                        const d = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
                                         setPsOverrideList(d.items);
                                       } finally { setPsOverrideLoading(false); }
                                     }
@@ -3094,7 +3119,7 @@ export default function SuperAdminPage() {
                                   onClick={async () => {
                                     setPsOverrideLoading(true);
                                     try {
-                                      const d: any = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
+                                      const d = await apiRequest(`/api/admin/sih/ps-list?search=${encodeURIComponent(psOverrideSearch)}&limit=20`);
                                       setPsOverrideList(d.items);
                                     } finally { setPsOverrideLoading(false); }
                                   }}
@@ -3105,7 +3130,7 @@ export default function SuperAdminPage() {
                               </div>
                               {psOverrideLoading && <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#d4af37]"></div></div>}
                               <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
-                                {psOverrideList.map((ps: any) => (
+                                {psOverrideList.map((ps) => (
                                   <div
                                     key={ps.id}
                                     onClick={() => setPsOverrideSelected(psOverrideSelected?.id === ps.id ? null : ps)}
@@ -3115,7 +3140,7 @@ export default function SuperAdminPage() {
                                       background: psOverrideSelected?.id === ps.id ? 'rgba(20,16,0,0.7)' : 'rgba(10,10,10,0.4)',
                                     }}
                                   >
-                                    <p className="text-[9px] font-black uppercase text-[#d4af37]">{ps.ps_number}</p>
+                                    <p className="text-xs font-bold uppercase text-[#d4af37]">{ps.ps_number}</p>
                                     <p className="text-xs font-semibold text-white mt-0.5">{ps.title}</p>
                                   </div>
                                 ))}
@@ -3139,18 +3164,19 @@ export default function SuperAdminPage() {
                                       });
                                       setPsOverrideMsg(`✅ PS updated to ${psOverrideSelected.ps_number}`);
                                       // Refresh ps teams list
-                                      const d: any = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
+                                      const d = await apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`);
                                       setPsTeams(d.items); setPsTeamsTotal(d.total);
-                                      const a: any = await apiRequest('/api/admin/sih/ps-analytics');
+                                      const a = await apiRequest('/api/admin/sih/ps-analytics');
                                       setPsAnalytics(a);
-                                    } catch (err: any) {
+                                    } catch (cause) {
+                                      const err = asError(cause);
                                       setPsOverrideMsg('❌ ' + (err.message || 'Failed to update PS.'));
                                     } finally {
                                       setPsOverrideSubmitting(false);
                                     }
                                   }}
-                                  className="flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition disabled:opacity-40 flex items-center justify-center gap-2"
-                                  style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}
+                                  className="flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition disabled:opacity-40 flex items-center justify-center gap-2"
+                                  style={{ background: 'var(--action)', color: '#000' }}
                                 >
                                   {psOverrideSubmitting ? <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-black"></div> Saving...</> : '→ Override PS'}
                                 </button>
@@ -3165,17 +3191,17 @@ export default function SuperAdminPage() {
                       <div className="rounded-xl border border-zinc-900 bg-zinc-950/50 p-5 space-y-4">
                         {/* Header with search */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <h4 className="text-sm font-bold text-white font-serif tracking-wide flex-shrink-0">
+                          <h3 className="text-sm font-bold text-white font-serif tracking-wide flex-shrink-0">
                             Registered Teams &amp; Rosters
-                            <span className="ml-2 text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">
-                              ({sihTeams.filter((t: any) => {
+                            <span className="ml-2 text-xs font-extrabold text-zinc-500 uppercase tracking-widest">
+                              ({sihTeams.filter((t) => {
                                 const q = sihSearch.toLowerCase();
                                 const matchName = !q || t.team_name?.toLowerCase().includes(q) || t.leader_name?.toLowerCase().includes(q);
                                 const matchRoom = !sihRoomFilter || (t.room_number || '').toLowerCase() === sihRoomFilter.toLowerCase();
                                 return matchName && matchRoom;
                               }).length} {sihSearch || sihRoomFilter ? 'found' : 'total'})
                             </span>
-                          </h4>
+                          </h3>
                           <div className="relative w-full sm:w-64">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500 pointer-events-none" />
                             <input
@@ -3201,7 +3227,7 @@ export default function SuperAdminPage() {
                             className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-xs text-white focus:outline-none focus:border-[#d4af37]/50 w-32 flex-shrink-0"
                           >
                             <option value="">All Rooms</option>
-                            {Array.from(new Set(sihTeams.map((t: any) => t.room_number).filter(Boolean))).sort().map((room: any) => (
+                            {Array.from(new Set(sihTeams.map((t) => t.room_number).filter((room): room is string => !!room))).sort().map((room) => (
                               <option key={room} value={room}>{room}</option>
                             ))}
                           </select>
@@ -3217,8 +3243,8 @@ export default function SuperAdminPage() {
                               setAddSihSuccess(null);
                               setAddSihTeamModalOpen(true);
                             }}
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider transition hover:scale-105 active:scale-95"
-                            style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)', color: '#000' }}
+                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition hover:scale-105 active:scale-95"
+                            style={{ background: 'var(--action)', color: '#000' }}
                           >
                             <Plus className="h-3.5 w-3.5" /> Add Team
                           </button>
@@ -3226,7 +3252,7 @@ export default function SuperAdminPage() {
 
                         {(() => {
                           const q = sihSearch.toLowerCase();
-                          const filtered = sihTeams.filter((t: any) => {
+                          const filtered = sihTeams.filter((t) => {
                             const matchName = !q || t.team_name?.toLowerCase().includes(q) || t.leader_name?.toLowerCase().includes(q);
                             const matchRoom = !sihRoomFilter || (t.room_number || '').toLowerCase() === sihRoomFilter.toLowerCase();
                             return matchName && matchRoom;
@@ -3245,9 +3271,9 @@ export default function SuperAdminPage() {
                           return (
                             <>
                               <div className="space-y-4">
-                                {paginated.map((team: any) => {
+                                {paginated.map((team) => {
                                   const isExpanded = sihExpandedTeamId === team.id;
-                                  const womanCount = team.members.filter((m: any) => m.gender === 'Woman').length;
+                                  const womanCount = team.members.filter((m) => m.gender === 'Woman').length;
                                   return (
                                     <div key={team.id} className="rounded-lg border border-zinc-900 bg-zinc-950 overflow-hidden text-[11px]">
                                       {/* Header */}
@@ -3257,19 +3283,19 @@ export default function SuperAdminPage() {
                                       >
                                         <div className="space-y-1">
                                           <h5 className="text-sm font-extrabold text-white">{team.team_name}</h5>
-                                          <p className="text-[10px] text-zinc-500">
+                                          <p className="text-xs text-zinc-500">
                                             Leader: <span className="text-zinc-300 font-semibold">{team.leader_name}</span> &bull; 
                                             Registered: <span className="text-zinc-400 font-semibold">{new Date(team.created_at).toLocaleDateString()}</span>
                                             {team.room_number && (
-                                              <> &bull; Room: <span className="text-[#d4af37] font-black">{team.room_number}</span></>
+                                              <> &bull; Room: <span className="text-[#d4af37] font-bold">{team.room_number}</span></>
                                             )}
                                           </p>
                                         </div>
                                         <div className="flex items-center gap-3">
-                                          <span className="px-2 py-0.5 rounded border border-emerald-900 bg-emerald-950/20 text-emerald-400 text-[9px] font-bold uppercase tracking-wider">
+                                          <span className="px-2 py-0.5 rounded border border-emerald-900 bg-emerald-950/20 text-emerald-400 text-xs font-bold uppercase tracking-wider">
                                             {womanCount} Woman Member(s)
                                           </span>
-                                          <span className="px-2.5 py-1 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-[10px] font-bold uppercase tracking-wide">
+                                          <span className="px-2.5 py-1 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-xs font-bold uppercase tracking-wide">
                                             {isExpanded ? 'Hide Roster' : 'View Roster'}
                                           </span>
                                         </div>
@@ -3278,10 +3304,10 @@ export default function SuperAdminPage() {
                                       {/* Expanded roster */}
                                       {isExpanded && (
                                         <div className="border-t border-zinc-900/60 p-4 bg-zinc-950/40">
-                                          <div className="overflow-x-auto">
+                                          <div tabIndex={0} className="overflow-x-auto">
                                             <table className="w-full text-left border-collapse text-xs">
                                               <thead>
-                                                <tr className="border-b border-zinc-900 text-[9px] uppercase font-bold tracking-wider text-zinc-500">
+                                                <tr className="border-b border-zinc-900 text-xs uppercase font-bold tracking-wider text-zinc-500">
                                                   <th className="py-2 px-3">Role</th>
                                                   <th className="py-2 px-3">Full Name</th>
                                                   <th className="py-2 px-3">Roll Number</th>
@@ -3293,13 +3319,13 @@ export default function SuperAdminPage() {
                                                 </tr>
                                               </thead>
                                               <tbody className="divide-y divide-zinc-900/40 text-zinc-300">
-                                                {team.members.map((m: any, idx: number) => (
+                                                {team.members.map((m, idx: number) => (
                                                   <tr key={idx} className="hover:bg-zinc-900/10">
                                                     <td className="py-2.5 px-3">
                                                       {m.is_leader ? (
                                                         <span className="px-1.5 py-0.5 rounded bg-[#d4af37]/10 border border-[#d4af37]/20 text-[#d4af37] text-[8px] font-bold uppercase">Leader</span>
                                                       ) : (
-                                                        <span className="text-zinc-500 text-[9px] font-medium uppercase">Teammate {idx}</span>
+                                                        <span className="text-zinc-500 text-xs font-medium uppercase">Teammate {idx}</span>
                                                       )}
                                                     </td>
                                                     <td className="py-2.5 px-3 font-semibold text-white">{m.full_name}</td>
@@ -3323,13 +3349,13 @@ export default function SuperAdminPage() {
                                           <div className="flex justify-end gap-3 pt-4 border-t border-zinc-900/60 mt-4">
                                             <button
                                               onClick={() => handleStartEditTeam(team)}
-                                              className="px-4 py-2 rounded bg-zinc-900 border border-zinc-800 hover:border-[#d4af37]/65 text-white font-extrabold text-[10px] uppercase tracking-wider transition"
+                                              className="px-4 py-2 rounded bg-zinc-900 border border-zinc-800 hover:border-[#d4af37]/65 text-white font-extrabold text-xs uppercase tracking-wider transition"
                                             >
                                               Edit Team
                                             </button>
                                             <button
                                               onClick={() => handleDeleteTeam(team.id, team.team_name)}
-                                              className="px-4 py-2 rounded bg-red-950/20 border border-red-900/50 hover:border-red-600 text-red-300 hover:text-white font-extrabold text-[10px] uppercase tracking-wider transition"
+                                              className="px-4 py-2 rounded bg-red-950/20 border border-red-900/50 hover:border-red-600 text-red-300 hover:text-white font-extrabold text-xs uppercase tracking-wider transition"
                                             >
                                               Delete Team
                                             </button>
@@ -3344,7 +3370,7 @@ export default function SuperAdminPage() {
                               {/* Pagination Controls */}
                               {totalPages > 1 && (
                                 <div className="flex items-center justify-between pt-4 border-t border-zinc-900/60">
-                                  <p className="text-[10px] text-zinc-500">
+                                  <p className="text-xs text-zinc-500">
                                     Page <span className="text-white font-bold">{sihPage}</span> of <span className="text-white font-bold">{totalPages}</span>
                                     &nbsp;&bull;&nbsp;Showing {(sihPage - 1) * SIH_PAGE_SIZE + 1}–{Math.min(sihPage * SIH_PAGE_SIZE, filtered.length)} of {filtered.length}
                                   </p>
@@ -3352,14 +3378,14 @@ export default function SuperAdminPage() {
                                     <button
                                       onClick={() => setSihPage(1)}
                                       disabled={sihPage === 1}
-                                      className="px-2 py-1 rounded text-[10px] font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                      className="px-2 py-1 rounded text-xs font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
                                     >
                                       «
                                     </button>
                                     <button
                                       onClick={() => setSihPage(p => Math.max(1, p - 1))}
                                       disabled={sihPage === 1}
-                                      className="px-2.5 py-1 rounded text-[10px] font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                      className="px-2.5 py-1 rounded text-xs font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
                                     >
                                       ‹ Prev
                                     </button>
@@ -3372,12 +3398,12 @@ export default function SuperAdminPage() {
                                       }, [])
                                       .map((item, i) =>
                                         item === '…' ? (
-                                          <span key={`ellipsis-${i}`} className="px-1 text-zinc-600 text-[10px]">…</span>
+                                          <span key={`ellipsis-${i}`} className="px-1 text-zinc-600 text-xs">…</span>
                                         ) : (
                                           <button
                                             key={item}
                                             onClick={() => setSihPage(item as number)}
-                                            className={`px-2.5 py-1 rounded text-[10px] font-bold border transition ${
+                                            className={`px-2.5 py-1 rounded text-xs font-bold border transition ${
                                               sihPage === item
                                                 ? 'bg-[#d4af37] text-black border-[#d4af37]'
                                                 : 'border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600'
@@ -3390,14 +3416,14 @@ export default function SuperAdminPage() {
                                     <button
                                       onClick={() => setSihPage(p => Math.min(totalPages, p + 1))}
                                       disabled={sihPage === totalPages}
-                                      className="px-2.5 py-1 rounded text-[10px] font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                      className="px-2.5 py-1 rounded text-xs font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
                                     >
                                       Next ›
                                     </button>
                                     <button
                                       onClick={() => setSihPage(totalPages)}
                                       disabled={sihPage === totalPages}
-                                      className="px-2 py-1 rounded text-[10px] font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                      className="px-2 py-1 rounded text-xs font-bold border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 transition disabled:opacity-30 disabled:cursor-not-allowed"
                                     >
                                       »
                                     </button>
@@ -3414,49 +3440,49 @@ export default function SuperAdminPage() {
                       {sihSubTab === 'marks' && (
                         <div className="rounded-xl border border-zinc-900 bg-zinc-950/50 p-5 space-y-4">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <h4 className="text-sm font-bold text-white font-serif tracking-wide">Marks Entry — By Room</h4>
+                            <h3 className="text-sm font-bold text-white font-serif tracking-wide">Marks Entry — By Room</h3>
                             <select
                               value={marksRoomFilter}
                               onChange={e => setMarksRoomFilter(e.target.value)}
                               className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-2 text-xs text-white focus:outline-none focus:border-[#d4af37]/50 w-36"
                             >
                               <option value="">All Rooms</option>
-                              {Array.from(new Set(sihTeams.map((t:any)=>t.room_number).filter(Boolean))).sort().map((r:any)=>(
+                              {Array.from(new Set(sihTeams.map((t)=>t.room_number).filter((room): room is string => !!room))).sort().map((r)=>(
                                 <option key={r} value={r}>{r}</option>
                               ))}
                             </select>
                           </div>
                           <div className="space-y-2">
                             {sihTeams
-                              .filter((t:any) => !marksRoomFilter || (t.room_number||'').toLowerCase()===marksRoomFilter.toLowerCase())
-                              .map((team:any) => {
-                                const existingScore = sihMarks.find((m:any)=>m.team_id===team.id);
+                              .filter((t) => !marksRoomFilter || (t.room_number||'').toLowerCase()===marksRoomFilter.toLowerCase())
+                              .map((team) => {
+                                const existingScore = sihMarks.find((m)=>m.team_id===team.id);
                                 return (
                                   <div key={team.id} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-900 bg-zinc-950 p-3">
                                     <div className="flex-1 min-w-0">
                                       <p className="text-xs font-bold text-white truncate">{team.team_name}</p>
-                                      <p className="text-[10px] text-zinc-500">
+                                      <p className="text-xs text-zinc-500">
                                         Room: <span className="text-[#d4af37] font-semibold">{team.room_number || '—'}</span>
                                       </p>
                                     </div>
                                     <div className="flex items-center gap-2 flex-shrink-0">
                                       {existingScore && (
                                         <div className="text-right">
-                                          <span className="text-[10px] font-black text-white">{existingScore.raw_total}/100</span>
-                                          <span className="ml-2 text-[10px] font-black" style={{color:'#d4af37'}}>→ {existingScore.normalized_score.toFixed(1)}</span>
+                                          <span className="text-xs font-bold text-white">{existingScore.raw_total}/100</span>
+                                          <span className="ml-2 text-xs font-bold" style={{color:'#d4af37'}}>→ {existingScore.normalized_score.toFixed(1)}</span>
                                         </div>
                                       )}
                                       <button
                                         onClick={() => {
                                           setMarksModalTeam(team);
-                                          const FIELDS = ['j1_problem_understanding','j1_innovation','j1_technical_feasibility','j1_scalability_impact','j1_presentation_qa','j2_problem_understanding','j2_innovation','j2_technical_feasibility','j2_scalability_impact','j2_presentation_qa'];
+                                          const FIELDS = ['j1_problem_understanding','j1_innovation','j1_technical_feasibility','j1_scalability_impact','j1_presentation_qa','j2_problem_understanding','j2_innovation','j2_technical_feasibility','j2_scalability_impact','j2_presentation_qa'] as const;
                                           const init: Record<string,number> = {};
                                           FIELDS.forEach(f => init[f] = existingScore?.[f] ?? 0);
                                           setMarksForm(init);
                                           setMarksError(null);
                                           setMarksModalOpen(true);
                                         }}
-                                        className="px-2.5 py-1.5 rounded text-[10px] font-black uppercase tracking-wider transition hover:scale-105"
+                                        className="px-2.5 py-1.5 rounded text-xs font-bold uppercase tracking-wider transition hover:scale-105"
                                         style={{background:'linear-gradient(135deg,#d4af37,#8c7030)',color:'#000'}}
                                       >
                                         {existingScore ? 'Edit' : 'Enter'}
@@ -3466,13 +3492,13 @@ export default function SuperAdminPage() {
                                           <div className="flex gap-1">
                                             <button onClick={async()=>{
                                               await apiRequest(`/api/admin/sih/marks/${team.id}`,{method:'DELETE'});
-                                              setSihMarks(p=>p.filter((m:any)=>m.team_id!==team.id));
+                                              setSihMarks(p=>p.filter((m)=>m.team_id!==team.id));
                                               setDeleteMarksConfirm(null);
-                                            }} className="px-2 py-1 rounded text-[9px] font-black bg-red-900/60 border border-red-800 text-red-300 hover:bg-red-900">Yes</button>
-                                            <button onClick={()=>setDeleteMarksConfirm(null)} className="px-2 py-1 rounded text-[9px] font-black bg-zinc-800 text-zinc-400 hover:text-white">No</button>
+                                            }} className="px-2 py-1 rounded text-xs font-bold bg-red-900/60 border border-red-800 text-red-300 hover:bg-red-900">Yes</button>
+                                            <button onClick={()=>setDeleteMarksConfirm(null)} className="px-2 py-1 rounded text-xs font-bold bg-zinc-800 text-zinc-400 hover:text-white">No</button>
                                           </div>
                                         ) : (
-                                          <button onClick={()=>setDeleteMarksConfirm(team.id)} className="px-2 py-1 rounded text-[9px] bg-red-950/40 border border-red-900/40 text-red-400 hover:bg-red-900/60 transition">🗑</button>
+                                          <button onClick={()=>setDeleteMarksConfirm(team.id)} className="px-2 py-1 rounded text-xs bg-red-950/40 border border-red-900/40 text-red-400 hover:bg-red-900/60 transition">🗑</button>
                                         )
                                       )}
                                     </div>
@@ -3488,19 +3514,19 @@ export default function SuperAdminPage() {
                         <div className="rounded-xl border border-zinc-900 bg-zinc-950/50 p-5 space-y-4">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                              <h4 className="text-sm font-bold text-white font-serif">🏆 Normalized Leaderboard</h4>
-                              <span className="text-[10px] text-zinc-500">{sihMarks.length} teams scored</span>
+                              <h3 className="text-sm font-bold text-white font-serif">🏆 Normalized Leaderboard</h3>
+                              <span className="text-xs text-zinc-500">{sihMarks.length} teams scored</span>
                             </div>
                             <div className="flex gap-2 flex-wrap">
                               <button
                                 onClick={handleExportSihLeaderboard}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white border border-zinc-700"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white border border-zinc-700"
                               >
                                 📊 Full Leaderboard
                               </button>
                               <button
                                 onClick={handleExportSihShortlist}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition border border-[#d4af37]/40 text-[#d4af37] hover:bg-[#d4af37]/10"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition border border-[#d4af37]/40 text-[#d4af37] hover:bg-[#d4af37]/10"
                               >
                                 🏅 Top 50 Shortlist
                               </button>
@@ -3515,25 +3541,25 @@ export default function SuperAdminPage() {
                               <table className="w-full text-left text-[11px]">
                                 <thead>
                                   <tr className="border-b border-zinc-900 bg-zinc-900/40">
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Rank</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Team</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Room</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Raw</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">P.U</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Inn.</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Tech.</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Scale.</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-zinc-500">Pres.</th>
-                                    <th className="py-2.5 px-3 text-[9px] font-black uppercase tracking-wider text-[#d4af37]">Norm. Score</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Rank</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Team</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Room</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Raw</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">P.U</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Inn.</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Tech.</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Scale.</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Pres.</th>
+                                    <th className="py-2.5 px-3 text-xs font-bold uppercase tracking-wider text-[#d4af37]">Norm. Score</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-zinc-900/40">
-                                  {sihMarks.map((row:any, idx:number) => {
+                                  {sihMarks.map((row, idx:number) => {
                                     const medal = idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':null;
                                     const rowBg = idx===0?'bg-yellow-950/20':idx===1?'bg-zinc-800/20':idx===2?'bg-orange-950/20':'';
                                     return (
                                       <tr key={row.team_id} className={`${rowBg} hover:bg-zinc-900/20 transition`}>
-                                        <td className="py-2.5 px-3 font-black text-center">{medal || `#${idx+1}`}</td>
+                                        <td className="py-2.5 px-3 font-bold text-center">{medal || `#${idx+1}`}</td>
                                         <td className="py-2.5 px-3 font-bold text-white">{row.team_name}</td>
                                         <td className="py-2.5 px-3 text-[#d4af37] font-semibold">{row.room_number}</td>
                                         <td className="py-2.5 px-3 text-zinc-300">{row.raw_total}/100</td>
@@ -3542,7 +3568,7 @@ export default function SuperAdminPage() {
                                         <td className="py-2.5 px-3 text-zinc-400">{row.criterion_technical_feasibility}/20</td>
                                         <td className="py-2.5 px-3 text-zinc-400">{row.criterion_scalability_impact}/20</td>
                                         <td className="py-2.5 px-3 text-zinc-400">{row.criterion_presentation_qa}/20</td>
-                                        <td className="py-2.5 px-3 font-black text-lg" style={{color: idx<3?'#d4af37':'#a1a1aa'}}>{row.normalized_score.toFixed(2)}</td>
+                                        <td className="py-2.5 px-3 font-bold text-lg" style={{color: idx<3?'#d4af37':'#a1a1aa'}}>{row.normalized_score.toFixed(2)}</td>
                                       </tr>
                                     );
                                   })}
@@ -3550,7 +3576,7 @@ export default function SuperAdminPage() {
                               </table>
                             </div>
                           )}
-                          <p className="text-[10px] text-zinc-600">📊 Scores are normalized per-room: each room&apos;s top scorer = 100. Ensures no cross-room bias.</p>
+                          <p className="text-xs text-zinc-600">📊 Scores are normalized per-room: each room&apos;s top scorer = 100. Ensures no cross-room bias.</p>
                         </div>
                       )}
 
@@ -3560,13 +3586,13 @@ export default function SuperAdminPage() {
                           {/* Header & Mode Switcher */}
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-900">
                             <div>
-                              <h4 className="text-sm font-bold text-white font-serif">📧 SIH 2026 Participation Emails</h4>
+                              <h3 className="text-sm font-bold text-white font-serif">📧 SIH 2026 Participation Emails</h3>
                               <p className="text-[11px] text-zinc-400 mt-0.5">Send personalised congratulations &amp; feedback emails to all participants or selected individuals</p>
                             </div>
                             <div className="flex items-center gap-2 bg-zinc-900/80 p-1 rounded-xl border border-zinc-800 flex-wrap">
                               <button
                                 onClick={() => setSihEmailTargetMode('all')}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition ${
                                   sihEmailTargetMode === 'all'
                                     ? 'bg-gradient-to-r from-[#d4af37] to-[#8c7030] text-black shadow-md'
                                     : 'text-zinc-400 hover:text-white'
@@ -3576,7 +3602,7 @@ export default function SuperAdminPage() {
                               </button>
                               <button
                                 onClick={() => setSihEmailTargetMode('selected')}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition flex items-center gap-1.5 ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5 ${
                                   sihEmailTargetMode === 'selected'
                                     ? 'bg-gradient-to-r from-[#d4af37] to-[#8c7030] text-black shadow-md'
                                     : 'text-zinc-400 hover:text-white'
@@ -3584,7 +3610,7 @@ export default function SuperAdminPage() {
                               >
                                 🎯 Select Person(s)
                                 {sihSelectedMemberIds.length > 0 && (
-                                  <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${
+                                  <span className={`px-1.5 py-0.2 rounded-full text-xs font-bold ${
                                     sihEmailTargetMode === 'selected' ? 'bg-black text-[#d4af37]' : 'bg-[#d4af37] text-black'
                                   }`}>
                                     {sihSelectedMemberIds.length}
@@ -3599,7 +3625,7 @@ export default function SuperAdminPage() {
                             <div className="rounded-xl border border-[#d4af37]/30 bg-zinc-950/70 p-4 space-y-4">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
-                                  <p className="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">Search &amp; Select Individual / Multiple Recipients</p>
+                                  <p className="text-xs font-bold uppercase tracking-widest text-[#d4af37]">Search &amp; Select Individual / Multiple Recipients</p>
                                   <p className="text-[11px] text-zinc-400">Search by participant name, roll number, college email, or team name. Click checkboxes to add or remove.</p>
                                 </div>
                                 <div className="flex items-center gap-2 flex-shrink-0">
@@ -3609,7 +3635,7 @@ export default function SuperAdminPage() {
                                   {sihSelectedMemberIds.length > 0 && (
                                     <button
                                       onClick={() => setSihSelectedMemberIds([])}
-                                      className="px-2.5 py-1 text-[10px] font-bold uppercase rounded-lg bg-zinc-900 text-zinc-400 hover:text-rose-400 border border-zinc-800 transition"
+                                      className="px-2.5 py-1 text-xs font-bold uppercase rounded-lg bg-zinc-900 text-zinc-400 hover:text-rose-400 border border-zinc-800 transition"
                                     >
                                       Clear All
                                     </button>
@@ -3620,7 +3646,7 @@ export default function SuperAdminPage() {
                               {/* Search Input & Batch Controls */}
                               {(() => {
                                 const q = sihParticipantSearch.toLowerCase().trim();
-                                const filtered = sihParticipants.filter((m: any) => {
+                                const filtered = sihParticipants.filter((m) => {
                                   if (!q) return true;
                                   return (
                                     (m.full_name || '').toLowerCase().includes(q) ||
@@ -3631,7 +3657,7 @@ export default function SuperAdminPage() {
                                   );
                                 });
 
-                                const allFilteredSelected = filtered.length > 0 && filtered.every((m: any) => sihSelectedMemberIds.includes(m.id));
+                                const allFilteredSelected = filtered.length > 0 && filtered.every((m) => sihSelectedMemberIds.includes(m.id));
 
                                 return (
                                   <>
@@ -3658,15 +3684,15 @@ export default function SuperAdminPage() {
                                         <button
                                           onClick={() => {
                                             if (allFilteredSelected) {
-                                              const filteredIds = new Set(filtered.map((m: any) => m.id));
+                                              const filteredIds = new Set(filtered.map((m) => m.id));
                                               setSihSelectedMemberIds(prev => prev.filter(id => !filteredIds.has(id)));
                                             } else {
-                                              const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m: any) => m.id)]);
+                                              const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m) => m.id)]);
                                               setSihSelectedMemberIds(Array.from(newIds));
                                             }
                                           }}
                                           disabled={filtered.length === 0}
-                                          className="px-3 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider bg-zinc-900 text-zinc-300 hover:text-white border border-zinc-800 disabled:opacity-40 transition"
+                                          className="px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-zinc-900 text-zinc-300 hover:text-white border border-zinc-800 disabled:opacity-40 transition"
                                         >
                                           {allFilteredSelected ? 'Deselect Filtered' : `Select All Filtered (${filtered.length})`}
                                         </button>
@@ -3676,18 +3702,18 @@ export default function SuperAdminPage() {
                                     {/* Selected Pills Ribbon */}
                                     {sihSelectedMemberIds.length > 0 && (
                                       <div className="bg-zinc-900/40 rounded-xl p-2.5 border border-zinc-800/80 space-y-1.5">
-                                        <div className="flex items-center justify-between text-[10px] text-zinc-400 font-bold px-1">
+                                        <div className="flex items-center justify-between text-xs text-zinc-400 font-bold px-1">
                                           <span>Selected Recipients ({sihSelectedMemberIds.length}):</span>
                                           <span className="text-[#d4af37]">Emails will only be sent to these people</span>
                                         </div>
                                         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
                                           {sihSelectedMemberIds.map((id: number) => {
-                                            const member = sihParticipants.find((m: any) => m.id === id);
+                                            const member = sihParticipants.find((m) => m.id === id);
                                             if (!member) return null;
                                             return (
                                               <span
                                                 key={id}
-                                                className="inline-flex items-center gap-1.5 bg-[#d4af37]/10 text-[#d4af37] border border-[#d4af37]/30 text-[10px] font-bold px-2 py-0.5 rounded-md"
+                                                className="inline-flex items-center gap-1.5 bg-[#d4af37]/10 text-[#d4af37] border border-[#d4af37]/30 text-xs font-bold px-2 py-0.5 rounded-md"
                                               >
                                                 {member.full_name} ({member.roll_number})
                                                 <button
@@ -3714,7 +3740,7 @@ export default function SuperAdminPage() {
                                     ) : (
                                       <div className="border border-zinc-800 rounded-xl overflow-hidden max-h-[360px] overflow-y-auto">
                                         <table className="w-full text-left text-xs">
-                                          <thead className="sticky top-0 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 text-[10px] font-black uppercase tracking-wider text-zinc-400 z-10">
+                                          <thead className="sticky top-0 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 text-xs font-bold uppercase tracking-wider text-zinc-400 z-10">
                                             <tr>
                                               <th className="py-2 px-3 w-10 text-center">
                                                 <input
@@ -3722,10 +3748,10 @@ export default function SuperAdminPage() {
                                                   checked={allFilteredSelected}
                                                   onChange={() => {
                                                     if (allFilteredSelected) {
-                                                      const filteredIds = new Set(filtered.map((m: any) => m.id));
+                                                      const filteredIds = new Set(filtered.map((m) => m.id));
                                                       setSihSelectedMemberIds(prev => prev.filter(id => !filteredIds.has(id)));
                                                     } else {
-                                                      const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m: any) => m.id)]);
+                                                      const newIds = new Set([...sihSelectedMemberIds, ...filtered.map((m) => m.id)]);
                                                       setSihSelectedMemberIds(Array.from(newIds));
                                                     }
                                                   }}
@@ -3740,7 +3766,7 @@ export default function SuperAdminPage() {
                                             </tr>
                                           </thead>
                                           <tbody className="divide-y divide-zinc-900/60 bg-zinc-950/40">
-                                            {filtered.map((m: any) => {
+                                            {filtered.map((m) => {
                                               const isSelected = sihSelectedMemberIds.includes(m.id);
                                               const isPreviewing = sihPreviewMember?.id === m.id;
 
@@ -3776,7 +3802,7 @@ export default function SuperAdminPage() {
                                                     <div className="flex items-center gap-1.5">
                                                       <span>{m.full_name}</span>
                                                       {m.is_leader && (
-                                                        <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/40">
+                                                        <span className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/40">
                                                           Leader
                                                         </span>
                                                       )}
@@ -3784,11 +3810,11 @@ export default function SuperAdminPage() {
                                                   </td>
                                                   <td className="py-2.5 px-3">
                                                     <p className="font-bold text-zinc-200">{m.team_name}</p>
-                                                    <p className="text-[10px] text-zinc-500">Room: {m.room_number || '—'}</p>
+                                                    <p className="text-xs text-zinc-500">Room: {m.room_number || '—'}</p>
                                                   </td>
                                                   <td className="py-2.5 px-3 font-mono text-[11px] text-[#d4af37]">
                                                     {m.roll_number}
-                                                    <span className="text-zinc-500 font-sans ml-1 text-[10px]">({m.branch} Y{m.study_year})</span>
+                                                    <span className="text-zinc-500 font-sans ml-1 text-xs">({m.branch} Y{m.study_year})</span>
                                                   </td>
                                                   <td className="py-2.5 px-3 text-zinc-400 font-mono text-[11px]">
                                                     {m.college_email}
@@ -3796,7 +3822,7 @@ export default function SuperAdminPage() {
                                                   <td className="py-2.5 px-3 text-right" onClick={e => e.stopPropagation()}>
                                                     <button
                                                       onClick={() => setSihPreviewMember(m)}
-                                                      className={`px-2 py-1 rounded text-[10px] font-bold uppercase transition border ${
+                                                      className={`px-2 py-1 rounded text-xs font-bold uppercase transition border ${
                                                         isPreviewing
                                                           ? 'bg-[#d4af37] text-black border-[#d4af37]'
                                                           : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white hover:border-zinc-700'
@@ -3821,7 +3847,7 @@ export default function SuperAdminPage() {
                           {/* Email Preview */}
                           <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
                             <div className="flex items-center justify-between">
-                              <p className="text-[10px] font-black uppercase tracking-wider text-[#d4af37]">
+                              <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">
                                 📬 Email Preview
                                 {sihPreviewMember && (
                                   <span className="ml-2 text-zinc-400 font-normal normal-case">
@@ -3832,21 +3858,21 @@ export default function SuperAdminPage() {
                               {sihPreviewMember && (
                                 <button
                                   onClick={() => setSihPreviewMember(null)}
-                                  className="text-[10px] text-zinc-500 hover:text-zinc-300 underline"
+                                  className="text-xs text-zinc-500 hover:text-zinc-300 underline"
                                 >
                                   Reset to template view
                                 </button>
                               )}
                             </div>
 
-                            <div className="bg-[#0a0908] border border-[#c5a059]/40 rounded-xl p-5 space-y-3 max-h-[420px] overflow-y-auto text-xs">
+                            <div className="bg-[var(--panel)] border border-[#c5a059]/40 rounded-xl p-5 space-y-3 max-h-[420px] overflow-y-auto text-xs">
                               <div className="text-center border-b border-[#d4af37]/30 pb-3">
                                 <div className="text-2xl mb-1">🛡️</div>
-                                <p className="text-[#d4af37] font-black uppercase tracking-widest text-[10px]">CHAKRAVYUHA</p>
-                                <p className="text-[#8c7030] text-[9px] uppercase tracking-widest">Amrita Vishwa Vidyapeetham · Amaravati</p>
+                                <p className="text-[#d4af37] font-bold uppercase tracking-widest text-xs">CHAKRAVYUHA</p>
+                                <p className="text-[#8c7030] text-xs uppercase tracking-widest">Amrita Vishwa Vidyapeetham · Amaravati</p>
                               </div>
                               <div className="space-y-2 pt-2">
-                                <p className="text-[#d4af37] text-[9px] uppercase tracking-widest font-black">🏆 Smart India Hackathon 2026</p>
+                                <p className="text-[#d4af37] text-xs uppercase tracking-widest font-bold">🏆 Smart India Hackathon 2026</p>
                                 <p className="text-white font-bold text-sm">
                                   Congratulations, <span className="text-[#d4af37]">{sihPreviewMember ? sihPreviewMember.full_name.split(' ')[0] : '[First Name]'}</span>! 🎉
                                 </p>
@@ -3860,13 +3886,13 @@ export default function SuperAdminPage() {
                                 </p>
                               </div>
                               <div className="border border-[#d4af37]/20 rounded-lg p-3 bg-[#d4af37]/3 space-y-2">
-                                <p className="text-[#d4af37] text-[9px] font-black uppercase tracking-wider">📝 Share Your Feedback</p>
+                                <p className="text-[#d4af37] text-xs font-bold uppercase tracking-wider">📝 Share Your Feedback</p>
                                 <p className="text-zinc-400">Help us make future hackathons better — fill out the SIH 2026 Feedback Form in the SIH Dashboard.</p>
-                                <div className="inline-block border border-[#d4af37] text-[#d4af37] text-[9px] font-black px-3 py-1.5 rounded-lg">📋 Give Feedback</div>
+                                <div className="inline-block border border-[#d4af37] text-[#d4af37] text-xs font-bold px-3 py-1.5 rounded-lg">📋 Give Feedback</div>
                               </div>
                               <div className="text-center border-t border-[#d4af37]/10 pt-3">
                                 <p className="text-white text-xs font-bold">Keep building. Keep innovating. 🚀</p>
-                                <p className="text-zinc-600 text-[9px] mt-1">Chakravyuha · Official Coding &amp; DSA Club of Amrita · Amaravati</p>
+                                <p className="text-zinc-600 text-xs mt-1">Chakravyuha · Official Coding &amp; DSA Club of Amrita · Amaravati</p>
                               </div>
                             </div>
                           </div>
@@ -3878,31 +3904,31 @@ export default function SuperAdminPage() {
                               {sihEmailResult.success && (
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
-                                    <span className="text-zinc-400 block text-[9px] uppercase">Recipients Target</span>
+                                    <span className="text-zinc-400 block text-xs uppercase">Recipients Target</span>
                                     <strong className="text-base text-white">{sihEmailResult.total_members}</strong>
                                   </div>
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
-                                    <span className="text-zinc-400 block text-[9px] uppercase">Sent Successfully</span>
+                                    <span className="text-zinc-400 block text-xs uppercase">Sent Successfully</span>
                                     <strong className="text-base text-emerald-300">{sihEmailResult.sent_count}</strong>
                                   </div>
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
-                                    <span className="text-zinc-400 block text-[9px] uppercase">Power Automate Webhook</span>
+                                    <span className="text-zinc-400 block text-xs uppercase">Power Automate Webhook</span>
                                     <strong className="text-base text-white">{sihEmailResult.webhook_configured ? 'Active' : 'Logged Only'}</strong>
                                   </div>
                                 </div>
                               )}
                               {sihEmailResult.sent_to && sihEmailResult.sent_to.length > 0 && (
                                 <div className="mt-2 pt-2 border-t border-emerald-900/30">
-                                  <p className="text-[10px] text-zinc-400 font-bold mb-1">Recipients ({sihEmailResult.sent_to.length}):</p>
-                                  <div className="max-h-24 overflow-y-auto font-mono text-[10px] text-zinc-300 space-y-0.5 pr-1">
+                                  <p className="text-xs text-zinc-400 font-bold mb-1">Recipients ({sihEmailResult.sent_to.length}):</p>
+                                  <div className="max-h-24 overflow-y-auto font-mono text-xs text-zinc-300 space-y-0.5 pr-1">
                                     {sihEmailResult.sent_to.map((e: string, i: number) => (
                                       <div key={i} className="truncate">• {e}</div>
                                     ))}
                                   </div>
                                 </div>
                               )}
-                              {sihEmailResult.errors?.length > 0 && (
-                                <div className="mt-2 text-orange-400 text-[10px]">
+                              {!!sihEmailResult.errors?.length && (
+                                <div className="mt-2 text-orange-400 text-xs">
                                   <strong>Errors:</strong> {sihEmailResult.errors.join(', ')}
                                 </div>
                               )}
@@ -3946,15 +3972,16 @@ export default function SuperAdminPage() {
                                     body: JSON.stringify(payload)
                                   });
                                   setSihEmailResult(result);
-                                } catch (err: any) {
-                                  setSihEmailResult({ success: false, error: err.message });
+                                } catch (cause) {
+                                  const err = asError(cause);
+                                  setSihEmailResult({ success: false, errors: [err.message] });
                                 } finally {
                                   setSihEmailSending(false);
                                 }
                               }}
                               disabled={sihEmailSending || (sihEmailTargetMode === 'selected' && sihSelectedMemberIds.length === 0)}
-                              className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider text-black disabled:opacity-40 transition cursor-pointer"
-                              style={{ background: 'linear-gradient(135deg,#d4af37,#8c7030)' }}
+                              className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-black disabled:opacity-40 transition cursor-pointer"
+                              style={{ background: 'var(--action)' }}
                             >
                               {sihEmailSending ? (
                                 <>⏳ Sending…</>
@@ -3975,8 +4002,8 @@ export default function SuperAdminPage() {
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-900">
                             <div>
                               <div className="flex items-center gap-2">
-                                <h4 className="text-sm font-bold text-white font-serif">💬 SIH 2026 Participant Feedback</h4>
-                                <span className="bg-[#d4af37]/10 text-[#d4af37] border border-[#d4af37]/30 text-[10px] font-black px-2 py-0.5 rounded-full">
+                                <h3 className="text-sm font-bold text-white font-serif">💬 SIH 2026 Participant Feedback</h3>
+                                <span className="bg-[#d4af37]/10 text-[#d4af37] border border-[#d4af37]/30 text-xs font-bold px-2 py-0.5 rounded-full">
                                   {sihFeedbacks.length} response{sihFeedbacks.length !== 1 ? 's' : ''}
                                 </span>
                               </div>
@@ -3985,7 +4012,7 @@ export default function SuperAdminPage() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
                                 onClick={() => setSihFeedbackQuestionsOpen(!sihFeedbackQuestionsOpen)}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition flex items-center gap-1.5 border ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition flex items-center gap-1.5 border ${
                                   sihFeedbackQuestionsOpen
                                     ? 'bg-[#d4af37]/15 text-[#d4af37] border-[#d4af37]/40'
                                     : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white'
@@ -4005,7 +4032,7 @@ export default function SuperAdminPage() {
                                       'Q11 Future Interest', 'Q12 Recommend to Juniors',
                                       'Q13 General Feedback'
                                     ];
-                                    const rows = sihFeedbacks.map((f: any) => [
+                                    const rows = sihFeedbacks.map((f) => [
                                       `"${(f.student_name || '').replace(/"/g, '""')}"`,
                                       `"${(f.roll_number || '').replace(/"/g, '""')}"`,
                                       `"${(f.student_email || '').replace(/"/g, '""')}"`,
@@ -4034,7 +4061,7 @@ export default function SuperAdminPage() {
                                     link.click();
                                     document.body.removeChild(link);
                                   }}
-                                  className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase bg-zinc-900 text-emerald-400 border border-emerald-800/40 hover:bg-emerald-950/30 transition flex items-center gap-1"
+                                  className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-zinc-900 text-emerald-400 border border-emerald-800/40 hover:bg-emerald-950/30 transition flex items-center gap-1"
                                 >
                                   📥 Export CSV
                                 </button>
@@ -4043,11 +4070,11 @@ export default function SuperAdminPage() {
                                 onClick={() => {
                                   setSihFeedbacksLoading(true);
                                   apiRequest('/api/admin/sih/feedback')
-                                    .then((d: any) => setSihFeedbacks(d || []))
+                                    .then((d) => setSihFeedbacks(d || []))
                                     .catch(() => {})
                                     .finally(() => setSihFeedbacksLoading(false));
                                 }}
-                                className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition"
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition"
                               >
                                 🔄 Refresh
                               </button>
@@ -4056,7 +4083,7 @@ export default function SuperAdminPage() {
 
                           {/* ── ALL 13 QUESTIONS QUESTIONNAIRE GUIDE ── */}
                           {sihFeedbackQuestionsOpen && (
-                            <div className="rounded-xl border border-[#d4af37]/30 bg-[#0d0c0a] p-4 space-y-4">
+                            <div className="rounded-xl border border-[#d4af37]/30 bg-[var(--panel)] p-4 space-y-4">
                               <div className="flex items-center justify-between pb-2 border-b border-[#d4af37]/20">
                                 <div className="flex items-center gap-2">
                                   <span className="text-base">📋</span>
@@ -4064,13 +4091,13 @@ export default function SuperAdminPage() {
                                     Official SIH 2026 Feedback Questionnaire Reference (13 Questions)
                                   </span>
                                 </div>
-                                <span className="text-[10px] text-zinc-400 font-mono">5 Sections · 13 Total Questions</span>
+                                <span className="text-xs text-zinc-400 font-mono">5 Sections · 13 Total Questions</span>
                               </div>
 
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                                 {/* Section A */}
                                 <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-[#d4af37] block">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#d4af37] block">
                                     Section A — Overall Experience (Rating 1–5 ⭐)
                                   </span>
                                   <div className="space-y-1.5 text-[11px] text-zinc-300">
@@ -4082,47 +4109,47 @@ export default function SuperAdminPage() {
 
                                 {/* Section B */}
                                 <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-[#d4af37] block">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#d4af37] block">
                                     Section B — Hackathon Experience (MCQ)
                                   </span>
                                   <div className="space-y-1.5 text-[11px] text-zinc-300">
-                                    <p><strong className="text-white">Q4:</strong> Were the problem statements relevant and challenging? <span className="text-zinc-400 text-[10px]">(Very relevant &amp; challenging / Moderately challenging / Too easy / Not relevant)</span></p>
-                                    <p><strong className="text-white">Q5:</strong> How was your team collaboration and support? <span className="text-zinc-400 text-[10px]">(Excellent / Good / Average / Poor)</span></p>
-                                    <p><strong className="text-white">Q6:</strong> Quality of mentorship and guidance provided <span className="text-zinc-400 text-[10px]">(Very helpful / Somewhat helpful / Not enough mentors / Did not use)</span></p>
+                                    <p><strong className="text-white">Q4:</strong> Were the problem statements relevant and challenging? <span className="text-zinc-400 text-xs">(Very relevant &amp; challenging / Moderately challenging / Too easy / Not relevant)</span></p>
+                                    <p><strong className="text-white">Q5:</strong> How was your team collaboration and support? <span className="text-zinc-400 text-xs">(Excellent / Good / Average / Poor)</span></p>
+                                    <p><strong className="text-white">Q6:</strong> Quality of mentorship and guidance provided <span className="text-zinc-400 text-xs">(Very helpful / Somewhat helpful / Not enough mentors / Did not use)</span></p>
                                   </div>
                                 </div>
 
                                 {/* Section C */}
                                 <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-[#d4af37] block">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#d4af37] block">
                                     Section C — Logistics &amp; Organisation
                                   </span>
                                   <div className="space-y-1.5 text-[11px] text-zinc-300">
-                                    <p><strong className="text-white">Q7:</strong> Venue, labs, power, and Wi-Fi facilities <span className="text-zinc-400 text-[10px]">(Rating 1–5 ⭐)</span></p>
-                                    <p><strong className="text-white">Q8:</strong> Schedule and time management <span className="text-zinc-400 text-[10px]">(Well managed / A bit rushed / Too lengthy / Poorly managed)</span></p>
+                                    <p><strong className="text-white">Q7:</strong> Venue, labs, power, and Wi-Fi facilities <span className="text-zinc-400 text-xs">(Rating 1–5 ⭐)</span></p>
+                                    <p><strong className="text-white">Q8:</strong> Schedule and time management <span className="text-zinc-400 text-xs">(Well managed / A bit rushed / Too lengthy / Poorly managed)</span></p>
                                   </div>
                                 </div>
 
                                 {/* Section D */}
                                 <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2">
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-[#d4af37] block">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#d4af37] block">
                                     Section D — Highlights &amp; Suggestions (Open Text)
                                   </span>
                                   <div className="space-y-1.5 text-[11px] text-zinc-300">
-                                    <p><strong className="text-white">Q9:</strong> What did you enjoy most about SIH 2026? <span className="text-zinc-400 text-[10px]">(Open-ended text)</span></p>
-                                    <p><strong className="text-white">Q10:</strong> What could be improved for the next hackathon? <span className="text-zinc-400 text-[10px]">(Open-ended text)</span></p>
+                                    <p><strong className="text-white">Q9:</strong> What did you enjoy most about SIH 2026? <span className="text-zinc-400 text-xs">(Open-ended text)</span></p>
+                                    <p><strong className="text-white">Q10:</strong> What could be improved for the next hackathon? <span className="text-zinc-400 text-xs">(Open-ended text)</span></p>
                                   </div>
                                 </div>
 
                                 {/* Section E */}
                                 <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-2 md:col-span-2">
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-[#d4af37] block">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-[#d4af37] block">
                                     Section E — Looking Forward
                                   </span>
                                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-zinc-300">
-                                    <p><strong className="text-white">Q11:</strong> Future Hackathon Interest <span className="text-zinc-400 text-[10px]">(Definitely yes / Probably yes / Maybe / Probably not)</span></p>
-                                    <p><strong className="text-white">Q12:</strong> Recommend to Juniors <span className="text-zinc-400 text-[10px]">(Definitely yes / Probably yes / Maybe / No)</span></p>
-                                    <p><strong className="text-white">Q13:</strong> Additional Feedback / Suggestions <span className="text-zinc-400 text-[10px]">(Open-ended text)</span></p>
+                                    <p><strong className="text-white">Q11:</strong> Future Hackathon Interest <span className="text-zinc-400 text-xs">(Definitely yes / Probably yes / Maybe / Probably not)</span></p>
+                                    <p><strong className="text-white">Q12:</strong> Recommend to Juniors <span className="text-zinc-400 text-xs">(Definitely yes / Probably yes / Maybe / No)</span></p>
+                                    <p><strong className="text-white">Q13:</strong> Additional Feedback / Suggestions <span className="text-zinc-400 text-xs">(Open-ended text)</span></p>
                                   </div>
                                 </div>
                               </div>
@@ -4142,14 +4169,14 @@ export default function SuperAdminPage() {
                               {/* Summary Stats */}
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 {[
-                                  { label: 'Q1. Overall Experience', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q1_overall_experience || 0), 0) / sihFeedbacks.length).toFixed(1) },
-                                  { label: 'Q2. Event Organisation', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q2_event_organisation || 0), 0) / sihFeedbacks.length).toFixed(1) },
-                                  { label: 'Q3. Judging Fairness', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q3_judging_fairness || 0), 0) / sihFeedbacks.length).toFixed(1) },
-                                  { label: 'Q7. Venue & Facilities', val: (sihFeedbacks.reduce((a: number, f: any) => a + (f.q7_venue_facilities || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q1. Overall Experience', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q1_overall_experience || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q2. Event Organisation', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q2_event_organisation || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q3. Judging Fairness', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q3_judging_fairness || 0), 0) / sihFeedbacks.length).toFixed(1) },
+                                  { label: 'Q7. Venue & Facilities', val: (sihFeedbacks.reduce((a: number, f) => a + (f.q7_venue_facilities || 0), 0) / sihFeedbacks.length).toFixed(1) },
                                 ].map(s => (
                                   <div key={s.label} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3.5 text-center">
-                                    <p className="text-2xl font-black text-[#d4af37]">{s.val}<span className="text-xs text-zinc-500">/5</span></p>
-                                    <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 mt-1">{s.label}</p>
+                                    <p className="text-2xl font-bold text-[#d4af37]">{s.val}<span className="text-xs text-zinc-500">/5</span></p>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mt-1">{s.label}</p>
                                   </div>
                                 ))}
                               </div>
@@ -4176,7 +4203,7 @@ export default function SuperAdminPage() {
                               {/* Individual Responses with Question Labels */}
                               <div className="space-y-4 max-h-[700px] overflow-y-auto pr-1">
                                 {sihFeedbacks
-                                  .filter((fb: any) => {
+                                  .filter((fb) => {
                                     if (!sihFeedbackSearch) return true;
                                     const q = sihFeedbackSearch.toLowerCase();
                                     return (
@@ -4185,27 +4212,27 @@ export default function SuperAdminPage() {
                                       (fb.roll_number || '').toLowerCase().includes(q)
                                     );
                                   })
-                                  .map((fb: any, idx: number) => (
+                                  .map((fb, idx: number) => (
                                     <div key={fb.id || idx} className="rounded-xl border border-zinc-800/80 bg-zinc-900/30 p-4 space-y-4 hover:border-zinc-700/80 transition">
                                       {/* Participant Header */}
                                       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-zinc-800/60 gap-2">
                                         <div>
                                           <div className="flex items-center gap-2">
                                             <p className="text-xs font-bold text-white">{fb.student_name}</p>
-                                            <span className="text-[10px] font-mono text-[#d4af37] bg-[#d4af37]/10 px-2 py-0.5 rounded border border-[#d4af37]/20">
+                                            <span className="text-xs font-mono text-[#d4af37] bg-[#d4af37]/10 px-2 py-0.5 rounded border border-[#d4af37]/20">
                                               {fb.roll_number}
                                             </span>
                                           </div>
-                                          <p className="text-[10px] text-zinc-500 mt-0.5">{fb.student_email}</p>
+                                          <p className="text-xs text-zinc-500 mt-0.5">{fb.student_email}</p>
                                         </div>
-                                        <p className="text-[10px] text-zinc-500 font-mono">
+                                        <p className="text-xs text-zinc-500 font-mono">
                                           Submitted: {new Date(fb.submitted_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                                         </p>
                                       </div>
 
                                       {/* Section A: Star Ratings */}
                                       <div className="space-y-1.5">
-                                        <p className="text-[9px] font-black uppercase tracking-wider text-[#d4af37]">Section A &amp; C · Numerical Ratings</p>
+                                        <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section A &amp; C · Numerical Ratings</p>
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                           {[
                                             { num: 'Q1', lbl: 'Overall Experience', val: fb.q1_overall_experience },
@@ -4214,10 +4241,10 @@ export default function SuperAdminPage() {
                                             { num: 'Q7', lbl: 'Venue & Facilities', val: fb.q7_venue_facilities },
                                           ].map((item) => (
                                             <div key={item.num} className="bg-zinc-950/60 border border-zinc-800/60 rounded-lg p-2.5 text-center">
-                                              <p className="text-xs font-black text-[#d4af37]">
+                                              <p className="text-xs font-bold text-[#d4af37]">
                                                 {'⭐'.repeat(item.val || 0)} <span className="text-[11px] text-zinc-300 font-sans ml-1">({item.val}/5)</span>
                                               </p>
-                                              <p className="text-[9px] text-zinc-400 font-medium mt-1"><strong className="text-white">{item.num}:</strong> {item.lbl}</p>
+                                              <p className="text-xs text-zinc-400 font-medium mt-1"><strong className="text-white">{item.num}:</strong> {item.lbl}</p>
                                             </div>
                                           ))}
                                         </div>
@@ -4225,30 +4252,30 @@ export default function SuperAdminPage() {
 
                                       {/* Section B, C & E: MCQs */}
                                       <div className="space-y-1.5">
-                                        <p className="text-[9px] font-black uppercase tracking-wider text-[#d4af37]">Section B, C &amp; E · Multiple Choice Responses</p>
+                                        <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section B, C &amp; E · Multiple Choice Responses</p>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-[11px]">
                                           <div className="bg-zinc-950/60 border border-zinc-800/50 rounded-lg p-2.5">
-                                            <p className="text-[10px] text-zinc-400 font-bold"><strong className="text-white">Q4:</strong> Problem Statement Relevance</p>
+                                            <p className="text-xs text-zinc-400 font-bold"><strong className="text-white">Q4:</strong> Problem Statement Relevance</p>
                                             <p className="text-zinc-200 mt-1 font-semibold">{fb.q4_ps_relevance || '—'}</p>
                                           </div>
                                           <div className="bg-zinc-950/60 border border-zinc-800/50 rounded-lg p-2.5">
-                                            <p className="text-[10px] text-zinc-400 font-bold"><strong className="text-white">Q5:</strong> Team Collaboration</p>
+                                            <p className="text-xs text-zinc-400 font-bold"><strong className="text-white">Q5:</strong> Team Collaboration</p>
                                             <p className="text-zinc-200 mt-1 font-semibold">{fb.q5_team_collaboration || '—'}</p>
                                           </div>
                                           <div className="bg-zinc-950/60 border border-zinc-800/50 rounded-lg p-2.5">
-                                            <p className="text-[10px] text-zinc-400 font-bold"><strong className="text-white">Q6:</strong> Mentorship Quality</p>
+                                            <p className="text-xs text-zinc-400 font-bold"><strong className="text-white">Q6:</strong> Mentorship Quality</p>
                                             <p className="text-zinc-200 mt-1 font-semibold">{fb.q6_mentorship_quality || '—'}</p>
                                           </div>
                                           <div className="bg-zinc-950/60 border border-zinc-800/50 rounded-lg p-2.5">
-                                            <p className="text-[10px] text-zinc-400 font-bold"><strong className="text-white">Q8:</strong> Schedule &amp; Time Mgmt</p>
+                                            <p className="text-xs text-zinc-400 font-bold"><strong className="text-white">Q8:</strong> Schedule &amp; Time Mgmt</p>
                                             <p className="text-zinc-200 mt-1 font-semibold">{fb.q8_time_management || '—'}</p>
                                           </div>
                                           <div className="bg-zinc-950/60 border border-zinc-800/50 rounded-lg p-2.5">
-                                            <p className="text-[10px] text-zinc-400 font-bold"><strong className="text-white">Q11:</strong> Future Hackathons</p>
+                                            <p className="text-xs text-zinc-400 font-bold"><strong className="text-white">Q11:</strong> Future Hackathons</p>
                                             <p className="text-zinc-200 mt-1 font-semibold">{fb.q11_future_interest || '—'}</p>
                                           </div>
                                           <div className="bg-zinc-950/60 border border-zinc-800/50 rounded-lg p-2.5">
-                                            <p className="text-[10px] text-zinc-400 font-bold"><strong className="text-white">Q12:</strong> Recommend to Juniors</p>
+                                            <p className="text-xs text-zinc-400 font-bold"><strong className="text-white">Q12:</strong> Recommend to Juniors</p>
                                             <p className="text-zinc-200 mt-1 font-semibold">{fb.q12_recommend || '—'}</p>
                                           </div>
                                         </div>
@@ -4256,11 +4283,11 @@ export default function SuperAdminPage() {
 
                                       {/* Section D & Text Feedback */}
                                       <div className="space-y-2">
-                                        <p className="text-[9px] font-black uppercase tracking-wider text-[#d4af37]">Section D · Open-Ended Written Feedback</p>
+                                        <p className="text-xs font-bold uppercase tracking-wider text-[#d4af37]">Section D · Open-Ended Written Feedback</p>
                                         <div className="space-y-2">
                                           {fb.q9_best_part && (
                                             <div className="bg-zinc-950/70 border border-zinc-800/60 rounded-lg p-3 space-y-1">
-                                              <p className="text-[10px] font-bold text-zinc-400">
+                                              <p className="text-xs font-bold text-zinc-400">
                                                 <strong className="text-yellow-400">Q9:</strong> What did you enjoy most about SIH 2026?
                                               </p>
                                               <p className="text-xs text-zinc-200 leading-relaxed font-light pl-2 border-l-2 border-yellow-500/50">
@@ -4270,7 +4297,7 @@ export default function SuperAdminPage() {
                                           )}
                                           {fb.q10_improvement && (
                                             <div className="bg-zinc-950/70 border border-zinc-800/60 rounded-lg p-3 space-y-1">
-                                              <p className="text-[10px] font-bold text-zinc-400">
+                                              <p className="text-xs font-bold text-zinc-400">
                                                 <strong className="text-yellow-400">Q10:</strong> What could be improved for the next hackathon?
                                               </p>
                                               <p className="text-xs text-zinc-200 leading-relaxed font-light pl-2 border-l-2 border-yellow-500/50">
@@ -4280,7 +4307,7 @@ export default function SuperAdminPage() {
                                           )}
                                           {fb.q13_general_feedback && (
                                             <div className="bg-zinc-950/70 border border-zinc-800/60 rounded-lg p-3 space-y-1">
-                                              <p className="text-[10px] font-bold text-zinc-400">
+                                              <p className="text-xs font-bold text-zinc-400">
                                                 <strong className="text-yellow-400">Q13:</strong> Additional feedback, thoughts, or suggestions
                                               </p>
                                               <p className="text-xs text-zinc-200 leading-relaxed font-light pl-2 border-l-2 border-yellow-500/50">
@@ -4304,12 +4331,12 @@ export default function SuperAdminPage() {
 
                 const totalRegs = eventRegistrations?.students?.length || 0;
                 const avgSolved = totalRegs > 0 
-                  ? (eventRegistrations.students.reduce((acc: number, curr: any) => acc + (curr.problems_solved || 0), 0) / totalRegs).toFixed(1)
+                  ? (eventRegistrations.students.reduce((acc: number, curr) => acc + (curr.problems_solved || 0), 0) / totalRegs).toFixed(1)
                   : 0;
                 const avgStreak = totalRegs > 0
-                  ? (eventRegistrations.students.reduce((acc: number, curr: any) => acc + (curr.streak_count || 0), 0) / totalRegs).toFixed(1)
+                  ? (eventRegistrations.students.reduce((acc: number, curr) => acc + (curr.streak_count || 0), 0) / totalRegs).toFixed(1)
                   : 0;
-                const totalAttendanceLogs = eventRegistrations?.students?.reduce((acc: number, curr: any) => acc + (curr.attendance_count || 0), 0) || 0;
+                const totalAttendanceLogs = eventRegistrations?.students?.reduce((acc: number, curr) => acc + (curr.attendance_count || 0), 0) || 0;
 
                 const filteredRegs = getFilteredEventRegistrations();
                 const totalFilteredCount = filteredRegs.length;
@@ -4320,23 +4347,23 @@ export default function SuperAdminPage() {
                   <>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                        <span className="block text-xl font-black text-white">{totalRegs}</span>
-                        <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Registered Students</span>
+                        <span className="block text-xl font-bold text-white">{totalRegs}</span>
+                        <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Registered Students</span>
                       </div>
                       
                       <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                        <span className="block text-xl font-black text-[#d4af37]">{avgSolved}</span>
-                        <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Avg Problems Solved</span>
+                        <span className="block text-xl font-bold text-[#d4af37]">{avgSolved}</span>
+                        <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Avg Problems Solved</span>
                       </div>
 
                       <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                        <span className="block text-xl font-black text-orange-400">{avgStreak} 🔥</span>
-                        <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Avg Daily Streak</span>
+                        <span className="block text-xl font-bold text-orange-400">{avgStreak} 🔥</span>
+                        <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Avg Daily Streak</span>
                       </div>
 
                       <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 shadow-sm text-center">
-                        <span className="block text-xl font-black text-blue-400">{totalAttendanceLogs}</span>
-                        <span className="text-[9px] uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Total Attendance Checks</span>
+                        <span className="block text-xl font-bold text-blue-400">{totalAttendanceLogs}</span>
+                        <span className="text-xs uppercase tracking-widest font-extrabold text-zinc-500 block mt-1">Total Attendance Checks</span>
                       </div>
                     </div>
 
@@ -4407,7 +4434,7 @@ export default function SuperAdminPage() {
                     </div>
 
                     {/* Roster Table */}
-                    <div className="rounded-2xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-xl backdrop-blur-sm">
+                    <div className="rounded-xl border border-zinc-900 bg-zinc-950/60 p-6 shadow-none ">
                       {regsLoading ? (
                         <div className="text-center py-20">
                           <RefreshCw className="mx-auto h-8 w-8 text-[#d4af37] animate-spin" />
@@ -4420,10 +4447,10 @@ export default function SuperAdminPage() {
                         </div>
                       ) : (
                         <div className="space-y-6">
-                          <div className="overflow-x-auto">
+                          <div tabIndex={0} className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
                               <thead>
-                                <tr className="border-b border-zinc-900 text-[10px] uppercase font-bold tracking-wider text-zinc-500">
+                                <tr className="border-b border-zinc-900 text-xs uppercase font-bold tracking-wider text-zinc-500">
                                   <th className="py-3 px-4">Student Name</th>
                                   <th className="py-3 px-4">Roll Number</th>
                                   <th className="py-3 px-4">Email</th>
@@ -4436,7 +4463,7 @@ export default function SuperAdminPage() {
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-zinc-900/50 text-xs text-zinc-300">
-                                {paginatedRegs.map((std: any) => (
+                                {paginatedRegs.map((std) => (
                                   <tr key={std.student_id} className="hover:bg-zinc-900/20 transition-colors">
                                     <td className="py-3.5 px-4 font-semibold text-white">
                                       {std.full_name}
@@ -4466,15 +4493,15 @@ export default function SuperAdminPage() {
                                     </td>
                                     <td className="py-3.5 px-4 text-center">
                                       {std.attended ? (
-                                        <span className="px-2.5 py-0.5 rounded border border-emerald-950 bg-emerald-950/20 text-emerald-400 font-bold uppercase tracking-wider text-[9px]">Present</span>
+                                        <span className="px-2.5 py-0.5 rounded border border-emerald-950 bg-emerald-950/20 text-emerald-400 font-bold uppercase tracking-wider text-xs">Present</span>
                                       ) : (
-                                        <span className="px-2.5 py-0.5 rounded border border-rose-950 bg-rose-950/20 text-rose-400 font-bold uppercase tracking-wider text-[9px]">Absent</span>
+                                        <span className="px-2.5 py-0.5 rounded border border-rose-950 bg-rose-950/20 text-rose-400 font-bold uppercase tracking-wider text-xs">Absent</span>
                                       )}
                                     </td>
                                     <td className="py-3.5 px-4 text-center">
                                       <button
                                         onClick={() => handleStudentClick(std.student_id)}
-                                        className="px-2.5 py-1 rounded border border-[#8c7030]/30 bg-zinc-900 hover:bg-[#8c7030]/20 text-[#d4af37] font-bold text-[9px] uppercase tracking-wider transition"
+                                        className="px-2.5 py-1 rounded border border-[#8c7030]/30 bg-zinc-900 hover:bg-[#8c7030]/20 text-[#d4af37] font-bold text-xs uppercase tracking-wider transition"
                                       >
                                         Inspect Profile
                                       </button>
@@ -4487,7 +4514,7 @@ export default function SuperAdminPage() {
 
                           {/* Pagination Controls */}
                           {totalPages > 1 && (
-                            <div className="flex items-center justify-between border-t border-zinc-900 pt-4 text-zinc-500 text-[10px]">
+                            <div className="flex items-center justify-between border-t border-zinc-900 pt-4 text-zinc-500 text-xs">
                               <span>
                                 Showing {((eventListPage - 1) * eventItemsPerPage) + 1} to {Math.min(eventListPage * eventItemsPerPage, totalFilteredCount)} of {totalFilteredCount} registrations
                               </span>
@@ -4540,10 +4567,10 @@ export default function SuperAdminPage() {
               {/* Left Column: Events List (8 cols) */}
               <div className="lg:col-span-8 space-y-6">
                 <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                     <Calendar className="h-4.5 w-4.5 text-[#d4af37]" />
                     Chakravyuha Events Manager
-                  </h3>
+                  </h2>
 
                   {eventsLoading && events.length === 0 ? (
                     <div className="text-center py-10">
@@ -4565,28 +4592,28 @@ export default function SuperAdminPage() {
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="space-y-1">
-                              <h4 className="text-sm font-bold text-white tracking-wide">{evt.name}</h4>
+                              <h3 className="text-sm font-bold text-white tracking-wide">{evt.name}</h3>
                               <p className="text-[11px] text-zinc-400 font-light leading-relaxed">{evt.description}</p>
                             </div>
-                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border flex-shrink-0 ${
+                            <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded border flex-shrink-0 ${
                               evt.status === 'upcoming' ? 'bg-zinc-900 text-zinc-400 border-zinc-700/30' : 'bg-emerald-950/30 text-emerald-400 border-emerald-500/20'
                             }`}>
                               {evt.status}
                             </span>
                           </div>
 
-                          <div className="mt-4 pt-3 border-t border-zinc-900/60 flex items-center justify-between text-[10px] text-zinc-500" onClick={(e) => e.stopPropagation()}>
+                          <div className="mt-4 pt-3 border-t border-zinc-900/60 flex items-center justify-between text-xs text-zinc-500" onClick={(e) => e.stopPropagation()}>
                             <span>Created on: {new Date(evt.created_at).toLocaleDateString()}</span>
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => fetchEventRegistrations(evt.id)}
-                                className="text-[#d4af37] hover:underline font-bold uppercase tracking-wider text-[9px]"
+                                className="text-[#d4af37] hover:underline font-bold uppercase tracking-wider text-xs"
                               >
                                 View Registrations
                               </button>
                               <button
                                 onClick={() => handleExportEventRegistrations(evt.id, evt.name)}
-                                className="text-emerald-400 hover:underline font-bold uppercase tracking-wider text-[9px] flex items-center gap-0.5"
+                                className="text-emerald-400 hover:underline font-bold uppercase tracking-wider text-xs flex items-center gap-0.5"
                               >
                                 <Download className="h-3 w-3" /> Report Excel
                               </button>
@@ -4611,14 +4638,14 @@ export default function SuperAdminPage() {
               {/* Right Column: Create Event Form (4 cols) */}
               <div className="lg:col-span-4 space-y-6">
                 <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-4 border-b border-zinc-900 pb-3 flex items-center gap-1.5">
                     <Plus className="h-4.5 w-4.5 text-[#d4af37]" />
                     Create New Event
-                  </h3>
+                  </h2>
 
                   <form onSubmit={handleCreateEvent} className="space-y-4 text-xs">
                     <div>
-                      <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Event Name *</label>
+                      <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Event Name *</label>
                       <input
                         type="text"
                         required
@@ -4630,7 +4657,7 @@ export default function SuperAdminPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Event Description *</label>
+                      <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Event Description *</label>
                       <textarea
                         required
                         rows={4}
@@ -4642,7 +4669,7 @@ export default function SuperAdminPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] text-zinc-500 uppercase font-semibold mb-1">Status</label>
+                      <label className="block text-xs text-zinc-500 uppercase font-semibold mb-1">Status</label>
                       <select
                         value={newEvent.status}
                         onChange={(e) => setNewEvent({ ...newEvent, status: e.target.value })}
@@ -4674,7 +4701,7 @@ export default function SuperAdminPage() {
 
       {/* STUDENT DETAIL MODAL DRAWER OVERLAY */}
       {selectedStudentDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/60 ">
           <div className="w-full max-w-2xl h-full border-l border-[#8c7030]/40 bg-zinc-950 p-6 shadow-2xl overflow-y-auto glass-panel relative flex flex-col justify-between">
             <div>
               {/* Close Button */}
@@ -4706,17 +4733,17 @@ export default function SuperAdminPage() {
                 
                 {/* Solved Problems */}
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-3 flex items-center gap-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-3 flex items-center gap-1">
                     <CheckCircle className="h-4 w-4 text-emerald-400" />
                     Solved Problems ({selectedStudentDetail.submissions.length})
-                  </h3>
+                  </h2>
                   {selectedStudentDetail.submissions.length === 0 ? (
                     <p className="text-xs text-zinc-500 italic pl-5">No problems solved yet.</p>
                   ) : (
                     <div className="overflow-x-auto max-h-40 overflow-y-auto border border-zinc-900 rounded">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
-                          <tr className="bg-zinc-900/60 text-zinc-500 font-bold uppercase tracking-wider text-[9px]">
+                          <tr className="bg-zinc-900/60 text-zinc-500 font-bold uppercase tracking-wider text-xs">
                             <th className="py-2 px-3">Title</th>
                             <th className="py-2 px-3">Topic</th>
                             <th className="py-2 px-3 text-center">Difficulty</th>
@@ -4750,10 +4777,10 @@ export default function SuperAdminPage() {
 
                 {/* Attendance Dates Log */}
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-3 flex items-center gap-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-3 flex items-center gap-1">
                     <Calendar className="h-4 w-4 text-sky-400" />
                     Attendance Dates ({selectedStudentDetail.attendance.length})
-                  </h3>
+                  </h2>
                   {selectedStudentDetail.attendance.length === 0 ? (
                     <p className="text-xs text-zinc-500 italic pl-5">No attendance marked.</p>
                   ) : (
@@ -4761,7 +4788,7 @@ export default function SuperAdminPage() {
                       {selectedStudentDetail.attendance.map((att, aIdx) => (
                         <span 
                           key={aIdx} 
-                          className="inline-block text-[10px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-800 px-2.5 py-1 rounded"
+                          className="inline-block text-xs font-bold bg-zinc-900 text-zinc-300 border border-zinc-800 px-2.5 py-1 rounded"
                           title={`Marked at ${new Date(att.timestamp).toLocaleTimeString()} by ${att.marked_by}`}
                         >
                           {att.date}
@@ -4773,10 +4800,10 @@ export default function SuperAdminPage() {
 
                 {/* CodeChef History */}
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-3 flex items-center gap-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-3 flex items-center gap-1">
                     <Award className="h-4 w-4 text-[#d4af37]" />
                     Wednesday CodeChef History ({selectedStudentDetail.codechef.length})
-                  </h3>
+                  </h2>
                   {selectedStudentDetail.codechef.length === 0 ? (
                     <p className="text-xs text-zinc-500 italic pl-5">No CodeChef records.</p>
                   ) : (
@@ -4786,11 +4813,11 @@ export default function SuperAdminPage() {
                           <span className="font-semibold text-zinc-300">Contest Week {cc.week}</span>
                           <div className="flex items-center gap-3">
                             {cc.proof && (
-                              <a href={cc.proof} target="_blank" rel="noopener noreferrer" className="text-[10px] text-[#d4af37] hover:underline">
+                              <a href={cc.proof} target="_blank" rel="noopener noreferrer" className="text-xs text-[#d4af37] hover:underline">
                                 View Solution Proof
                               </a>
                             )}
-                            <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded border ${
+                            <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded border ${
                               cc.status === 'attended' ? 'text-emerald-400 border-emerald-500/20 bg-emerald-500/10' : 'text-rose-400 border-rose-500/20 bg-rose-500/10'
                             }`}>
                               {cc.status}
@@ -4837,34 +4864,34 @@ export default function SuperAdminPage() {
         return (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
                onClick={e => { if (e.target === e.currentTarget) setMarksModalOpen(false); }}>
-            <div className="relative w-full max-w-2xl rounded-2xl overflow-hidden text-xs text-zinc-300 max-h-[90vh] overflow-y-auto"
-                 style={{ background: 'linear-gradient(160deg,#0a0800 0%,#050400 100%)', border: '1px solid rgba(212,175,55,0.3)' }}>
+            <div className="relative w-full max-w-2xl rounded-xl overflow-hidden text-xs text-zinc-300 max-h-[90vh] overflow-y-auto"
+                 style={{ background: 'var(--panel)', border: '1px solid rgba(212,175,55,0.3)' }}>
               <div className="h-[3px]" style={{ background: 'linear-gradient(90deg,#d4af37,#f6e05e,#d4af37)' }} />
               <div className="p-6 space-y-5">
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-[#d4af37]">Enter Judging Marks</p>
-                    <h3 className="text-base font-extrabold text-white mt-1">{marksModalTeam.team_name}</h3>
-                    <p className="text-[10px] text-zinc-500">Room: <span className="text-[#d4af37] font-semibold">{marksModalTeam.room_number || '—'}</span></p>
+                    <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#d4af37]">Enter Judging Marks</p>
+                    <h2 className="text-base font-extrabold text-white mt-1">{marksModalTeam.team_name}</h2>
+                    <p className="text-xs text-zinc-500">Room: <span className="text-[#d4af37] font-semibold">{marksModalTeam.room_number || '—'}</span></p>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Raw Total</p>
-                    <p className="text-2xl font-black" style={{color: rawTotal>=80?'#d4af37':rawTotal>=50?'#a1a1aa':'#ef4444'}}>{rawTotal}<span className="text-sm text-zinc-600">/100</span></p>
+                    <p className="text-xs text-zinc-500 uppercase tracking-wider">Raw Total</p>
+                    <p className="text-2xl font-bold" style={{color: rawTotal>=80?'#d4af37':rawTotal>=50?'#a1a1aa':'#ef4444'}}>{rawTotal}<span className="text-sm text-zinc-600">/100</span></p>
                   </div>
                 </div>
 
-                {marksError && <div className="rounded border border-red-900 bg-red-950/30 p-2 text-red-300 text-[10px]">{marksError}</div>}
+                {marksError && <div className="rounded border border-red-900 bg-red-950/30 p-2 text-red-300 text-xs">{marksError}</div>}
 
                 {/* Score Table */}
                 <div className="overflow-x-auto rounded-xl border border-zinc-800">
                   <table className="w-full text-[11px]">
                     <thead>
                       <tr className="border-b border-zinc-800 bg-zinc-900/40">
-                        <th className="py-2 px-3 text-left text-[9px] font-black uppercase tracking-wider text-zinc-500">Criteria (max 20)</th>
-                        <th className="py-2 px-3 text-center text-[9px] font-black uppercase tracking-wider text-blue-400">Judge 1 (0–10)</th>
-                        <th className="py-2 px-3 text-center text-[9px] font-black uppercase tracking-wider text-emerald-400">Judge 2 (0–10)</th>
-                        <th className="py-2 px-3 text-center text-[9px] font-black uppercase tracking-wider text-[#d4af37]">Total /20</th>
+                        <th className="py-2 px-3 text-left text-xs font-bold uppercase tracking-wider text-zinc-500">Criteria (max 20)</th>
+                        <th className="py-2 px-3 text-center text-xs font-bold uppercase tracking-wider text-blue-400">Judge 1 (0–10)</th>
+                        <th className="py-2 px-3 text-center text-xs font-bold uppercase tracking-wider text-emerald-400">Judge 2 (0–10)</th>
+                        <th className="py-2 px-3 text-center text-xs font-bold uppercase tracking-wider text-[#d4af37]">Total /20</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-900/40">
@@ -4890,7 +4917,7 @@ export default function SuperAdminPage() {
                                 className="w-16 text-center bg-zinc-900 border border-zinc-700 rounded-lg py-1 text-white focus:outline-none focus:border-emerald-500/50 mx-auto block"
                               />
                             </td>
-                            <td className="py-2.5 px-3 text-center font-black text-white">{j1+j2}/20</td>
+                            <td className="py-2.5 px-3 text-center font-bold text-white">{j1+j2}/20</td>
                           </tr>
                         );
                       })}
@@ -4899,31 +4926,32 @@ export default function SuperAdminPage() {
                 </div>
 
                 <div className="flex justify-end gap-3 pt-2">
-                  <button onClick={() => setMarksModalOpen(false)} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition">Cancel</button>
+                  <button onClick={() => setMarksModalOpen(false)} className="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition">Cancel</button>
                   <button
                     disabled={marksSaving}
                     onClick={async () => {
                       setMarksSaving(true); setMarksError(null);
                       try {
-                        const payload: Record<string,any> = { team_id: marksModalTeam.id };
+                        const payload: Record<string,number> = { team_id: marksModalTeam.id };
                         ['problem_understanding','innovation','technical_feasibility','scalability_impact','presentation_qa'].forEach(c => {
                           payload[`j1_${c}`] = marksForm[`j1_${c}`] || 0;
                           payload[`j2_${c}`] = marksForm[`j2_${c}`] || 0;
                         });
                         const saved = await apiRequest('/api/admin/sih/marks', { method: 'POST', body: JSON.stringify(payload) });
                         setSihMarks(prev => {
-                          const idx = prev.findIndex((m:any) => m.team_id === marksModalTeam.id);
+                          const idx = prev.findIndex((m) => m.team_id === marksModalTeam.id);
                           if (idx >= 0) { const n=[...prev]; n[idx]=saved; return n; }
                           return [...prev, saved];
                         });
                         // Refresh full leaderboard for updated normalization
-                        apiRequest('/api/admin/sih/marks').then((d:any) => setSihMarks(d || []));
+                        apiRequest('/api/admin/sih/marks').then((d) => setSihMarks(d || []));
                         setMarksModalOpen(false);
-                      } catch(e:any) {
+                      } catch (cause) {
+                        const e = asError(cause);
                         setMarksError(e.message || 'Failed to save marks.');
                       } finally { setMarksSaving(false); }
                     }}
-                    className="px-5 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider transition hover:scale-105 disabled:opacity-50"
+                    className="px-5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition hover:scale-105 disabled:opacity-50"
                     style={{background:'linear-gradient(135deg,#d4af37,#8c7030)',color:'#000'}}
                   >
                     {marksSaving ? 'Saving…' : 'Save Marks'}
@@ -4942,9 +4970,9 @@ export default function SuperAdminPage() {
           onClick={(e) => { if (e.target === e.currentTarget) setEditSihTeamModalOpen(false); }}
         >
           <div
-            className="relative w-full max-w-2xl rounded-2xl overflow-hidden text-xs text-zinc-300"
+            className="relative w-full max-w-2xl rounded-xl overflow-hidden text-xs text-zinc-300"
             style={{
-              background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+              background: 'var(--panel)',
               border: '1px solid rgba(212,175,55,0.25)',
               boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
             }}
@@ -4959,10 +4987,10 @@ export default function SuperAdminPage() {
 
             <div className="p-6 space-y-6 max-h-[85vh] overflow-y-auto">
               <div className="space-y-1">
-                <h3 className="text-base font-extrabold text-white font-serif tracking-wide flex items-center gap-2">
+                <h2 className="text-base font-extrabold text-white font-serif tracking-wide flex items-center gap-2">
                   <span>🛠️</span> Edit SIH Team Details
-                </h3>
-                <p className="text-[10px] text-zinc-500">Super Admin Override Console</p>
+                </h2>
+                <p className="text-xs text-zinc-500">Super Admin Override Console</p>
               </div>
 
               {editSihError && (
@@ -4983,7 +5011,7 @@ export default function SuperAdminPage() {
                 {/* Team Name and Room Number */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Team Name</label>
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Team Name</label>
                     <input
                       type="text"
                       value={editingSihTeamName}
@@ -4992,7 +5020,7 @@ export default function SuperAdminPage() {
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Room Number</label>
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Room Number</label>
                     <input
                       type="text"
                       placeholder="e.g. A009 (Leave blank if not assigned)"
@@ -5007,7 +5035,7 @@ export default function SuperAdminPage() {
                 <div className="flex flex-wrap gap-1.5 border-b border-zinc-900 pb-3">
                   <button
                     onClick={() => setEditSihActiveTab(0)}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition text-[10px] uppercase ${
+                    className={`px-3 py-1.5 rounded-lg font-bold transition text-xs uppercase ${
                       editSihActiveTab === 0 ? 'bg-[#d4af37] text-black' : 'bg-zinc-900/40 text-zinc-400 hover:text-white'
                     }`}
                   >
@@ -5017,7 +5045,7 @@ export default function SuperAdminPage() {
                     <button
                       key={i}
                       onClick={() => setEditSihActiveTab(i + 1)}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition text-[10px] uppercase ${
+                      className={`px-3 py-1.5 rounded-lg font-bold transition text-xs uppercase ${
                         editSihActiveTab === i + 1 ? 'bg-[#d4af37] text-black' : 'bg-zinc-900/40 text-zinc-400 hover:text-white'
                       }`}
                     >
@@ -5028,17 +5056,17 @@ export default function SuperAdminPage() {
 
                 {/* Member Form Fields */}
                 <div className="space-y-4 p-4 rounded-xl border border-zinc-900/60 bg-zinc-950/20">
-                  <h4 className="text-[10px] font-bold text-[#d4af37] uppercase tracking-wider border-b border-zinc-900 pb-1.5">
+                  <h3 className="text-xs font-bold text-[#d4af37] uppercase tracking-wider border-b border-zinc-900 pb-1.5">
                     {editSihActiveTab === 0 ? 'Section 1 – Team Leader Information' : `Section ${editSihActiveTab + 1} – Team Member ${editSihActiveTab} Information`}
-                  </h4>
+                  </h3>
 
                   {(() => {
                     const isLeaderTab = editSihActiveTab === 0;
                     const data = isLeaderTab ? editingSihLeader : editingSihMembers[editSihActiveTab - 1];
                     
-                    const handleChange = (field: string, val: any) => {
+                    const handleChange = (field: string, val: string | number) => {
                       if (isLeaderTab) {
-                        setEditingSihLeader((prev: any) => ({ ...prev, [field]: val }));
+                        setEditingSihLeader((prev) => ({ ...prev, [field]: val }));
                       } else {
                         const updated = [...editingSihMembers];
                         updated[editSihActiveTab - 1] = { ...updated[editSihActiveTab - 1], [field]: val };
@@ -5052,7 +5080,7 @@ export default function SuperAdminPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Full Name</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Full Name</label>
                             <input
                               type="text"
                               value={data.full_name || ''}
@@ -5061,7 +5089,7 @@ export default function SuperAdminPage() {
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Roll Number</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Roll Number</label>
                             <input
                               type="text"
                               value={data.roll_number || ''}
@@ -5073,7 +5101,7 @@ export default function SuperAdminPage() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">College Email</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">College Email</label>
                             <input
                               type="email"
                               value={data.college_email || ''}
@@ -5082,7 +5110,7 @@ export default function SuperAdminPage() {
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Personal Email</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Personal Email</label>
                             <input
                               type="email"
                               value={data.personal_email || ''}
@@ -5094,7 +5122,7 @@ export default function SuperAdminPage() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Phone Number</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Phone Number</label>
                             <input
                               type="text"
                               value={data.phone_number || ''}
@@ -5103,7 +5131,7 @@ export default function SuperAdminPage() {
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Branch</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Branch</label>
                             <select
                               value={data.branch || 'CSE'}
                               onChange={(e) => handleChange('branch', e.target.value)}
@@ -5121,7 +5149,7 @@ export default function SuperAdminPage() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Study Year</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Study Year</label>
                             <div className="flex gap-4 items-center h-8">
                               {[1, 2, 3, 4].map((yr) => (
                                 <label key={yr} className="flex items-center gap-1.5 cursor-pointer text-zinc-400 hover:text-white select-none">
@@ -5138,7 +5166,7 @@ export default function SuperAdminPage() {
                             </div>
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Gender</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Gender</label>
                             <div className="flex gap-4 items-center h-8">
                               {['Woman', 'Man'].map((gen) => (
                                 <label key={gen} className="flex items-center gap-1.5 cursor-pointer text-zinc-400 hover:text-white select-none">
@@ -5193,7 +5221,8 @@ export default function SuperAdminPage() {
                       setSihTeams(teamsData || []);
                       setSihAnalytics(analyticsData || null);
                       setTimeout(() => setEditSihTeamModalOpen(false), 1500);
-                    } catch (err: any) {
+                    } catch (cause) {
+                      const err = asError(cause);
                       setEditSihError(err.message || 'Failed to update team details.');
                     } finally {
                       setEditSihSubmitting(false);
@@ -5216,9 +5245,9 @@ export default function SuperAdminPage() {
           onClick={(e) => { if (e.target === e.currentTarget) setAddSihTeamModalOpen(false); }}
         >
           <div
-            className="relative w-full max-w-2xl rounded-2xl overflow-hidden text-xs text-zinc-300"
+            className="relative w-full max-w-2xl rounded-xl overflow-hidden text-xs text-zinc-300"
             style={{
-              background: 'linear-gradient(160deg, #0e0c00 0%, #060500 100%)',
+              background: 'var(--panel)',
               border: '1px solid rgba(212,175,55,0.25)',
               boxShadow: '0 0 80px rgba(212,175,55,0.08), 0 40px 100px rgba(0,0,0,0.9)',
             }}
@@ -5233,10 +5262,10 @@ export default function SuperAdminPage() {
 
             <div className="p-6 space-y-6 max-h-[85vh] overflow-y-auto">
               <div className="space-y-1">
-                <h3 className="text-base font-extrabold text-white font-serif tracking-wide flex items-center gap-2">
+                <h2 className="text-base font-extrabold text-white font-serif tracking-wide flex items-center gap-2">
                   <span>➕</span> Add New SIH Team
-                </h3>
-                <p className="text-[10px] text-zinc-500">Super Admin Manual Registration — Bypasses deadline & cap</p>
+                </h2>
+                <p className="text-xs text-zinc-500">Super Admin Manual Registration — Bypasses deadline & cap</p>
               </div>
 
               {addSihError && (
@@ -5257,7 +5286,7 @@ export default function SuperAdminPage() {
                 {/* Team Name & Room Number */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Team Name</label>
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Team Name</label>
                     <input
                       type="text"
                       value={addSihTeamName}
@@ -5267,7 +5296,7 @@ export default function SuperAdminPage() {
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Room Number</label>
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Room Number</label>
                     <input
                       type="text"
                       placeholder="e.g. A009 (Leave blank if not assigned)"
@@ -5282,7 +5311,7 @@ export default function SuperAdminPage() {
                 <div className="flex flex-wrap gap-1.5 border-b border-zinc-900 pb-3">
                   <button
                     onClick={() => setAddSihActiveTab(0)}
-                    className={`px-3 py-1.5 rounded-lg font-bold transition text-[10px] uppercase ${
+                    className={`px-3 py-1.5 rounded-lg font-bold transition text-xs uppercase ${
                       addSihActiveTab === 0 ? 'bg-[#d4af37] text-black' : 'bg-zinc-900/40 text-zinc-400 hover:text-white'
                     }`}
                   >
@@ -5292,7 +5321,7 @@ export default function SuperAdminPage() {
                     <button
                       key={i}
                       onClick={() => setAddSihActiveTab(i + 1)}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition text-[10px] uppercase ${
+                      className={`px-3 py-1.5 rounded-lg font-bold transition text-xs uppercase ${
                         addSihActiveTab === i + 1 ? 'bg-[#d4af37] text-black' : 'bg-zinc-900/40 text-zinc-400 hover:text-white'
                       }`}
                     >
@@ -5303,17 +5332,17 @@ export default function SuperAdminPage() {
 
                 {/* Member Form Fields */}
                 <div className="space-y-4 p-4 rounded-xl border border-zinc-900/60 bg-zinc-950/20">
-                  <h4 className="text-[10px] font-bold text-[#d4af37] uppercase tracking-wider border-b border-zinc-900 pb-1.5">
+                  <h3 className="text-xs font-bold text-[#d4af37] uppercase tracking-wider border-b border-zinc-900 pb-1.5">
                     {addSihActiveTab === 0 ? 'Section 1 – Team Leader Information' : `Section ${addSihActiveTab + 1} – Team Member ${addSihActiveTab} Information`}
-                  </h4>
+                  </h3>
 
                   {(() => {
                     const isLeaderTab = addSihActiveTab === 0;
                     const data = isLeaderTab ? addSihLeader : addSihMembers[addSihActiveTab - 1];
 
-                    const handleChange = (field: string, val: any) => {
+                    const handleChange = (field: string, val: string | number) => {
                       if (isLeaderTab) {
-                        setAddSihLeader((prev: any) => ({ ...prev, [field]: val }));
+                        setAddSihLeader((prev) => ({ ...prev, [field]: val }));
                       } else {
                         const updated = [...addSihMembers];
                         updated[addSihActiveTab - 1] = { ...updated[addSihActiveTab - 1], [field]: val };
@@ -5327,7 +5356,7 @@ export default function SuperAdminPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Full Name</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Full Name</label>
                             <input
                               type="text"
                               value={data.full_name || ''}
@@ -5336,7 +5365,7 @@ export default function SuperAdminPage() {
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Roll Number</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Roll Number</label>
                             <input
                               type="text"
                               value={data.roll_number || ''}
@@ -5348,7 +5377,7 @@ export default function SuperAdminPage() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">College Email</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">College Email</label>
                             <input
                               type="email"
                               value={data.college_email || ''}
@@ -5357,7 +5386,7 @@ export default function SuperAdminPage() {
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Personal Email</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Personal Email</label>
                             <input
                               type="email"
                               value={data.personal_email || ''}
@@ -5369,7 +5398,7 @@ export default function SuperAdminPage() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Phone Number</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Phone Number</label>
                             <input
                               type="text"
                               value={data.phone_number || ''}
@@ -5378,7 +5407,7 @@ export default function SuperAdminPage() {
                             />
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Branch</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Branch</label>
                             <select
                               value={data.branch || 'CSE'}
                               onChange={(e) => handleChange('branch', e.target.value)}
@@ -5396,7 +5425,7 @@ export default function SuperAdminPage() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Study Year</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Study Year</label>
                             <div className="flex gap-4 items-center h-8">
                               {[1, 2, 3, 4].map((yr) => (
                                 <label key={yr} className="flex items-center gap-1.5 cursor-pointer text-zinc-400 hover:text-white select-none">
@@ -5413,7 +5442,7 @@ export default function SuperAdminPage() {
                             </div>
                           </div>
                           <div className="flex flex-col gap-1">
-                            <label className="text-[10px] text-zinc-500 font-bold uppercase">Gender</label>
+                            <label className="text-xs text-zinc-500 font-bold uppercase">Gender</label>
                             <div className="flex gap-4 items-center h-8">
                               {['Woman', 'Man'].map((gen) => (
                                 <label key={gen} className="flex items-center gap-1.5 cursor-pointer text-zinc-400 hover:text-white select-none">
@@ -5468,7 +5497,8 @@ export default function SuperAdminPage() {
                       setSihTeams(teamsData || []);
                       setSihAnalytics(analyticsData || null);
                       setTimeout(() => setAddSihTeamModalOpen(false), 2500);
-                    } catch (err: any) {
+                    } catch (cause) {
+                      const err = asError(cause);
                       setAddSihError(err.message || 'Failed to register team.');
                     } finally {
                       setAddSihSubmitting(false);

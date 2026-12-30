@@ -97,3 +97,9 @@ desktop.ini
 .gemini/
 antigravity-ide/
 scratch/
+
+# Local browser and isolated API checks
+/.qa/
+/.base-*
+/frontend/test-results/
+/frontend/playwright-report/

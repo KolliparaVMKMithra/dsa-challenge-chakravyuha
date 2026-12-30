@@ -1,0 +1,90 @@
+/* Shared palette. The pre-paint script and provider only change the root class. */
+html {
+  color-scheme:dark;
+  --emblem-light:#95722338; --film-surface:#071510; --film-ink:#fff;
+  --paper:#101412; --panel:#191f1b; --raised:#242e28; --cover:#111713;
+  --ink:#f7f4e9; --muted-ink:#bbc2b9; --rule:#354039; --line:#465449;
+  --gold:#f1c875; --pine:#87d3aa; --success:#71dbad; --error:#ff98a4;
+  --selected:#244536; --selected-ink:#ffe2a2;
+  --primary-button:#efc572; --primary-hover:#ffdc94; --primary-label:#181c12;
+  --scrim:#08100dd9; --band:#192d24; --action:#efc663; --on-action:#18170d;
+  --danger-wash:#3c2126; --success-wash:#153c30; --info:#b1cafa; --info-wash:#202b43;
+}
+html.light {
+  color-scheme:light;
+  --emblem-light:#d4ae522b;
+  --paper:#f7f5ed; --panel:#fffef9; --raised:#edece2; --cover:#f6f2e7;
+  --ink:#19231c; --muted-ink:#50594f; --rule:#d7d7c9; --line:#cac6b6;
+  --gold:#805108; --pine:#18523d; --success:#006143; --error:#a22740;
+  --selected:#154131; --selected-ink:#fff5d8;
+  --primary-button:#154131; --primary-hover:#215a42; --primary-label:#fffdf0;
+  --warning-wash:#fff1ce; --scrim:#111c16ad; --band:#153c2f; --danger-wash:#fce8ec; --success-wash:#e1f3e8; --info:#334989; --info-wash:#e8edfc;
+}
+body {
+  --type:var(--ink); --bronze:var(--gold);
+  background:var(--paper); color:var(--ink); accent-color:var(--pine);
+}
+body > footer { background:var(--panel); border-color:var(--rule) }
+body ::-webkit-scrollbar-track { background:var(--paper) }
+body :is(input,select,textarea):focus-visible { border-color:var(--pine) }
+body :is(select option,dialog) { background:var(--panel); color:var(--ink) }
+body .theme-toggle,.club-nav .theme-toggle {
+  display:grid; flex:none; width:44px; height:44px; place-items:center;
+  color:var(--pine); border:1px solid var(--line); border-radius:50%;
+}
+.theme-toggle:hover { background:var(--raised) }
+.theme-toggle > span { display:grid; place-items:center; width:100%; height:100% }
+html.light .to-light,html:not(.light) .to-dark { display:none }
+.club-nav .theme-toggle { order:3 }
+.club-nav nav { margin-left:auto; margin-right:12px }
+.workspace-nav .theme-toggle { position:absolute; top:12px; right:8px }
+.access-tools { display:flex; align-items:center; justify-content:space-between; padding:14px 5vw }
+@media(max-width:1023px) {
+  .workspace-nav .theme-toggle { position:static; margin-left:auto }
+  .workspace-nav .workspace-toggle { margin-left:8px }
+}
+@media(max-width:1000px) {
+  .club-nav .theme-toggle { order:0; margin-left:auto }
+  .club-nav nav { margin:0 }
+}
+@media(max-width:359px) {
+  .club-mark { width:145px }
+  .club-nav > div { gap:5px }
+}
+
+html.light body #content :is(.bg-black,.bg-zinc-950\/60,.bg-zinc-950\/90,.bg-zinc-950\/40,.bg-zinc-900\/50) { background:var(--panel) !important }
+html.light body #content .text-white { color:var(--ink) !important }
+html.light body :is(.text-amber-400,.text-amber-500,.text-yellow-400) { color:var(--gold) }
+html.light body :is(.text-red-400,.text-red-500) { color:var(--error) }
+html.light body .sih-workspace :is(.rounded-xl[style],.rounded-2xl[style]) { background:var(--panel) !important; border-color:var(--rule) !important }
+html.light body .sih-workspace :is(p,span,h2,h3)[style*="color"],html.light body .sih-workspace .text-\[\#818cf8\] { color:var(--ink) !important }
+html.light body .sih-workspace .text-\[\#d4af37\]\/80 { color:var(--gold) }
+html.light body .sih-workspace .text-emerald-300 { color:var(--success) }
+
+/* Compatibility for the original Tailwind utilities in account and event forms. */
+html.light body :is(.text-zinc-100,.text-zinc-200,.text-zinc-300,.text-zinc-450,.text-white) { color:var(--ink) }
+html.light body :is(.text-zinc-400,.text-zinc-500,.text-zinc-550,.text-zinc-650) { color:var(--muted-ink) }
+html.light body :is([class^="bg-zinc-95"],[class*=" bg-zinc-95"],.bg-black\/40,.bg-black\/80) { background-color:var(--panel) }
+html.light body :is([class^="bg-zinc-9"],[class*=" bg-zinc-9"],.bg-zinc-800):not([class*="bg-zinc-95"]) { background-color:var(--raised) }
+html.light body :is([class*="border-zinc-"],[class*="border-[#8c7030]"]) { border-color:var(--rule) }
+html.light body :is(input,select,textarea) { background:var(--panel); color:var(--ink); border-color:var(--line) }
+html.light body :is(.text-indigo-300,.text-indigo-400,.text-blue-400,.text-purple-400,.text-sky-400) { color:var(--info) }
+html.light body :is([class*="bg-indigo-95"],[class*="bg-blue-95"],[class*="bg-sky-95"],[class*="bg-purple-95"]) { background:var(--info-wash) }
+html.light body :is([class*="bg-rose-95"],[class*="bg-red-95"]) { background:var(--danger-wash) }
+html.light body :is([class*="bg-emerald-95"],[class*="bg-green-95"]) { background:var(--success-wash) }
+html.light body :is([class*="bg-amber-95"],[class*="bg-yellow-95"]) { background:var(--warning-wash) }
+html.light body :is(.text-emerald-300,.text-green-400) { color:var(--success) }
+html.light body :is(.text-rose-300,.text-red-300) { color:var(--error) }
+html.light body :is(.text-orange-400,.text-amber-300,.text-yellow-300) { color:var(--gold) }
+body #content .fixed.inset-0[class*="bg-black/"],dialog::backdrop { background:var(--scrim) !important }
+html.light body #content .photo-overlay { --gold:#ffdb8b }
+html.light body #content .photo-overlay p { color:white }
+html.light body #content .club-totals span:last-child { color:#fff7e3 }
+html.light body #content .club-totals span:first-child { color:#f6dfaf }
+
+html.light body .text-cyan-400 { color:var(--pine) }
+
+@media(min-width:1024px) and (max-width:1279px) {
+  .workspace-brand .club-mark { width:92px }
+  .workspace-nav .theme-toggle { right:4px; top:6px }
+}
