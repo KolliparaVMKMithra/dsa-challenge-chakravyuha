@@ -39,3 +39,12 @@ See README for commands and KNOWN_ISSUES for gaps.
 - The first desktop pass caught a footer width error. Visual review subsequently found the progress ring touching chart labels at 375px even with no document overflow. The final test checks that the dial ends above the bars.
 - Next reported 123 kB home first-load JS, 99.1 kB DSA and 95.8 kB scanner. The home resource snapshot was 368 KiB at 1440px versus 328 KiB in the first report. This single sample varies with image selection and cache state.
 - Confirmed local authentication for two student accounts and both administrative roles. The broader write and export probes above belong to the first pass. No production connections or live event operations were used for this review.
+
+## Official logo and global theme verification
+
+- Executed the 12 routes listed in FEATURE_INVENTORY in local Chrome with the standalone Next server and isolated FastAPI review database. The signup redirect was checked at the registration form and the verification route used an eligible disposable student. The SIH view used the registered student.
+- Captured 48 images at 1440 and 375 CSS pixels in both palettes. The local review gallery is .qa/theme-review.html. Only selected homepage and DSA images are tracked. The full collection includes a local attendance QR and is kept out of Git.
+- Checked the visible toggle, layout width, decoded navigation logo and 44px target at 1440, 375 and 320. Switched by keyboard on mobile, reloaded with light selected, switched back and reloaded with dark selected. Automated scans on the settled pages at 1440 and 320 produced 48 empty axe violation lists. Earlier captures during loading were discarded.
+- With external JavaScript bundles blocked, fresh contexts with preloaded preferences already showed the intended root class and background on the first animation frame. The favicon returned HTTP 200. Additional light contrast checks covered recovery, team details, profile editing, standings, DSA submission and the administrative tabs.
+- Review of the light verification screen revealed an opaque watermark caused by a broad gold text override. Scoped the recovery control color to its button, then repeated affected checks. Existing baseline limitations for browsers, physical hardware and live operations still apply.
+- The production build, separate lint and TypeScript gates, schema test and all 12 Playwright cases passed. Home first-load JS was 124 kB. No dependencies or backend files changed.

@@ -14,3 +14,7 @@
 - b24bd15 introduced the interactive cover, film, photo archive and people directory. abc8eda introduced role navigation and reworked page layouts. Isolated SQLite remained the only review database.
 - Reviewed the tablet and mobile layouts, corrected footer width and light theme contrast, added a phone shortcut to the pass and adjusted the form and progress chart. Rebuilt with the corrected SIH selection label. See TESTING_REPORT for verification.
 - Final standalone checks passed on the reviewed revision 2947a94. Nine browser tests, 12 routes and eight widths. Pushed the four implementation commits to the existing feature branch and prepared the screenshot comparison. No merge or deployment.
+
+## Branding correction and global theme support
+
+13fb136 restored the assets. cf39c9f added global theme controls and regression tests. After the first screenshot review the certificate watermark was corrected. See the latest testing report and the local 48-image gallery. No production access, merge or deployment.

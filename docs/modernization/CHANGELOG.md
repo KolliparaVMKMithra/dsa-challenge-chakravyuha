@@ -13,3 +13,9 @@
 - Rendered attendance QR locally and deferred camera code. Fixed signup routing and dialog keyboard behavior.
 - Kept admin directory response fields compatible when a promoted member lacks a roll number.
 - Added client contracts, Playwright and axe coverage, schema regression tests, audit maps and visual comparisons.
+
+## Official branding and global themes
+
+- Restored the original club artwork across headers, rail, homepage and favicon. The maze is an optional illustration.
+- Added shared light and dark palettes with a persistent, keyboard-accessible toggle and pre-paint restoration. Updated graph labels, account and event dialogs, forms, navigation and administration surfaces.
+- Added three Playwright cases for logo presentation and theme persistence.

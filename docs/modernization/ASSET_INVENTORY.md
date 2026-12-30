@@ -103,3 +103,12 @@ team/tech leads/mithun.jpg | 92696
 team/tech leads/revanth.jpg | 134015
 team/tech leads/rishikesh.jpg | 109528
 team/tech leads/rishitha.jpg | 129799
+
+## Official branding
+
+The original source pairs in photos and frontend/public are identical in the feature branch and main at 38d702d. Commit 3516cce introduced the two PNGs. The original PNGs and club_logo.jpg remain unchanged.
+
+- logo1.png supplies the horizontal header wordmark. The lossless WebP derivative in frontend/public/brand removes transparent margins and resizes to 650 pixels wide.
+- logo2.png supplies the stacked sidebar lockup and homepage emblem. The full stacked mark is 300 pixels wide in the derivative. For the emblem only, the image is split at the transparent gap above the lettering, then trimmed with Sharp. Next serves responsive versions of this 621 by 694 source.
+- The four favicon sizes (16, 32, 48 and 64) use that same emblem centered on transparent square canvases, preserving its aspect ratio. The ICO replaces the previous app favicon.
+- The interactive nine-ring illustration appears only after selecting Rotate formation. It has no role in the identity assets.

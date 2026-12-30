@@ -2,6 +2,21 @@
 
 The original Next.js 14 and FastAPI application serves the public club site, campus resources, member accounts, YUKTI and CodeChef activity, QR attendance, verification, SIH team registration, feedback, judging and administrative reporting. See [architecture](REPOSITORY_AUDIT.md), [routes](FEATURE_INVENTORY.md), [dependencies](FEATURE_DEPENDENCY_MAP.md), [79 operations](API_INVENTORY.md) and [assets](ASSET_INVENTORY.md).
 
+## Official branding and themes
+
+The current website uses the club's original green and gold emblem. See [asset provenance](ASSET_INVENTORY.md#official-branding) for the source images. The header uses the horizontal wordmark, while the rail uses the stacked artwork. The homepage starts with the real chakra. Rotate formation opens the illustrative maze and Show emblem returns to the official mark.
+
+The sun or moon switches the whole site immediately. A root script restores the existing theme preference before paint. The shared provider handles switching and other tabs, and semantic CSS variables control both palettes. Dark is the initial default. The desktop workspace control is at the top of the rail. On mobile it sits alongside the menu. The content and API contracts are unchanged.
+
+View | Dark | Light
+---|---|---
+Homepage | ![Dark homepage](screens/dark-home.jpg) | ![Light homepage](screens/light-home.jpg)
+Phone | ![Dark phone](screens/dark-home-mobile.jpg) | ![Light phone](screens/light-home-mobile.jpg)
+DSA | ![Dark DSA](screens/dark-dsa.jpg) | ![Light DSA](screens/light-dsa.jpg)
+Phone DSA | ![Dark mobile DSA](screens/dark-dsa-mobile.jpg) | ![Light mobile DSA](screens/light-dsa-mobile.jpg)
+
+The comparisons below document earlier revisions and predate this correction.
+
 ## First modernization through 5c4e778
 
 The home page keeps the club copy, team biographies, logos, gallery, growth information, campus links and intro film. A CSS-driven SVG formation responds to hover. Playback starts only on request. Existing Geist fonts and responsive Next images replace remote font fetching and full-resolution gallery transfers. No 3D library was added.
