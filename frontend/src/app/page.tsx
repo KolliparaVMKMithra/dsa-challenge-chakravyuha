@@ -173,7 +173,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<'email' | 'reset' | 'done'>('email');
   const [email, setEmail] = useState('');
   const [resetToken, setResetToken] = useState('');
-  const [studentName, setStudentName] = useState('');
+
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -185,12 +185,11 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
     setError('');
     setLoading(true);
     try {
-      const data = await apiRequest('/api/auth/forgot-password/verify-email', {
+      await apiRequest('/api/auth/forgot-password/verify-email', {
         method: 'POST',
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
-      setResetToken(data.reset_token);
-      setStudentName(data.name);
+      setResetToken("");
       setStep('reset');
     } catch (cause) {
       const err = asError(cause);
@@ -249,7 +248,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
 
           {/* Step indicator */}
           <div className="flex items-center gap-2">
-            {['Verify Email', 'New Password', 'Done'].map((label, i) => {
+            {['Send Code', 'New Password', 'Done'].map((label, i) => {
               const stepIdx = step === 'email' ? 0 : step === 'reset' ? 1 : 2;
               return (
                 <div key={label} className="flex items-center gap-2 flex-1">
@@ -269,7 +268,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {/* Step 1: Verify Email */}
+          {/* Step 1: Send Code */}
           {step === 'email' && (
             <form onSubmit={handleVerifyEmail} className="space-y-4">
               <div>
@@ -294,7 +293,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
                 disabled={loading}
                 className="w-full rounded border border-[#d4af37] bg-gradient-to-r from-[#d4af37] to-[#8c7030] py-2.5 text-sm font-bold uppercase tracking-wider text-black hover:opacity-90 transition disabled:opacity-50"
               >
-                {loading ? 'Verifying...' : 'Verify Email'}
+                {loading ? 'Requesting...' : 'Send Code'}
               </button>
             </form>
           )}
@@ -304,8 +303,11 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div className="rounded-lg bg-emerald-950/20 border border-emerald-900/40 p-3 text-xs text-emerald-300 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
-                <span>Email verified! Welcome back, <strong>{studentName}</strong>.</span>
+                <span>If your account exists, check your inbox for a code valid for 15 minutes.</span>
               </div>
+              <label className="block text-sm text-white">Email reset code
+                <input required autoComplete="one-time-code" value={resetToken} onChange={e => setResetToken(e.target.value)} className="block w-full rounded border border-zinc-700 bg-zinc-950 p-3" />
+              </label>
               <div>
                 <label htmlFor="new-password" className="block text-xs font-bold uppercase tracking-wider text-[#d4af37] mb-1.5">New Password</label>
                 <div className="relative">

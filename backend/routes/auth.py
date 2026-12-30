@@ -4,7 +4,9 @@ import io
 import os
 import time
 import hmac
-import hashlib
+import jwt
+import requests
+from threading import Lock
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
@@ -13,13 +15,10 @@ import qrcode
 from backend.database import get_db
 from backend.models import Student
 from backend.schemas import StudentSignUp, StudentLogin, Token, StudentResponse, ForgotPasswordVerifyEmail, ForgotPasswordReset
-from backend.auth import get_password_hash, verify_password, create_access_token, oauth2_scheme
+from backend.auth import get_password_hash, verify_password, create_access_token, get_current_user, session_version, SECRET_KEY, ALGORITHM
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
-
-# File to log mock SMS/WhatsApp notifications
-DEBUG_OUTBOX_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_outbox.log")
 
 def generate_qr_base64(data: str) -> str:
     """Generates a QR code image as a base64 encoded string."""
@@ -38,53 +37,13 @@ def generate_qr_base64(data: str) -> str:
     img_str = base64.b64encode(buffered.getvalue()).decode()
     return f"data:image/png;base64,{img_str}"
 
-def send_mock_whatsapp_sms(student: Student, qr_base64: str) -> str:
-    """Simulates sending a WhatsApp or SMS with the student's QR credential."""
-    message = (
-        f"========================================\n"
-        f"CHAKRAVYUHA DSA CHALLENGE - REGISTRATION CONFIRMATION\n"
-        f"========================================\n"
-        f"Hail Warrior {student.full_name}!\n\n"
-        f"Your registration is successful. Below are your credentials:\n"
-        f"- Roll Number: {student.roll_number}\n"
-        f"- Email: {student.college_email}\n"
-        f"- Branch/Year: {student.branch} - Year {student.year}\n"
-        f"- Unique QR key: {student.qr_key}\n\n"
-        f"This QR Code is your permanent attendance credential.\n"
-        f"Keep it safe. Present it daily at the battlefield scanner.\n"
-        f"========================================\n"
-        f"[QR IMAGE DATA ATTACHED]\n"
-        f"========================================\n"
-    )
-    
-    # Write to debug outbox file
-    try:
-        with open(DEBUG_OUTBOX_PATH, "a", encoding="utf-8") as f:
-            f.write(f"Timestamp: {student.created_at}\n")
-            f.write(f"Recipient: {student.phone_number} ({student.full_name})\n")
-            f.write(message)
-            f.write("\n\n")
-    except Exception as e:
-        logger.error(f"Failed to write to outbox: {e}")
-
-    # Log to backend stdout
-    logger.info(f"MOCK SMS/WhatsApp sent to {student.phone_number}:\n{message}")
-    
-    # Twilio / API Integration stub
-    # If TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN were set, we would do:
-    # from twilio.rest import Client
-    # client = Client(SID, TOKEN)
-    # client.messages.create(body=message, from_=TWILIO_NUMBER, to=student.phone_number)
-    
-    return message
-
 def trigger_power_automate_signup_webhook(student: Student):
     """Triggers the Power Automate webhook for successful signup, if configured.
     Sends a premium HTML welcome email with QR code and battlefield credentials.
     This fires ONLY on first registration — the signup route itself prevents duplicates.
     """
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL")
-    qr_image_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={student.qr_key}"
+    qr_image_url = generate_qr_base64(student.qr_key)
     roll = student.roll_number or "N/A"
     
     # ── Premium HTML Email Body ──────────────────────────────────────────
@@ -198,27 +157,6 @@ def trigger_power_automate_signup_webhook(student: Student):
         "html_body": html_body
     }
     
-    # ── Local debug log ──────────────────────────────────────────────────
-    import datetime
-    debug_emails_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_emails.log")
-    log_content = (
-        f"{'='*60}\n"
-        f"SIGNUP WELCOME EMAIL\n"
-        f"Timestamp : {datetime.datetime.utcnow()}\n"
-        f"Recipient : {student.college_email} ({student.full_name})\n"
-        f"Subject   : {email_subject}\n"
-        f"Roll No.  : {roll}\n"
-        f"QR Key    : {student.qr_key}\n"
-        f"QR URL    : {qr_image_url}\n"
-        f"{'='*60}\n\n"
-    )
-    try:
-        with open(debug_emails_path, "a", encoding="utf-8") as f:
-            f.write(log_content)
-        logger.info(f"Welcome email logged to debug_emails.log for {student.college_email}")
-    except Exception as e:
-        logger.error(f"Failed to log signup welcome email: {e}")
-
     # ── Fire webhook ─────────────────────────────────────────────────────
     if not webhook_url:
         logger.info("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL not configured. Skipping webhook trigger.")
@@ -229,7 +167,7 @@ def trigger_power_automate_signup_webhook(student: Student):
         res = requests.post(webhook_url, json=payload, timeout=10)
         logger.info(f"Power Automate signup webhook triggered: status_code={res.status_code}")
     except Exception as e:
-        logger.error(f"Failed to trigger Power Automate signup webhook: {e}")
+        logger.error(f"Failed to trigger Power Automate signup webhook")
 
 @router.post("/signup", response_model=Token)
 def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
@@ -259,8 +197,8 @@ def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: S
     
     new_student = Student(
         full_name=student_data.full_name,
-        college_email=student_data.college_email,
-        roll_number=student_data.roll_number,
+        college_email=student_data.college_email.lower(),
+        roll_number=student_data.roll_number.upper() if student_data.roll_number else None,
         phone_number=student_data.phone_number,
         branch=student_data.branch,
         year=student_data.year,
@@ -274,15 +212,11 @@ def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: S
     db.commit()
     db.refresh(new_student)
     
-    # Generate QR Code image and send notification
-    qr_img = generate_qr_base64(qr_key)
-    send_mock_whatsapp_sms(new_student, qr_img)
-    
     # Trigger Power Automate webhook in the background
     background_tasks.add_task(trigger_power_automate_signup_webhook, new_student)
     
     # Generate JWT
-    access_token = create_access_token(data={"sub": new_student.id})
+    access_token = create_access_token(data={"sub": new_student.id, "version": session_version(new_student)})
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -305,7 +239,7 @@ def login(login_data: StudentLogin, db: Session = Depends(get_db)):
         )
     
     # Generate JWT
-    access_token = create_access_token(data={"sub": student.id})
+    access_token = create_access_token(data={"sub": student.id, "version": session_version(student)})
     user_type = "student"
     if student.is_admin:
         user_type = "super_admin" if student.admin_role == "super" else "attendance_admin"
@@ -317,128 +251,74 @@ def login(login_data: StudentLogin, db: Session = Depends(get_db)):
     }
 
 @router.get("/me", response_model=StudentResponse)
-def get_me(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    if not token:
-        raise credentials_exception
-    try:
-        import jwt
-        from backend.auth import SECRET_KEY, ALGORITHM
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: str = payload.get("sub")
-        if user_id is None:
-            raise credentials_exception
-    except Exception:
-        raise credentials_exception
-        
-    user = db.query(Student).filter(Student.id == user_id).first()
-    if user is None:
-        raise credentials_exception
+def get_me(user: Student = Depends(get_current_user)):
     return user
 
-# ──────────────────────────────────────────────────────────────────────────────
-# FORGOT PASSWORD — no data is changed except password_hash
-# ──────────────────────────────────────────────────────────────────────────────
 
-# A simple HMAC-signed token: "<student_id>.<timestamp>.<sig>"
-# Valid for 15 minutes. No database table needed.
-_RESET_SECRET = os.environ.get("RESET_TOKEN_SECRET", "chakravyuha-reset-secret-2026")
-_RESET_TTL = 900  # 15 minutes in seconds
+# Bind recovery to both the current credential and address. The audience
+# isolates these messages from bearer sessions even with a shared secret.
+_RESET_KEY = os.getenv("RESET_TOKEN_SECRET") or SECRET_KEY
+_recent = {}
+_lock = Lock()
 
 
-def _make_reset_token(student_id: str) -> str:
-    ts = str(int(time.time()))
-    payload = f"{student_id}.{ts}"
-    sig = hmac.new(_RESET_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    # base64 encode so it is URL-safe
-    raw = f"{payload}.{sig}"
-    return base64.urlsafe_b64encode(raw.encode()).decode()
-
-
-def _verify_reset_token(token: str) -> str:
-    """Returns student_id if valid; raises HTTPException otherwise."""
+def deliver_reset(url: str, email: str, token: str):
     try:
-        raw = base64.urlsafe_b64decode(token.encode()).decode()
-        parts = raw.split(".")
-        # parts: student_id, timestamp, signature
-        if len(parts) != 3:
-            raise ValueError("bad format")
-        student_id, ts, sig = parts
-        payload = f"{student_id}.{ts}"
-        expected = hmac.new(_RESET_SECRET.encode(), payload.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, expected):
-            raise ValueError("bad sig")
-        if int(time.time()) - int(ts) > _RESET_TTL:
-            raise ValueError("expired")
-        return student_id
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Reset token is invalid or has expired. Please try again. ({exc})"
-        )
+        response = requests.post(url, json={
+            "email": email,
+            "subject": "Chakravyuha password reset",
+            "html_body": f"Paste this code into the reset form within 15 minutes.<br><code>{token}</code>",
+        }, timeout=10, allow_redirects=False)
+        if not 200 <= response.status_code < 300:
+            logger.error("Reset delivery rejected")
+    except requests.RequestException:
+        logger.error("Reset delivery unavailable")
 
 
 @router.post("/forgot-password/verify-email")
-def forgot_password_verify_email(
-    req: ForgotPasswordVerifyEmail,
-    db: Session = Depends(get_db)
-):
-    """
-    Step 1: User provides their college email or personal email.
-    Returns a short-lived reset token if the email exists.
-    NO data is modified here.
-    """
+def forgot_password_verify_email(req: ForgotPasswordVerifyEmail, background_tasks: BackgroundTasks,
+                                 db: Session = Depends(get_db)):
+    url = os.getenv("POWER_AUTOMATE_RESET_WEBHOOK_URL", "")
+    if not url.startswith("https://"):
+        raise HTTPException(503, "Password recovery is unavailable. Contact the club administrator.")
     email = req.email.strip().lower()
-    if not email:
-        raise HTTPException(status_code=400, detail="Email is required.")
-
-    student = db.query(Student).filter(
-        func.lower(Student.college_email) == email
-    ).first()
-
-    if not student:
-        raise HTTPException(
-            status_code=404,
-            detail="No account found with that email address. Please check and try again."
-        )
-
-    reset_token = _make_reset_token(str(student.id))
-    return {
-        "message": "Email verified. You may now reset your password.",
-        "reset_token": reset_token,
-        "name": student.full_name
-    }
+    result = {"message": "If the account exists, check your inbox for a reset code."}
+    now = int(time.time())
+    with _lock:
+        for key in list(_recent):
+            if _recent[key] <= now:
+                del _recent[key]
+        if email in _recent:
+            return result
+        if len(_recent) >= 500:
+            raise HTTPException(429, "Please try again later.")
+        _recent[email] = now + 60
+    student = db.query(Student).filter(func.lower(Student.college_email) == email).first()
+    if student:
+        token = jwt.encode({"sub": student.id, "aud": "recovery", "exp": now + 900,
+                            "version": session_version(student), "email": student.college_email},
+                           _RESET_KEY, algorithm=ALGORITHM)
+        background_tasks.add_task(deliver_reset, url, student.college_email, token)
+    return result
 
 
 @router.post("/forgot-password/reset")
-def forgot_password_reset(
-    req: ForgotPasswordReset,
-    db: Session = Depends(get_db)
-):
-    """
-    Step 2: User provides the reset token + new password.
-    ONLY the password_hash field is updated. No other data is touched.
-    """
-    token = req.reset_token.strip()
-    new_password = req.new_password.strip()
-
-    if not token:
-        raise HTTPException(status_code=400, detail="Reset token is missing.")
-    if not new_password or len(new_password) < 6:
-        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
-
-    student_id = _verify_reset_token(token)
-
-    student = db.query(Student).filter(Student.id == student_id).first()
-    if not student:
-        raise HTTPException(status_code=404, detail="Account not found.")
-
-    # ⚠️  ONLY update password_hash — nothing else
-    student.password_hash = get_password_hash(new_password)
+def forgot_password_reset(req: ForgotPasswordReset, db: Session = Depends(get_db)):
+    invalid = HTTPException(400, "Invalid or expired reset code.")
+    try:
+        claims = jwt.decode(req.reset_token.strip(), _RESET_KEY, algorithms=[ALGORITHM],
+                            audience="recovery", options={"require": ["exp", "sub", "email", "version"]})
+    except jwt.PyJWTError:
+        raise invalid
+    student = db.get(Student, claims["sub"])
+    if not student or not hmac.compare_digest(session_version(student), claims["version"]):
+        raise invalid
+    # Concurrent attempts must match the original hash at write time.
+    changed = db.query(Student).filter(
+        Student.id == student.id, Student.password_hash == student.password_hash,
+        Student.college_email == claims["email"]
+    ).update({"password_hash": get_password_hash(req.new_password)}, synchronize_session=False)
+    if not changed:
+        raise invalid
     db.commit()
-
     return {"message": "Password updated successfully. You can now log in with your new password."}

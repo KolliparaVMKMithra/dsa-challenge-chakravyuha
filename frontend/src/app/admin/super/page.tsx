@@ -616,7 +616,7 @@ export default function SuperAdminPage() {
       list = list.filter(s => 
         s.full_name.toLowerCase().includes(q) ||
         s.college_email.toLowerCase().includes(q) ||
-        (s.roll_number && s.roll_number.toLowerCase().includes(q))
+        (s.roll_number && s.roll_number?.toLowerCase().includes(q))
       );
     }
     
@@ -1065,6 +1065,7 @@ export default function SuperAdminPage() {
     setActionSuccess(null);
 
     try {
+      if (!window.confirm('Send this email to the selected recipient group?')) return;
       const payload: { subject: string; body: string; filter_type: string; student_ids?: string[] } = {
         subject: emailForm.subject,
         body: emailForm.body,
@@ -1083,7 +1084,7 @@ export default function SuperAdminPage() {
         body: JSON.stringify(payload)
       });
       
-      setActionSuccess(`Bulk email broadcast complete! Simulated sending to ${res.recipient_count} student(s). Logs saved to debug outbox.`);
+      setActionSuccess(`Request accepted for ${res.recipient_count} student(s).`);
       setEmailForm({ subject: '', body: '', filter_type: 'all' });
       setSelectedStudentIds([]);
     } catch (cause) {
@@ -1842,7 +1843,7 @@ export default function SuperAdminPage() {
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
                 <Megaphone className="h-4.5 w-4.5 text-[#d4af37]" />
-                Simulated Bulk Email Sender
+                Bulk Email Sender
               </h2>
               
               <form onSubmit={handleSendBulkEmail} className="space-y-4 text-xs">
@@ -1966,7 +1967,7 @@ export default function SuperAdminPage() {
                     {broadcasterStudents
                       .filter(s => 
                         s.name.toLowerCase().includes(broadcasterSearch.toLowerCase()) ||
-                        s.roll_number.toLowerCase().includes(broadcasterSearch.toLowerCase()) ||
+                        s.roll_number?.toLowerCase().includes(broadcasterSearch.toLowerCase()) ||
                         s.email.toLowerCase().includes(broadcasterSearch.toLowerCase())
                       )
                       .map((student, sIdx) => {
@@ -3908,7 +3909,7 @@ export default function SuperAdminPage() {
                                     <strong className="text-base text-white">{sihEmailResult.total_members}</strong>
                                   </div>
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
-                                    <span className="text-zinc-400 block text-xs uppercase">Sent Successfully</span>
+                                    <span className="text-zinc-400 block text-xs uppercase">Accepted by email service</span>
                                     <strong className="text-base text-emerald-300">{sihEmailResult.sent_count}</strong>
                                   </div>
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">

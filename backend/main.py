@@ -5,7 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from backend.database import engine, Base
 from backend.models import Student, Problem, CodeChefContest, Feedback, Event, EventRegistration, SIHTeam, SIHTeamMember, SIHProblemStatement, SIHPSSelection, SIHJudgingScore
-from backend.auth import get_password_hash
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from backend.routes import auth, dsa, admin
 
 # Setup logging
@@ -23,10 +24,15 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # Adjust for production
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(IntegrityError)
+async def conflicting_write(request, exc):
+    return JSONResponse(status_code=409, content={"detail": "Record conflict. Refresh and try again."})
+
 
 # Register routers
 app.include_router(auth.router)
@@ -118,7 +124,7 @@ SEED_PROBLEMS = [
 
 @app.on_event("startup")
 def startup_db_init():
-    """Initializes tables, seeds problems, admin credentials, and default CodeChef contest."""
+    """Initialize tables and seed the catalog for a fresh installation."""
     logger.info("Initializing database tables...")
     Base.metadata.create_all(bind=engine)
     
@@ -218,110 +224,15 @@ def startup_db_init():
     from backend.database import SessionLocal
     db = SessionLocal()
     try:
-        # 1. Seed Admins
-        scan_admin_usernames = ["satya_shivani", "rithvik", "pranavi", "akhila", "lalith_aditya", "gayatri", "karthik"]
-        super_admin_usernames = ["mithra", "rudrabhishek", "hari_kiran", "krishna", "maneesh", "sindhuja", "ganesh"]
-
-        for u in scan_admin_usernames:
-            email = f"{u}@chakravyuha.edu"
-            existing = db.query(Student).filter(Student.college_email == email).first()
-            if not existing:
-                import uuid
-                secret_suffix = uuid.uuid4().hex[:8].upper()
-                admin = Student(
-                    full_name=u.replace("_", " ").title(),
-                    college_email=email,
-                    roll_number=u,
-                    phone_number="9999999900",
-                    branch="CSE",
-                    year=4,
-                    password_hash=get_password_hash("scan@admin321"),
-                    qr_key=f"CHAKRA-{u}-{secret_suffix}",
-                    is_admin=True,
-                    admin_role="attendance"
-                )
-                db.add(admin)
-        db.commit()
-        logger.info("Scan Admins seeded successfully.")
-
-        for u in super_admin_usernames:
-            email = f"{u}@chakravyuha.edu"
-            existing = db.query(Student).filter(Student.college_email == email).first()
-            if not existing:
-                import uuid
-                secret_suffix = uuid.uuid4().hex[:8].upper()
-                admin = Student(
-                    full_name=u.replace("_", " ").title(),
-                    college_email=email,
-                    roll_number=u,
-                    phone_number="9999999900",
-                    branch="CSE",
-                    year=4,
-                    password_hash=get_password_hash("super@admin321"),
-                    qr_key=f"CHAKRA-{u}-{secret_suffix}",
-                    is_admin=True,
-                    admin_role="super"
-                )
-                db.add(admin)
-        db.commit()
-        logger.info("Super Admins seeded successfully.")
-            
-        # 2. Seed Problems (Sync dynamically using leetcode_link to preserve student submissions)
-        logger.info("Syncing DSA sheet problems...")
-        existing_problems = db.query(Problem).all()
-        existing_by_link = {p.leetcode_link: p for p in existing_problems}
-        seed_links = set()
-        
-        for p_data in SEED_PROBLEMS:
-            link = p_data["leetcode_link"]
-            seed_links.add(link)
-            if link in existing_by_link:
-                # Update problem in place to preserve id and avoid cascade-deleting submissions
-                db_prob = existing_by_link[link]
-                db_prob.title = p_data["title"]
-                db_prob.difficulty = p_data["difficulty"]
-                db_prob.topic = p_data["topic"]
-                db_prob.is_active = True
-            else:
-                # Insert new problem
-                db_prob = Problem(**p_data)
-                db.add(db_prob)
-                
-        # De-activate any problems that are not in the seed list (don't delete, to save history)
-        for link, db_prob in existing_by_link.items():
-            if link not in seed_links:
-                db_prob.is_active = False
-                
-        db.commit()
-        logger.info("DSA sheet problems synced successfully.")
-            
-        # 3. Clean up default CodeChef contest (Admin will add manually via super-admin page)
-        logger.info("Syncing CodeChef contests...")
-        db.query(CodeChefContest).filter(CodeChefContest.contest_link == "https://www.codechef.com/START999").delete()
-        db.commit()
-
-        # 4. Seed default events
-        logger.info("Syncing default events...")
-        
-        # Deduplicate any duplicate YUKTI and SIH events
-        yukti_dups = db.query(Event).filter(Event.name.like("%YUKTI%")).all()
-        if len(yukti_dups) > 1:
-            logger.info(f"Deduplicating YUKTI: keeping ID {yukti_dups[0].id}, deleting others...")
-            for dup in yukti_dups[1:]:
-                db.query(EventRegistration).filter(EventRegistration.event_id == dup.id).delete()
-                db.delete(dup)
+        # Seed fresh installations only. Replaying the workbook on every
+        # restart previously undid administrative edits and deletions.
+        if not db.query(Problem).first() and not db.query(Student).first():
+            db.add_all(Problem(**row) for row in SEED_PROBLEMS)
             db.commit()
 
-        sih_dups = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).all()
-        if len(sih_dups) > 1:
-            logger.info(f"Deduplicating SIH: keeping ID {sih_dups[0].id}, deleting others...")
-            for dup in sih_dups[1:]:
-                db.query(EventRegistration).filter(EventRegistration.event_id == dup.id).delete()
-                db.delete(dup)
-            db.commit()
-
+        fresh_events = not db.query(Event).first() and not db.query(Student).first()
         yukti_event = db.query(Event).filter(Event.name.like("%YUKTI%")).first()
-        if not yukti_event:
+        if fresh_events and not yukti_event:
             yukti_event = Event(
                 name="YUKTI - DSA & Prompt Engineering Challenge",
                 description="The ultimate battlefield to master Data Structures & Algorithms with generative AI prompting assistance.",
@@ -330,12 +241,9 @@ def startup_db_init():
             db.add(yukti_event)
             db.commit()
             db.refresh(yukti_event)
-        else:
-            yukti_event.status = "active"
-            db.commit()
 
         sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
-        if not sih_event:
+        if fresh_events and not sih_event:
             sih_event = Event(
                 name="Smart India Hackathon 2026 Internal Hackathon",
                 description="Chakravyuha Club's internal hackathon to select and nominate teams for SIH 2026.",
@@ -344,12 +252,9 @@ def startup_db_init():
             db.add(sih_event)
             db.commit()
             db.refresh(sih_event)
-        else:
-            sih_event.status = "active"
-            db.commit()
 
         orientation_event = db.query(Event).filter(Event.name.like("%SIH 2026 Orientation%")).first()
-        if not orientation_event:
+        if fresh_events and not orientation_event:
             orientation_event = Event(
                 name="SIH 2026 Orientation for 1st Years",
                 description="Exclusive orientation session for 1st year students — learn about Smart India Hackathon 2026, team building, problem statement selection, and Chakravyuha's mentorship programme. Only open to 1st year students.|year_restricted:1",
@@ -358,27 +263,6 @@ def startup_db_init():
             db.add(orientation_event)
             db.commit()
             db.refresh(orientation_event)
-
-        # 5. Auto-register all existing students to YUKTI event
-        logger.info("Ensuring all existing students are registered for YUKTI event...")
-        all_students = db.query(Student).filter(Student.is_admin == False).all()
-        registered_student_ids = set(
-            r.student_id for r in db.query(EventRegistration).filter(EventRegistration.event_id == yukti_event.id).all()
-        )
-        
-        new_registrations = []
-        for student in all_students:
-            if student.id not in registered_student_ids:
-                new_registrations.append(
-                    EventRegistration(
-                        student_id=student.id,
-                        event_id=yukti_event.id
-                    )
-                )
-        if new_registrations:
-            db.bulk_save_objects(new_registrations)
-            db.commit()
-            logger.info(f"Registered {len(new_registrations)} existing students for YUKTI event.")
 
         # Seed SIH Problem Statements on startup automatically
         try:

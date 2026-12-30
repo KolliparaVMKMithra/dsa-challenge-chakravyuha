@@ -2,6 +2,7 @@ import os
 import time
 import logging
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
@@ -16,7 +17,7 @@ if DATABASE_URL_ENV and DATABASE_URL_ENV.strip():
     DATABASE_URL = DATABASE_URL_ENV
     IS_PRODUCTION = True
 elif RUNNING_IN_DOCKER:
-    DATABASE_URL = "postgresql://postgres:chakravyuha_secure_pass_123@db:5432/dsa_challenge"
+    raise RuntimeError("DATABASE_URL is required in Docker")
     IS_PRODUCTION = True
 else:
     DATABASE_URL = "sqlite:///./dsa_challenge.db"
@@ -34,25 +35,18 @@ def init_postgres_db():
     retry_interval = 2
     for attempt in range(1, max_retries + 1):
         try:
-            base_url, db_name = DATABASE_URL.rsplit("/", 1)
-            temp_url = f"{base_url}/postgres"
-            
-            logger.info(f"Checking/creating PostgreSQL database '{db_name}' (Attempt {attempt}/{max_retries})...")
-            temp_engine = create_engine(temp_url, isolation_level="AUTOCOMMIT")
+            url = make_url(DATABASE_URL)
+            db_name = url.database
+            temp_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
             with temp_engine.connect() as conn:
-                result = conn.execute(text(f"SELECT 1 FROM pg_database WHERE datname='{db_name}'"))
-                exists = result.scalar()
-                
+                exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname=:name"), {"name": db_name})
                 if not exists:
-                    logger.info(f"Database '{db_name}' does not exist. Creating it...")
-                    conn.execute(text(f"CREATE DATABASE {db_name}"))
-                    logger.info(f"Database '{db_name}' created successfully.")
-                else:
-                    logger.info(f"Database '{db_name}' already exists.")
+                    name = conn.dialect.identifier_preparer.quote_identifier(db_name)
+                    conn.execute(text(f"CREATE DATABASE {name}"))
             temp_engine.dispose()
             return # Success, we can exit the init loop
         except Exception as e:
-            logger.warning(f"PostgreSQL database init attempt {attempt} failed: {e}")
+            logger.warning(f"PostgreSQL database init attempt {attempt} failed")
             if attempt < max_retries:
                 time.sleep(retry_interval)
             else:
@@ -70,7 +64,7 @@ if DATABASE_URL.startswith("postgresql"):
     retry_interval = 2
     for attempt in range(1, max_retries + 1):
         try:
-            logger.info(f"Connecting to primary PostgreSQL database (Attempt {attempt}/{max_retries}): {DATABASE_URL}")
+            logger.info(f"Connecting to primary PostgreSQL database (Attempt {attempt}/{max_retries})")
             engine = create_engine(DATABASE_URL)
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
@@ -78,7 +72,7 @@ if DATABASE_URL.startswith("postgresql"):
             connected = True
             break
         except Exception as e:
-            logger.warning(f"Connection attempt {attempt} failed: {e}")
+            logger.warning(f"Connection attempt {attempt} failed")
             if attempt < max_retries:
                 time.sleep(retry_interval)
             else:
@@ -90,18 +84,26 @@ else:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         connected = True
-        logger.info(f"Successfully connected to local SQLite database: {DATABASE_URL}")
+        logger.info(f"Successfully connected to local SQLite database")
     except Exception as e:
         last_exception = e
 
 if not connected:
     # In production, we do NOT fallback to SQLite to prevent silent data loss.
     if IS_PRODUCTION or DATABASE_URL.startswith("postgresql"):
-        logger.critical(f"FATAL: Failed to connect to primary database. SQLite fallback is disabled for production PostgreSQL configurations to prevent data loss. Error: {last_exception}")
+        logger.critical(f"FATAL: Failed to connect to primary database. SQLite fallback is disabled for production PostgreSQL configurations to prevent data loss.")
         raise last_exception
     else:
-        logger.error(f"Failed to connect to primary database ({DATABASE_URL}): {last_exception}. Falling back to SQLite.")
+        logger.error(f"Failed to connect to primary database: {last_exception}. Falling back to SQLite.")
         engine = create_engine(FALLBACK_DATABASE_URL, connect_args={"check_same_thread": False})
+
+if engine.name == "sqlite":
+    from sqlalchemy import event
+
+    @event.listens_for(engine, "checkout")
+    def enforce_constraints(connection, *_):
+        connection.execute("PRAGMA foreign_keys=ON")
+
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

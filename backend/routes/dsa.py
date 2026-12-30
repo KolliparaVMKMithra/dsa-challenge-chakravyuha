@@ -1,3 +1,4 @@
+from backend.routes.auth import generate_qr_base64
 import os
 import io
 import qrcode
@@ -10,7 +11,7 @@ from sqlalchemy import func
 from typing import List, Dict, Any
 from backend.database import get_db
 from backend.models import Student, Problem, Submission, Attendance, CodeChefContest, CodeChefParticipation, Feedback, Event, EventRegistration, SIHTeam, SIHTeamMember, SIHProblemStatement, SIHPSSelection
-from backend.schemas import SubmissionCreate, SubmissionResponse, CodeChefParticipationResponse, FeedbackCreate, SIHTeamRegistration, PSSelectRequest
+from backend.schemas import StudentBase, SubmissionCreate, SubmissionResponse, CodeChefParticipationResponse, FeedbackCreate, SIHTeamRegistration, PSSelectRequest
 from backend.auth import get_current_active_student, get_current_user
 
 router = APIRouter(prefix="/api/dsa", tags=["dsa"])
@@ -680,7 +681,7 @@ def get_my_sih_team(current_user: Student = Depends(get_current_user), db: Sessi
     teammates = [m for m in all_m if not m.is_leader]
     
     is_leader = False
-    if leader and leader.college_email.lower().strip() == current_user.college_email.lower().strip():
+    if team.leader_student_id == current_user.id and leader and leader.college_email.lower().strip() == current_user.college_email.lower().strip():
         is_leader = True
     
     return {
@@ -714,7 +715,7 @@ def update_my_sih_team(
         SIHTeamMember.team_id == team.id,
         SIHTeamMember.is_leader == True
     ).first()
-    if not leader_db_member or current_user.college_email.lower().strip() != leader_db_member.college_email.lower().strip():
+    if team.leader_student_id != current_user.id or not leader_db_member or current_user.college_email.lower().strip() != leader_db_member.college_email.lower().strip():
         raise HTTPException(
             status_code=403,
             detail="Only the Team Leader can edit the team details."
@@ -865,6 +866,10 @@ def register_sih_team(
     db: Session = Depends(get_db)
 ):
     """Registers a team of 6 members for the SIH 2026 Internal Hackathon."""
+    if current_user.is_admin:
+        raise HTTPException(403, "Student account required.")
+    if datetime.datetime.utcnow() >= datetime.datetime(2026, 8, 20, 14, 50):
+        raise HTTPException(400, "SIH 2026 registration has closed.")
     # 1. Check if user is Team Leader
     if current_user.college_email.lower().strip() != team_data.leader.college_email.lower().strip():
         raise HTTPException(
@@ -1043,7 +1048,7 @@ def register_sih_team(
             """
 
         for s in registered_students:
-            qr_image_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={s.qr_key}"
+            qr_image_url = generate_qr_base64(s.qr_key)
             roll = s.roll_number or "N/A"
             
             html_body = f"""
@@ -1137,6 +1142,8 @@ def register_event(
     if not event:
         raise HTTPException(status_code=404, detail="Event not found.")
         
+    if "smart india hackathon" in event.name.lower():
+        raise HTTPException(400, "Use SIH team registration.")
     if event.status == "completed":
         raise HTTPException(status_code=400, detail="Cannot register for a completed event.")
 
@@ -1177,7 +1184,7 @@ def register_event(
     _logger = logging.getLogger(__name__)
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
     if webhook_url:
-        qr_image_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={current_user.qr_key}"
+        qr_image_url = generate_qr_base64(current_user.qr_key)
         roll = current_user.roll_number or "N/A"
         
         event_notes = "This event registration is confirmed. Please present your profile QR code at the registration desk for verification and marking your attendance."
@@ -1274,26 +1281,12 @@ def register_event(
             "html_body": html_body
         }
 
-        # Debug log
-        try:
-            debug_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_emails.log")
-            with open(debug_path, "a", encoding="utf-8") as f:
-                f.write(f"{'='*60}\n")
-                f.write(f"EVENT CONFIRMATION EMAIL\n")
-                f.write(f"Timestamp : {dt.datetime.utcnow()}\n")
-                f.write(f"Recipient : {current_user.college_email} ({current_user.full_name})\n")
-                f.write(f"Event     : {event.name}\n")
-                f.write(f"Subject   : {subject}\n")
-                f.write(f"{'='*60}\n\n")
-        except Exception as log_err:
-            _logger.error(f"Failed to log event confirmation email: {log_err}")
-
         # Fire webhook
         try:
             resp = requests.post(webhook_url, json=payload, timeout=10)
-            _logger.info(f"Event confirmation email webhook triggered for {current_user.college_email}, status {resp.status_code}")
+            _logger.info(f"Event confirmation email webhook triggered, status {resp.status_code}")
         except Exception as wh_err:
-            _logger.error(f"Failed to trigger event confirmation email webhook: {wh_err}")
+            _logger.error(f"Failed to trigger event confirmation email webhook")
     else:
         _logger.info("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL not configured. Skipping webhook trigger.")
 
@@ -1339,13 +1332,8 @@ def get_profile(current_user: Student = Depends(get_current_user), db: Session =
 from pydantic import BaseModel
 from typing import Optional
 
-class ProfileUpdate(BaseModel):
-    full_name: str
-    college_email: str
-    roll_number: Optional[str] = None
-    phone_number: str
-    branch: str
-    year: int
+class ProfileUpdate(StudentBase):
+    pass
 
 @router.put("/profile")
 def update_profile(data: ProfileUpdate, current_user: Student = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -1354,7 +1342,10 @@ def update_profile(data: ProfileUpdate, current_user: Student = Depends(get_curr
         
     # Check if email is already in use by another student
     if data.college_email != current_user.college_email:
-        existing = db.query(Student).filter(Student.college_email == data.college_email, Student.id != current_user.id).first()
+        if db.query(SIHTeamMember).filter(func.lower(SIHTeamMember.college_email).in_(
+                [current_user.college_email.lower(), data.college_email.lower()])).first():
+            raise HTTPException(409, "Contact the club to change an SIH-linked email.")
+        existing = db.query(Student).filter(func.lower(Student.college_email) == data.college_email.lower(), Student.id != current_user.id).first()
         if existing:
             raise HTTPException(status_code=400, detail="College or personal email already in use.")
             
@@ -1364,7 +1355,7 @@ def update_profile(data: ProfileUpdate, current_user: Student = Depends(get_curr
         # Validate format
         if not roll_num.startswith('AV'):
              raise HTTPException(status_code=400, detail="Roll number must start with 'AV'")
-        existing_roll = db.query(Student).filter(Student.roll_number == roll_num, Student.id != current_user.id).first()
+        existing_roll = db.query(Student).filter(func.upper(Student.roll_number) == roll_num, Student.id != current_user.id).first()
         if existing_roll:
             raise HTTPException(status_code=400, detail="Roll number already in use by another student.")
         current_user.roll_number = roll_num
@@ -1372,7 +1363,7 @@ def update_profile(data: ProfileUpdate, current_user: Student = Depends(get_curr
         current_user.roll_number = None
 
     current_user.full_name = data.full_name
-    current_user.college_email = data.college_email
+    current_user.college_email = data.college_email.lower()
     current_user.phone_number = data.phone_number
     current_user.branch = data.branch
     current_user.year = data.year

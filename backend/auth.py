@@ -1,4 +1,6 @@
 import os
+import hmac
+import secrets
 import datetime
 from typing import Optional
 from fastapi import Depends, HTTPException, status
@@ -10,7 +12,16 @@ from backend.database import get_db
 from backend.models import Student
 
 # Security configurations
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "chakravyuha_battlefield_secret_key_998877")
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
+if not SECRET_KEY:
+    if os.getenv("DATABASE_URL", "").startswith("postgres") or os.path.exists("/.dockerenv"):
+        raise RuntimeError("Configure JWT_SECRET_KEY before starting the API")
+    SECRET_KEY = secrets.token_urlsafe(48)
+
+
+def session_version(student: Student) -> str:
+    return hmac.digest(SECRET_KEY.encode(), student.password_hash.encode(), "sha256").hex()
+
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours for easy testing
 
@@ -23,7 +34,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 def get_password_hash(password: str) -> str:
-    # Hash a password
+    if len(password.encode()) > 72:
+        raise HTTPException(422, "Password exceeds 72 UTF-8 bytes")
     pwd_bytes = password.encode("utf-8")
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(pwd_bytes, salt)
@@ -48,7 +60,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     if not token:
         raise credentials_exception
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
         user_id: str = payload.get("sub")
         if user_id is None:
             raise credentials_exception
@@ -56,7 +68,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
         
     user = db.query(Student).filter(Student.id == user_id).first()
-    if user is None:
+    if user is None or payload.get("version") != session_version(user):
         raise credentials_exception
     return user
 

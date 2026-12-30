@@ -17,7 +17,7 @@ class StudentBase(BaseModel):
         if v is None or v.strip() == "":
             return None
         # Must start with AV and be alphanumeric
-        if not re.match(r"^AV[A-Za-z0-9.]+$", v):
+        if len(v) > 50 or not re.match(r"^AV[A-Za-z0-9.]+$", v):
             raise ValueError("Roll number must start with 'AV' and contain only letters, digits, and periods (e.g. AV.SC.U4CSE23233)")
         return v
 
@@ -25,6 +25,8 @@ class StudentBase(BaseModel):
     @classmethod
     def validate_college_email(cls, v: str) -> str:
         # Relaxed validator to allow personal emails for the 2026 batch
+        if len(v) > 100:
+            raise ValueError("Email exceeds 100 characters")
         return v
 
 class StudentSignUp(StudentBase):
@@ -241,12 +243,12 @@ class SIHTeamRegistration(BaseModel):
 
 
 class ForgotPasswordVerifyEmail(BaseModel):
-    email: str
+    email: EmailStr
 
 
 class ForgotPasswordReset(BaseModel):
     reset_token: str
-    new_password: str
+    new_password: str = Field(min_length=6, max_length=50)
 
 
 # ── PS Selection Schemas ──────────────────────────────────────────────────────

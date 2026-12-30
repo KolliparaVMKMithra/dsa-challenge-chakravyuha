@@ -1,3 +1,4 @@
+from backend.routes.auth import generate_qr_base64
 import datetime
 import os
 import io
@@ -18,7 +19,7 @@ from backend.auth import get_current_attendance_admin, get_current_super_admin, 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 logger = logging.getLogger(__name__)
 
-DEBUG_EMAILS_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_emails.log")
+
 
 @router.post("/scan")
 def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_current_attendance_admin), db: Session = Depends(get_db)):
@@ -623,7 +624,7 @@ def create_codechef_contest(
 
 @router.post("/bulk-email")
 def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
-    """Simulates broadcasting emails to filtered or specific students via Office 365 / Power Automate integration."""
+    """Requests delivery of emails to filtered or specific students via Office 365 / Power Automate integration."""
     subject = payload.get("subject")
     body = payload.get("body")
     filter_type = payload.get("filter_type", "all") # all, missed_codechef, inactive, or custom
@@ -632,7 +633,13 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
     if not subject or not body:
         raise HTTPException(status_code=400, detail="subject and body are required")
         
+    if filter_type not in ("all", "missed_codechef", "inactive", "custom"):
+        raise HTTPException(400, "Invalid recipient group")
+    if filter_type == "custom" and not student_ids:
+        raise HTTPException(400, "Select at least one recipient")
     if student_ids is not None:
+        if not isinstance(student_ids, list) or not all(isinstance(i, str) for i in student_ids):
+            raise HTTPException(422, "Invalid recipient list")
         recipients = db.query(Student).filter(Student.is_admin == False, Student.id.in_(student_ids)).all()
     else:
         # Get filtered students
@@ -641,6 +648,8 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
         if filter_type == "missed_codechef":
             # Find latest CodeChef contest
             latest_contest = db.query(CodeChefContest).order_by(CodeChefContest.week_number.desc()).first()
+            if not latest_contest or latest_contest.deadline >= datetime.datetime.utcnow():
+                raise HTTPException(400, "No closed current contest")
             if latest_contest:
                 # Subquery of students who attended
                 attended_sub = db.query(CodeChefParticipation.student_id).filter(
@@ -656,32 +665,21 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
             
         recipients = query.all()
     
-    # Format and save debug email log
-    log_content = (
-        f"========================================\n"
-        f"BULK EMAIL BROADCAST: {subject}\n"
-        f"Timestamp: {datetime.datetime.utcnow()}\n"
-        f"Sender: {current_admin.college_email} (Admin)\n"
-        f"Filter Group: {filter_type}\n"
-        f"Recipient Count: {len(recipients)}\n"
-        f"Recipients: {', '.join([s.college_email for s in recipients])}\n"
-        f"----------------------------------------\n"
-        f"Body:\n{body}\n"
-        f"========================================\n\n"
-    )
-    
+    import requests
+    url = os.getenv("POWER_AUTOMATE_WEBHOOK_URL", "")
+    if not url.startswith("https://"):
+        raise HTTPException(503, "Broadcast email is unavailable.")
+    if not recipients:
+        raise HTTPException(400, "No matching recipients.")
     try:
-        with open(DEBUG_EMAILS_PATH, "a", encoding="utf-8") as f:
-            f.write(log_content)
-    except Exception as e:
-        logger.error(f"Failed to log bulk email: {e}")
-        
-    logger.info(f"Broadcasted bulk email to {len(recipients)} users (filter: {filter_type})")
-    
-    # Power Automate Webhook Stub
-    # If POWER_AUTOMATE_WEBHOOK_URL env is set:
-    # requests.post(WEBHOOK_URL, json={"subject": subject, "body": body, "emails": [s.college_email for s in recipients]})
-    
+        response = requests.post(url, json={"subject": subject, "body": body,
+                                 "emails": [s.college_email for s in recipients]},
+                                 timeout=10, allow_redirects=False)
+        if not 200 <= response.status_code < 300:
+            raise HTTPException(502, "Broadcast rejected by email service.")
+    except requests.RequestException:
+        raise HTTPException(502, "Cannot confirm broadcast. Check delivery before retrying.")
+
     return {
         "success": True,
         "recipient_count": len(recipients),
@@ -811,6 +809,10 @@ def create_scan_admin(admin_data: ScanAdminCreate, current_admin: Student = Depe
     ).first()
 
     if existing:
+        if (existing.college_email.lower() != admin_data.college_email.lower()
+                or (existing.roll_number or "").lower() != admin_data.roll_number.lower()
+                or existing.id == current_admin.id):
+            raise HTTPException(409, "Account identifiers conflict or refer to your own account.")
         # Promote or update existing user
         existing.is_admin = True
         existing.admin_role = "attendance"
@@ -870,6 +872,10 @@ def create_super_admin(admin_data: ScanAdminCreate, current_admin: Student = Dep
     ).first()
 
     if existing:
+        if (existing.college_email.lower() != admin_data.college_email.lower()
+                or (existing.roll_number or "").lower() != admin_data.roll_number.lower()
+                or existing.id == current_admin.id):
+            raise HTTPException(409, "Account identifiers conflict or refer to your own account.")
         # Promote or update existing user
         existing.is_admin = True
         existing.admin_role = "super"
@@ -1410,7 +1416,7 @@ def create_sih_team_admin(
             """
 
         for s in registered_students:
-            qr_image_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={s.qr_key}"
+            qr_image_url = generate_qr_base64(s.qr_key)
             roll = s.roll_number or "N/A"
 
             html_body = f"""
@@ -2949,27 +2955,19 @@ def send_sih_participation_email(
             "html_body": html_body
         }
 
+        if not webhook_url or not webhook_url.startswith("https://"):
+            raise HTTPException(503, "Participation email is unavailable.")
         try:
-            log_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_emails.log")
-            with open(log_path, "a", encoding="utf-8") as lf:
-                lf.write(
-                    f"[SIH PARTICIPATION] To: {m.college_email} ({m.full_name}) | "
-                    f"{datetime.datetime.utcnow()}\n"
-                )
-        except Exception:
-            pass
-
-        if webhook_url:
-            try:
-                _req.post(webhook_url, json=payload_data, timeout=10)
+            response = _req.post(webhook_url, json=payload_data, timeout=10, allow_redirects=False)
+            if 200 <= response.status_code < 300:
                 sent_to.append(m.college_email)
-            except Exception as exc:
-                errors.append(f"{m.college_email}: {exc}")
-        else:
-            sent_to.append(f"[NO_WEBHOOK] {m.college_email}")
+            else:
+                errors.append(f"{m.college_email}: delivery rejected")
+        except _req.RequestException:
+            errors.append(f"{m.college_email}: delivery unconfirmed")
 
     return {
-        "success": True,
+        "success": not errors,
         "total_members": len(members),
         "sent_count": len([e for e in sent_to if not e.startswith("[NO_WEBHOOK]")]),
         "sent_to": sent_to,
