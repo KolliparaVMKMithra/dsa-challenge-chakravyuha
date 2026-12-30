@@ -1,17 +1,12 @@
 import datetime
-import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from backend.database import engine, Base
-from backend.models import Student, Problem, CodeChefContest, Feedback, Event, EventRegistration, SIHTeam, SIHTeamMember, SIHProblemStatement, SIHPSSelection, SIHJudgingScore
+from backend.models import Problem, Event
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from backend.routes import auth, dsa, admin
-
-# Setup logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 # Initialize FastAPI application
 app = FastAPI(
@@ -122,160 +117,73 @@ SEED_PROBLEMS = [
     {"topic": "Greedy", "title": "Candy", "difficulty": "Hard", "leetcode_link": "https://leetcode.com/problems/candy/"}
 ]
 
+def check_existing_schema(connection):
+    """Check compatibility without changing schema or records on an existing installation."""
+    expected = Base.metadata.tables
+    if connection.dialect.name == "postgresql":
+        rows = connection.execute(text("""
+            SELECT table_name, column_name, is_nullable, data_type
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+        """))
+        columns = {(t, c): (nullable == "YES", kind) for t, c, nullable, kind in rows}
+    else:
+        inspector = inspect(connection)
+        columns = {(t, c["name"]): (c["nullable"], str(c["type"]).lower())
+                   for t in inspector.get_table_names() if t in expected
+                   for c in inspector.get_columns(t)}
+    existing = {t for t, _ in columns}
+    if not existing.intersection(expected):
+        return False
+    issues = [f"missing {t}.{c.name}" for t, table in expected.items() for c in table.c
+              if (t, c.name) not in columns]
+    if not columns.get(("students", "roll_number"), (True, None))[0]:
+        issues.append("students.roll_number must allow NULL")
+    if columns.get(("sih_problem_statements", "description"), (None, "text"))[1] != "text":
+        issues.append("sih_problem_statements.description must be TEXT")
+    if issues:
+        raise RuntimeError("Schema review required before startup. " + ", ".join(issues))
+    return True
+
+
 @app.on_event("startup")
 def startup_db_init():
-    """Initialize tables and seed the catalog for a fresh installation."""
-    logger.info("Initializing database tables...")
-    Base.metadata.create_all(bind=engine)
-    
-    # Run migration: drop NOT NULL on roll_number
-    if engine.name == 'postgresql':
-        try:
-            with engine.connect() as conn:
-                conn.execute(text("ALTER TABLE students ALTER COLUMN roll_number DROP NOT NULL;"))
-                conn.commit()
-                logger.info("Successfully dropped NOT NULL constraint on students.roll_number.")
-        except Exception as e:
-            logger.warning(f"Failed to drop NOT NULL constraint on roll_number (this is normal if already dropped): {e}")
-
-        # Run migration: alter description column to TEXT in sih_problem_statements
-        try:
-            with engine.connect() as conn:
-                conn.execute(text("ALTER TABLE sih_problem_statements ALTER COLUMN description TYPE TEXT;"))
-                conn.commit()
-                logger.info("Successfully altered sih_problem_statements.description column type to TEXT.")
-        except Exception as e:
-            logger.warning(f"Failed to alter sih_problem_statements.description (this is normal if already TEXT): {e}")
-            
-    if engine.name == 'sqlite':
-        try:
-            from sqlalchemy import inspect
-            inspector = inspect(engine)
-            columns = inspector.get_columns('students')
-            roll_col = next((c for c in columns if c['name'] == 'roll_number'), None)
-            if roll_col and not roll_col.get('nullable', True):
-                logger.info("sqlite: roll_number is NOT NULL. Performing SQLite schema migration to allow NULL values...")
-                with engine.begin() as conn:
-                    conn.execute(text("PRAGMA foreign_keys=OFF;"))
-                    conn.execute(text("ALTER TABLE students RENAME TO students_old;"))
-                    
-                    # Create new table using metadata
-                    Base.metadata.tables['students'].create(bind=conn)
-                    
-                    # Copy old records
-                    columns_names = [c['name'] for c in columns]
-                    columns_str = ", ".join(columns_names)
-                    conn.execute(text(f"INSERT INTO students ({columns_str}) SELECT {columns_str} FROM students_old;"))
-                    
-                    conn.execute(text("DROP TABLE students_old;"))
-                    conn.execute(text("PRAGMA foreign_keys=ON;"))
-                logger.info("sqlite: Successfully migrated students table to allow NULL roll_number.")
-        except Exception as e:
-            logger.warning(f"Failed to migrate SQLite schema for roll_number: {e}")
-
-    # Run migration: add attended columns to event_registrations
-    try:
-        from sqlalchemy import inspect
-        inspector = inspect(engine)
-        columns = [c['name'] for c in inspector.get_columns('event_registrations')]
-        if 'attended' not in columns:
-            logger.info("Adding 'attended' columns to event_registrations table...")
-            with engine.begin() as conn:
-                if engine.name == 'sqlite':
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended BOOLEAN NOT NULL DEFAULT 0;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended_at DATETIME;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attendance_marked_by VARCHAR(100);"))
-                else:  # postgresql
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended BOOLEAN NOT NULL DEFAULT FALSE;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended_at TIMESTAMP;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attendance_marked_by VARCHAR(100);"))
-            logger.info("Successfully added 'attended' columns to event_registrations.")
-    except Exception as e:
-        logger.warning(f"Failed to check or apply event_registrations migration: {e}")
-
-    # Run migration: add room_number column to sih_teams
-    try:
-        from sqlalchemy import inspect
-        inspector = inspect(engine)
-        sih_cols = [c['name'] for c in inspector.get_columns('sih_teams')]
-        if 'room_number' not in sih_cols:
-            logger.info("Adding 'room_number' column to sih_teams table...")
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE sih_teams ADD COLUMN room_number VARCHAR(20);"))
-            logger.info("Successfully added 'room_number' column to sih_teams.")
-    except Exception as e:
-        logger.warning(f"Failed to add room_number to sih_teams (may already exist): {e}")
-
-    # Run migration: create sih_judging_scores and sih_feedback tables
-    try:
-        with engine.begin() as conn:
-            Base.metadata.tables['sih_judging_scores'].create(bind=conn, checkfirst=True)
-        logger.info("sih_judging_scores table ensured.")
-    except Exception as e:
-        logger.warning(f"Failed to create sih_judging_scores table: {e}")
-
-    try:
-        with engine.begin() as conn:
-            Base.metadata.tables['sih_feedback'].create(bind=conn, checkfirst=True)
-        logger.info("sih_feedback table ensured.")
-    except Exception as e:
-        logger.warning(f"Failed to create sih_feedback table: {e}")
-
+    """Only a blank database is initialized. Existing installations are read-only here."""
     from backend.database import SessionLocal
-    db = SessionLocal()
-    try:
-        # Seed fresh installations only. Replaying the workbook on every
-        # restart previously undid administrative edits and deletions.
-        if not db.query(Problem).first() and not db.query(Student).first():
+    with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            # Serialize concurrent first starts until both schema and seeds are committed.
+            conn.execute(text("SELECT pg_advisory_xact_lock(425829111)"))
+        if check_existing_schema(conn):
+            return
+        Base.metadata.create_all(bind=conn, checkfirst=False)
+        with SessionLocal(bind=conn) as db:
             db.add_all(Problem(**row) for row in SEED_PROBLEMS)
-            db.commit()
-
-        fresh_events = not db.query(Event).first() and not db.query(Student).first()
-        yukti_event = db.query(Event).filter(Event.name.like("%YUKTI%")).first()
-        if fresh_events and not yukti_event:
             yukti_event = Event(
                 name="YUKTI - DSA & Prompt Engineering Challenge",
                 description="The ultimate battlefield to master Data Structures & Algorithms with generative AI prompting assistance.",
                 status="active"
             )
             db.add(yukti_event)
-            db.commit()
-            db.refresh(yukti_event)
 
-        sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
-        if fresh_events and not sih_event:
             sih_event = Event(
                 name="Smart India Hackathon 2026 Internal Hackathon",
                 description="Chakravyuha Club's internal hackathon to select and nominate teams for SIH 2026.",
                 status="active"
             )
             db.add(sih_event)
-            db.commit()
-            db.refresh(sih_event)
 
-        orientation_event = db.query(Event).filter(Event.name.like("%SIH 2026 Orientation%")).first()
-        if fresh_events and not orientation_event:
             orientation_event = Event(
                 name="SIH 2026 Orientation for 1st Years",
                 description="Exclusive orientation session for 1st year students — learn about Smart India Hackathon 2026, team building, problem statement selection, and Chakravyuha's mentorship programme. Only open to 1st year students.|year_restricted:1",
                 status="upcoming"
             )
             db.add(orientation_event)
-            db.commit()
-            db.refresh(orientation_event)
 
-        # Seed SIH Problem Statements on startup automatically
-        try:
-            logger.info("Automatically seeding SIH 2026 Problem Statements on startup...")
-            from backend.seed_ps import seed as seed_sih_problem_statements
-            seed_sih_problem_statements()
-        except Exception as ps_err:
-            logger.error(f"Error automatically seeding SIH problem statements: {ps_err}")
-            
-    except Exception as e:
-        logger.error(f"Error seeding database: {e}")
-    finally:
-        db.close()
+            from backend.seed_ps import seed
+            seed(db)
+            db.commit()
+
 
 @app.get("/api/health")
 def health_check():

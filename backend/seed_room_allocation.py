@@ -11,9 +11,9 @@ import os
 import sys
 import openpyxl
 from sqlalchemy.orm import Session
-from backend.database import SessionLocal, engine
+from backend.database import SessionLocal
 from backend.models import SIHTeam
-from sqlalchemy import inspect, text
+
 
 # ── Locate the Excel file ────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,11 +43,6 @@ for row in ws.iter_rows(min_row=5, values_only=True):
         room_map[team_name.lower()] = current_room
 
 print(f"[INFO] Found {len(room_map)} team->room mappings in Excel")
-
-# ── Ensure column exists ─────────────────────────────────────────────────────
-if "room_number" not in {c["name"] for c in inspect(engine).get_columns("sih_teams")}:
-    with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE sih_teams ADD COLUMN room_number VARCHAR(20);"))
 
 # ── Update database ──────────────────────────────────────────────────────────
 db: Session = SessionLocal()

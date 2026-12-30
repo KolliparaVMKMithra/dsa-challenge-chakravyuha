@@ -2,7 +2,6 @@ import os
 import time
 import logging
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
@@ -24,37 +23,6 @@ else:
     IS_PRODUCTION = False
 
 FALLBACK_DATABASE_URL = "sqlite:///./dsa_challenge.db"
-
-def init_postgres_db():
-    """Attempts to connect to postgres server and create the database if it doesn't exist."""
-    if not DATABASE_URL.startswith("postgresql"):
-        return
-    
-    # Try to initialize the database by connecting to default 'postgres'
-    max_retries = 10
-    retry_interval = 2
-    for attempt in range(1, max_retries + 1):
-        try:
-            url = make_url(DATABASE_URL)
-            db_name = url.database
-            temp_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
-            with temp_engine.connect() as conn:
-                exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname=:name"), {"name": db_name})
-                if not exists:
-                    name = conn.dialect.identifier_preparer.quote_identifier(db_name)
-                    conn.execute(text(f"CREATE DATABASE {name}"))
-            temp_engine.dispose()
-            return # Success, we can exit the init loop
-        except Exception as e:
-            logger.warning(f"PostgreSQL database init attempt {attempt} failed")
-            if attempt < max_retries:
-                time.sleep(retry_interval)
-            else:
-                logger.error("Failed to auto-create PostgreSQL database after maximum retries. Proceeding to connect directly.")
-
-# Only initialize postgres if we are using PostgreSQL
-if DATABASE_URL.startswith("postgresql"):
-    init_postgres_db()
 
 engine = None
 connected = False
