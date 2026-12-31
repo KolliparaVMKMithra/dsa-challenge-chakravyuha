@@ -5,6 +5,11 @@ build
 .git
 .gitignore
 *.local
+.env*
+*.pem
+*.key
+test-results
+playwright-report
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

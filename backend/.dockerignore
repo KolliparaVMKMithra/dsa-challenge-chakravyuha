@@ -9,3 +9,8 @@ __pycache__
 .gitignore
 *.db
 *.log
+.env*
+*.sqlite*
+*.pem
+*.key
+*.db-*
