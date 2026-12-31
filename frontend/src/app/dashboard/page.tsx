@@ -69,7 +69,7 @@ export default function Dashboard() {
 
   // Leaderboard pagination and detail states
   const [leaderboardPage, setLeaderboardPage] = useState(1);
-  const [selectedStudentDetail, setSelectedStudentDetail] = useState<{ student: { name: string; roll_number: string; branch: string; year: number; streak: number }; submissions: { title: string; topic: string; date: string; difficulty: string }[] } | null>(null);
+  const [selectedStudentDetail, setSelectedStudentDetail] = useState<{ student: { name: string; roll_number: string | null; branch: string; year: number; streak: number }; submissions: { title: string; topic: string; date: string | null; difficulty: string }[] } | null>(null);
   const [rankError, setRankError] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -621,7 +621,7 @@ export default function Dashboard() {
                                 <td className="py-3 px-4 font-semibold text-zinc-200">
                                   {row.full_name} {isMe && <span className="ml-1 text-xs bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30 px-1.5 py-0.5 rounded-full font-bold uppercase">You</span>}
                                 </td>
-                                <td className="py-3 px-4 font-mono text-zinc-400">{row.roll_number}</td>
+                                <td className="py-3 px-4 font-mono text-zinc-400">{row.roll_number || '—'}</td>
                                 <td className="py-3 px-4 text-center font-bold text-zinc-200">{row.solved_count}</td>
                                 <td className="py-3 px-4 text-center font-bold text-orange-400">
                                   <span className="inline-flex items-center gap-1">
@@ -677,7 +677,7 @@ export default function Dashboard() {
                           {selectedStudentDetail.student.name}&apos;s Profile
                         </h3>
                         <span className="text-xs text-zinc-500 uppercase tracking-widest font-semibold">
-                          {selectedStudentDetail.student.roll_number} | {selectedStudentDetail.student.branch} - Yr {selectedStudentDetail.student.year}
+                          {[selectedStudentDetail.student.roll_number, selectedStudentDetail.student.branch].filter(Boolean).join(' | ')} - Yr {selectedStudentDetail.student.year}
                         </span>
                       </div>
                       <button 
@@ -712,7 +712,7 @@ export default function Dashboard() {
                                 <div className="text-xs text-zinc-500">{sub.topic} | {sub.difficulty}</div>
                               </div>
                               <div className="text-xs text-zinc-400 font-mono">
-                                {new Date(sub.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                                {sub.date && new Date(sub.date).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
                               </div>
                             </div>
                           ))}

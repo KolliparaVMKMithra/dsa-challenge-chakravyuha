@@ -1,3 +1,5 @@
+from html import escape
+from backend.limits import MinuteQuota
 from backend.progress import active_solve, current_streak, rankings
 from backend.routes.auth import generate_qr_base64
 import datetime
@@ -18,6 +20,9 @@ from backend.schemas import ProblemCreate, ProblemResponse, CodeChefContestCreat
 from backend.auth import get_current_attendance_admin, get_current_super_admin, get_password_hash
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+export_quota = MinuteQuota("EXPORT_PER_MINUTE", 40)
+email_quota = MinuteQuota("EMAIL_PER_MINUTE", 12)
 logger = logging.getLogger(__name__)
 
 
@@ -212,6 +217,7 @@ def export_attendance(
     db: Session = Depends(get_db)
 ):
     """Exports attendance log as a styled Excel sheet using openpyxl."""
+    export_quota.check(current_admin.id)
     query = db.query(
         Attendance.date,
         Attendance.timestamp,
@@ -389,6 +395,7 @@ def export_students_directory(
     db: Session = Depends(get_db)
 ):
     """Exports the student directory progress report as a styled Excel sheet using openpyxl."""
+    export_quota.check(current_admin.id)
     query = db.query(Student).filter(Student.is_admin == False)
     if search:
         search_lower = search.lower()
@@ -641,6 +648,7 @@ def create_codechef_contest(
 @router.post("/bulk-email")
 def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
     """Requests delivery of emails to filtered or specific students via Office 365 / Power Automate integration."""
+    email_quota.check(current_admin.id)
     subject = payload.get("subject")
     body = payload.get("body")
     filter_type = payload.get("filter_type", "all") # all, missed_codechef, inactive, or custom
@@ -980,6 +988,7 @@ def get_all_feedback(current_admin: Student = Depends(get_current_super_admin), 
 @router.get("/feedback/export")
 def export_feedback(current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
     """Exports all student feedback submissions to an Excel sheet (Super Admin only)."""
+    export_quota.check(current_admin.id)
     feedbacks = db.query(Feedback).join(Student, Feedback.student_id == Student.id).order_by(Student.roll_number).all()
     
     wb = openpyxl.Workbook()
@@ -1175,6 +1184,7 @@ def get_event_registrations(event_id: str, current_admin: Student = Depends(get_
 @router.get("/events/{event_id}/export")
 def export_event_registrations(event_id: str, current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
     """Exports registered students for a specific event to an Excel sheet."""
+    export_quota.check(current_admin.id)
     try:
         parsed_id = int(str(event_id).strip())
     except ValueError:
@@ -1417,8 +1427,8 @@ def create_sih_team_admin(
             roster_rows += f"""
             <tr>
               <td style="padding:6px 0;font-weight:700;color:#c5a059;">{role}</td>
-              <td style="padding:6px 0;color:#ffffff;">{m.full_name} ({m.roll_number})</td>
-              <td style="padding:6px 0;font-size:12px;color:#a1a1aa;">{m.college_email}</td>
+              <td style="padding:6px 0;color:#ffffff;">{escape(str(m.full_name))} ({escape(str(m.roll_number))})</td>
+              <td style="padding:6px 0;font-size:12px;color:#a1a1aa;">{escape(str(m.college_email))}</td>
             </tr>
             """
 
@@ -1438,7 +1448,7 @@ def create_sih_team_admin(
   <div style="padding:35px 30px 10px;">
     <p style="font-size:13px;color:#d4af37;text-transform:uppercase;letter-spacing:3px;font-weight:bold;margin:0 0 12px;">🏆 Team Registration Confirmed</p>
     <h2 style="font-size:20px;color:#ffffff;margin:0 0 16px;font-weight:700;line-height:1.3;">
-      Congratulations, Team <span style="color:#d4af37;">{team_data.team_name}</span>!
+      Congratulations, Team <span style="color:#d4af37;">{escape(str(team_data.team_name))}</span>!
     </h2>
     <p style="font-size:14px;color:#d4d4d8;line-height:1.8;margin:0 0 8px;">
       Your team has been successfully registered for the Smart India Hackathon 2026 Internal Hackathon.
@@ -1771,6 +1781,7 @@ def export_sih_registrations(
     db: Session = Depends(get_db)
 ):
     """Exports SIH registered teams and rosters to an Excel sheet (Super Admin only)."""
+    export_quota.check(current_admin.id)
     teams = db.query(SIHTeam).order_by(SIHTeam.created_at.desc()).all()
 
     # Build a lookup: team_id -> (ps_number, ps_title)
@@ -2234,6 +2245,7 @@ def export_sih_judging(
     db: Session = Depends(get_db)
 ):
     """Exports SIH judging sheets with raw and normalized marks, split by judge, with rooms in separate sheets (Super Admin only)."""
+    export_quota.check(current_admin.id)
     query = db.query(SIHTeam)
     if room and room.strip() and room.strip() != "All":
         query = query.filter(func.lower(SIHTeam.room_number) == func.lower(room.strip()))
@@ -2433,6 +2445,7 @@ def export_sih_rooms(
     db: Session = Depends(get_db)
 ):
     """Exports SIH room allocations with team member details (Super Admin only)."""
+    export_quota.check(current_admin.id)
     query = db.query(SIHTeam)
     if room and room.strip() and room.strip() != "All":
         query = query.filter(func.lower(SIHTeam.room_number) == func.lower(room.strip()))
@@ -2559,6 +2572,7 @@ def export_sih_leaderboard(
     db: Session = Depends(get_db)
 ):
     """Exports full SIH leaderboard with all judge scores and normalized scores (Super Admin only)."""
+    export_quota.check(current_admin.id)
     rows = (
         db.query(SIHJudgingScore, SIHTeam)
         .join(SIHTeam, SIHJudgingScore.team_id == SIHTeam.id)
@@ -2721,6 +2735,7 @@ def export_sih_shortlist(
     db: Session = Depends(get_db)
 ):
     """Exports top-50 shortlisted teams (45 selected + 5 waitlist) with team details and PS info, no scores (Super Admin only)."""
+    export_quota.check(current_admin.id)
     rows = (
         db.query(SIHJudgingScore, SIHTeam)
         .join(SIHTeam, SIHJudgingScore.team_id == SIHTeam.id)
@@ -2877,6 +2892,7 @@ def send_sih_participation_email(
     db: Session = Depends(get_db)
 ):
     # Sends personalised SIH 2026 participation emails to all or selected team members via Power Automate.
+    email_quota.check(current_admin.id)
     import requests as _req
 
     webhook_url = (
@@ -2931,7 +2947,7 @@ def send_sih_participation_email(
             '<p style="font-size:13px;color:#d4af37;text-transform:uppercase;letter-spacing:3px;'
             'font-weight:bold;margin:0 0 12px;">&#x1F3C6; Smart India Hackathon 2026 &mdash; Internal Round</p>'
             f'<h2 style="font-size:24px;color:#ffffff;margin:0 0 20px;font-weight:700;line-height:1.3;">'
-            f'Congratulations, <span style="color:#d4af37;">{first_name}</span>! &#x1F389;</h2>'
+            f'Congratulations, <span style="color:#d4af37;">{escape(str(first_name))}</span>! &#x1F389;</h2>'
             '<p style="font-size:15px;color:#d4d4d8;line-height:1.9;margin:0 0 16px;">'
             'We are incredibly proud to recognise your participation in the '
             '<strong style="color:#f6e05e;">Smart India Hackathon 2026 &mdash; Internal Round</strong> '

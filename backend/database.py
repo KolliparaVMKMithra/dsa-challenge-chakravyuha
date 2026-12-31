@@ -28,12 +28,16 @@ engine = None
 connected = False
 
 if DATABASE_URL.startswith("postgresql"):
+    # SQLAlchemy 2.1 changed the default driver. Use the project's installed driver.
+    if DATABASE_URL.startswith("postgresql://"):
+        DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
     max_retries = 10
     retry_interval = 2
     for attempt in range(1, max_retries + 1):
         try:
             logger.info(f"Connecting to primary PostgreSQL database (Attempt {attempt}/{max_retries})")
-            engine = create_engine(DATABASE_URL)
+            engine = create_engine(DATABASE_URL, hide_parameters=True, pool_pre_ping=True,
+                                   connect_args={"connect_timeout": 5})
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
             logger.info("Successfully connected to primary PostgreSQL database.")
@@ -48,7 +52,7 @@ if DATABASE_URL.startswith("postgresql"):
 else:
     # SQLite logic
     try:
-        engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
+        engine = create_engine(DATABASE_URL, hide_parameters=True, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         connected = True

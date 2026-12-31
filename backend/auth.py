@@ -1,9 +1,10 @@
 import os
+import json
 import hmac
 import secrets
 import datetime
 from typing import Optional
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 import jwt
 import bcrypt
@@ -17,10 +18,13 @@ if not SECRET_KEY:
     if os.getenv("DATABASE_URL", "").startswith("postgres") or os.path.exists("/.dockerenv"):
         raise RuntimeError("Configure JWT_SECRET_KEY before starting the API")
     SECRET_KEY = secrets.token_urlsafe(48)
+if len(SECRET_KEY.strip().encode()) < 32:
+    raise RuntimeError("JWT_SECRET_KEY must contain at least 32 bytes of random key material")
 
 
 def session_version(student: Student) -> str:
-    return hmac.digest(SECRET_KEY.encode(), student.password_hash.encode(), "sha256").hex()
+    state = json.dumps([student.password_hash, student.is_admin, student.admin_role])
+    return hmac.digest(SECRET_KEY.encode(), state.encode(), "sha256").hex()
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours for easy testing
@@ -51,7 +55,7 @@ def create_access_token(data: dict, expires_delta: Optional[datetime.timedelta] 
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Student:
+def get_current_user(request: Request, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Student:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -70,6 +74,10 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     user = db.query(Student).filter(Student.id == user_id).first()
     if user is None or payload.get("version") != session_version(user):
         raise credentials_exception
+    request.scope["audit_role"] = (
+        user.admin_role if user.is_admin and user.admin_role in ("super", "attendance")
+        else "admin" if user.is_admin else "student"
+    )
     return user
 
 def get_current_active_student(current_user: Student = Depends(get_current_user)) -> Student:
