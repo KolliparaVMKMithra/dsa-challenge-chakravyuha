@@ -318,10 +318,9 @@ def get_leaderboard(request: Request, db: Session = Depends(get_db)):
     CUTOFF_TIME = datetime.datetime(2026, 7, 10, 15, 0, 0)
     leaderboard = []
     for rank, r in enumerate(leaderboard_query, start=1):
-        if viewer is None:
-            leaderboard.append({"rank": rank, "solved_count": r[6], "streak": r[5]})
-            continue
-        privileged = viewer.id == r[0] or (viewer.is_admin and viewer.admin_role == "super")
+        privileged = viewer is not None and (
+            viewer.id == r[0] or (viewer.is_admin and viewer.admin_role == "super")
+        )
         last_sub_time = r[7]
         formatted_time = None
         if last_sub_time and last_sub_time >= CUTOFF_TIME:
@@ -329,11 +328,11 @@ def get_leaderboard(request: Request, db: Session = Depends(get_db)):
             
         leaderboard.append({
             "rank": rank,
-            "id": r[0],
-            "full_name": r[1],
+            "id": r[0] if viewer else None,
+            "full_name": r[1] if viewer else None,
             "roll_number": r[2] if privileged else None,
-            "branch": r[3],
-            "year": r[4],
+            "branch": r[3] if viewer else None,
+            "year": r[4] if viewer else None,
             "streak": r[5],
             "solved_count": r[6],
             "last_submission_time": formatted_time if privileged else None

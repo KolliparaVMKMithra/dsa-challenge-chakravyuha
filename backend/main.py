@@ -36,7 +36,22 @@ app.add_middleware(RequestPolicy)
 
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request, exc):
-    return JSONResponse(status_code=422, content={"detail": "Invalid request. Check the submitted fields."})
+    # Preserve FastAPI's field-error list without echoing input, context or custom messages.
+    hints = {
+        "missing": "Field required",
+        "json_invalid": "Invalid JSON",
+        "string_too_short": "Value is too short",
+        "string_too_long": "Value is too long",
+        "int_parsing": "Enter a whole number",
+        "greater_than_equal": "Value is below the minimum",
+        "less_than_equal": "Value exceeds the maximum",
+    }
+    detail = [
+        {"loc": error["loc"], "type": error["type"],
+         "msg": hints.get(error["type"], "Check this value.")}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 @app.exception_handler(IntegrityError)
 async def conflicting_write(request, exc):

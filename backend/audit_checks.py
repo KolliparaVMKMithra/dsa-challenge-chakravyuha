@@ -68,6 +68,12 @@ def check(client, app, root, password_seed):
     with patch.object(http_policy.logger, "info") as log:
         malformed = client.post("/api/auth/login", json={"password": marker})
         assert malformed.status_code == 422 and marker not in malformed.text
+        assert malformed.json()["detail"] == [
+            {"loc": ["body", "username"], "type": "missing", "msg": "Field required"}
+        ]
+        invalid = client.post("/api/auth/login", json={"username": marker, "password": [marker]})
+        assert invalid.status_code == 422 and marker not in invalid.text
+        assert invalid.json()["detail"][0]["loc"] == ["body", "password"]
         assert malformed.headers["cache-control"] == "no-store"
         assert malformed.headers["x-content-type-options"] == "nosniff"
         assert marker not in str(log.call_args_list)
@@ -214,9 +220,13 @@ def check(client, app, root, password_seed):
     assert call("GET", "dsa/dashboard-stats")["solved_count"] == 1
     public = call("GET", "dsa/leaderboard", role=None)
     assert public[0]["solved_count"] == 1
-    assert all(set(row) == {"rank", "solved_count", "streak"} for row in public)
+    scores = {"rank", "solved_count", "streak"}
+    private = {"id", "full_name", "roll_number", "branch", "year", "last_submission_time"}
+    assert all(set(row) == scores | private and all(row[key] is None for key in private)
+               for row in public)
     call("GET", "dsa/leaderboard", role="expired", status=401)
     peer_board = call("GET", "dsa/leaderboard", role="peer")
+    assert set(peer_board[0]) == set(public[0]) and peer_board[0]["id"] == uid
     assert [row["roll_number"] for row in peer_board if row["roll_number"]] == ["AV1"]
     assert call("GET", "dsa/leaderboard", role="super")[1]["roll_number"]
     detail = call("GET", f"dsa/students/{uid}/detail", role="peer")
