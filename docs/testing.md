@@ -1,6 +1,6 @@
 # Verify a change locally
 
-Use synthetic accounts, an isolated shell and a fresh database. Start from the [development setup](../README.md#run-locally). Run Python from the repository root in the project environment.
+Use synthetic accounts and a fresh shell with the [development dependencies](../README.md#run-locally) installed. Run Python from the repository root. The fixture runner refuses an existing `DATABASE_URL` or an imported application database. Use a separate test process and keep production settings out of it. The runner creates its own database and credentials.
 
 ## Backend
 

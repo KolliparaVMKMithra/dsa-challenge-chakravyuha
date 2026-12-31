@@ -15,7 +15,8 @@ from backend.models import Student
 # Security configurations
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY")
 if not SECRET_KEY:
-    if os.getenv("DATABASE_URL", "").startswith("postgres") or os.path.exists("/.dockerenv"):
+    if (os.getenv("DATABASE_URL", "").startswith("postgres") or os.path.exists("/.dockerenv")
+            or os.getenv("APP_ENV", "").strip().lower() in {"prod", "production"}):
         raise RuntimeError("Configure JWT_SECRET_KEY before starting the API")
     SECRET_KEY = secrets.token_urlsafe(48)
 if len(SECRET_KEY.strip().encode()) < 32:
@@ -27,7 +28,7 @@ def session_version(student: Student) -> str:
     return hmac.digest(SECRET_KEY.encode(), state.encode(), "sha256").hex()
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours for easy testing
+ACCESS_TOKEN_EXPIRE_MINUTES = 1440
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login", auto_error=False)
 

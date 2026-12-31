@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, string[]>();
@@ -226,7 +227,7 @@ test('theme remains available between the public and protected workspaces', asyn
 test('isolated signup, submission, profile and login persist across refresh', async ({ page }) => {
   test.skip(process.env.TEST_ISOLATED !== '1', 'Only run against the disposable audit API');
   const email = 'browser' + Date.now() + '@example.com';
-  const password = 'Local-' + Date.now();
+  const password = randomBytes(16).toString('hex');
   await page.goto('/signup');
   await page.locator('#full-name').fill('Browser Student');
   await page.locator('#register-email').fill(email);

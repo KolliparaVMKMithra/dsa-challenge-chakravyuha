@@ -8,6 +8,10 @@ import bcrypt
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 
+from backend.fixture_guard import require_fixture
+
+require_fixture()
+
 from backend.auth import create_access_token
 from backend.bootstrap_admin import provision
 from backend.database import Base, engine, SessionLocal
@@ -17,6 +21,7 @@ from backend.schemas import ScanAdminCreate
 
 
 def check_compatibility():
+    require_fixture()
     # This metadata is unchanged from 734673e. Build an installed schema before ASGI startup.
     with engine.begin() as conn:
         Event.__table__.create(conn)

@@ -92,7 +92,7 @@ AWS App Runner is recommended because it is fully managed, handles automatic SSL
    * **Port**: Set to `8000`.
 4. **Environment Variables**:
    Add the following variables:
-   * `DATABASE_URL`: `postgresql://postgres:ChakraProdPass99!@dsa-challenge-db.xxxxx.us-east-1.rds.amazonaws.com:5432/postgres` (replace with your RDS endpoint and password).
+   Supply the runtime database connection through the protected DATABASE_URL setting.
    * `POWER_AUTOMATE_SIGNUP_WEBHOOK_URL`: Your Microsoft Power Automate HTTP POST URL.
 5. **Networking (Crucial for Private RDS Access)**:
    * Under **Networking**, select **Custom VPC**.

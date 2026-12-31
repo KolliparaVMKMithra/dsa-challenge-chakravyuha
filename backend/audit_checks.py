@@ -12,37 +12,18 @@ from pathlib import Path
 import re
 import secrets
 import sys
-import tempfile
 import runpy
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
+
+from backend.fixture_guard import create_fixture, require_fixture
 
 import openpyxl
 from fastapi.testclient import TestClient
 
 
 def run():
-    if not __debug__:
-        raise RuntimeError("Run audit checks without Python optimization")
-    pg = "--postgres" in sys.argv
-    root = Path(tempfile.mkdtemp(prefix="chakra-"))
-    url = "sqlite:///" + (root / "audit.sqlite").as_posix()
-    if pg:
-        from sqlalchemy import URL, create_engine
-        target = URL.create("postgresql+psycopg2", username="audit", password=os.environ["TEST_PG_PASSWORD"],
-                            host="127.0.0.1", port=55497, database="audit_" + secrets.token_hex(6))
-        provisioner = create_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
-        try:
-            with provisioner.connect() as conn:
-                conn.exec_driver_sql("CREATE DATABASE " + target.database)
-        finally:
-            provisioner.dispose()
-        url = target.render_as_string(hide_password=False)
-    for key in list(os.environ):
-        if "WEBHOOK" in key or key == "RESET_TOKEN_SECRET":
-            del os.environ[key]
-    os.environ.update(DATABASE_URL=url.replace("postgresql+psycopg2://", "postgresql://", 1),
-                      JWT_SECRET_KEY=secrets.token_hex(32), RESET_TOKEN_SECRET=secrets.token_hex(32))
+    root = create_fixture(pg="--postgres" in sys.argv)
     if "--compat" in sys.argv:
         from backend.compat_checks import check_compatibility
         check_compatibility()
@@ -53,9 +34,10 @@ def run():
 
 
 def check(client, app, root, password_seed):
+    require_fixture()
     from backend.main import startup_db_init
     from backend.database import SessionLocal
-    from backend.models import Student, Problem, Submission, SIHFeedback
+    from backend.models import Student, Problem, Submission, SIHFeedback, Event, SIHProblemStatement
     from backend.auth import get_password_hash, create_access_token, session_version
     from backend.routes import auth
     from backend.schemas import FeedbackCreate
@@ -114,6 +96,10 @@ def check(client, app, root, password_seed):
         return r.json()
 
     assert call("GET", "dsa/club-stats", role=None)["students"] == 0
+    with SessionLocal() as db:
+        assert db.query(Student).count() == 0
+        assert db.query(Problem).count() > 0 and db.query(Event).count() > 0
+        assert db.query(SIHProblemStatement).count() > 0
     password = password_seed
     hashed = get_password_hash(password)
     with SessionLocal() as db:
@@ -148,7 +134,7 @@ def check(client, app, root, password_seed):
         tokens[role] = res["access_token"]
     assert call("GET", "auth/me", role="peer")["streak_count"] == 0
     call("GET", "auth/me", role="expired", status=401)
-    call("POST", "auth/login", {"username": "missing", "password": "invalid"}, None, 401)
+    call("POST", "auth/login", {"username": "missing", "password": marker}, None, 401)
     for key, methods in ops.items():
         path = re.sub(r"{[^}]+}", "1", key[5:])
         for method, meta in methods.items():
