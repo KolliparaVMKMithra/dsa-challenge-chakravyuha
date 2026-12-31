@@ -11,13 +11,15 @@ import os
 import sys
 import openpyxl
 from sqlalchemy.orm import Session
-from backend.database import SessionLocal, engine
+from backend.database import SessionLocal
 from backend.models import SIHTeam
-from sqlalchemy import text
+
 
 # ── Locate the Excel file ────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXCEL_PATH = os.path.join(BASE_DIR, "sih_room_allocation_final.xlsx")
+EXCEL_PATH = os.getenv("SIH_ROOMS_WORKBOOK") or os.path.join(BASE_DIR, "SIH_Room_Allocation_Final.xlsx")
+if not os.path.exists(EXCEL_PATH) and not os.getenv("SIH_ROOMS_WORKBOOK"):
+    EXCEL_PATH = os.path.join(BASE_DIR, "sih_room_allocation_final.xlsx")
 
 if not os.path.exists(EXCEL_PATH):
     print(f"[ERROR] Excel file not found at: {EXCEL_PATH}")
@@ -36,17 +38,11 @@ for row in ws.iter_rows(min_row=5, values_only=True):
         current_room = str(row[0]).strip()
     if row[2] and current_room and current_room != "Room No.":  # Col C = team name
         team_name = str(row[2]).strip()
+        if len(current_room) > 20 or room_map.get(team_name.lower(), current_room) != current_room:
+            raise ValueError("Invalid or conflicting room assignment")
         room_map[team_name.lower()] = current_room
 
 print(f"[INFO] Found {len(room_map)} team->room mappings in Excel")
-
-# ── Ensure column exists ─────────────────────────────────────────────────────
-try:
-    with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE sih_teams ADD COLUMN room_number VARCHAR(20);"))
-    print("[INFO] Added room_number column to sih_teams.")
-except Exception as e:
-    print(f"[INFO] room_number column already exists (OK): {e}")
 
 # ── Update database ──────────────────────────────────────────────────────────
 db: Session = SessionLocal()
@@ -69,8 +65,7 @@ try:
 
     if unmatched:
         print(f"\nWARNING: {len(unmatched)} teams NOT found in Excel (no room assigned):")
-        for name in unmatched:
-            print(f"   - {name}")
+
     else:
         print("All teams matched perfectly!")
 

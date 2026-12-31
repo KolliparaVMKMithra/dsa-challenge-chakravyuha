@@ -16,8 +16,9 @@ class StudentBase(BaseModel):
     def validate_roll_number(cls, v: Optional[str]) -> Optional[str]:
         if v is None or v.strip() == "":
             return None
+        v = v.strip().upper()
         # Must start with AV and be alphanumeric
-        if not re.match(r"^AV[A-Za-z0-9.]+$", v):
+        if len(v) > 50 or not re.match(r"^AV[A-Za-z0-9.]+$", v):
             raise ValueError("Roll number must start with 'AV' and contain only letters, digits, and periods (e.g. AV.SC.U4CSE23233)")
         return v
 
@@ -25,6 +26,8 @@ class StudentBase(BaseModel):
     @classmethod
     def validate_college_email(cls, v: str) -> str:
         # Relaxed validator to allow personal emails for the 2026 batch
+        if len(v) > 100:
+            raise ValueError("Email exceeds 100 characters")
         return v
 
 class StudentSignUp(StudentBase):
@@ -41,6 +44,12 @@ class Token(BaseModel):
     name: str
 
 class StudentResponse(StudentBase):
+    # Admin identities use usernames. Keep AV validation on student writes.
+    @field_validator("roll_number")
+    @classmethod
+    def validate_roll_number(cls, v):
+        return v
+
     id: str
     streak_count: int
     last_active_date: Optional[datetime.date] = None
@@ -52,8 +61,8 @@ class StudentResponse(StudentBase):
         from_attributes = True
 
 class ProblemBase(BaseModel):
-    topic: str
-    title: str
+    topic: str = Field(min_length=1, max_length=100)
+    title: str = Field(min_length=1, max_length=255)
     difficulty: str  # Easy, Medium, Hard
     leetcode_link: str
 
@@ -66,7 +75,8 @@ class ProblemBase(BaseModel):
         return normalized
 
 class ProblemCreate(ProblemBase):
-    pass
+    leetcode_link: str = Field(max_length=500, pattern=r"^https?://(www\.)?leetcode\.com/problems/[a-zA-Z0-9-]+/?([?#].*)?$")
+
 
 class ProblemResponse(ProblemBase):
     id: int
@@ -77,7 +87,7 @@ class ProblemResponse(ProblemBase):
 
 class SubmissionCreate(BaseModel):
     problem_id: int
-    submission_link: str
+    submission_link: str = Field(max_length=500)
 
     @field_validator("submission_link")
     @classmethod
@@ -114,9 +124,14 @@ class AttendanceResponse(BaseModel):
         from_attributes = True
 
 class CodeChefContestCreate(BaseModel):
-    week_number: int
-    contest_link: str
+    week_number: int = Field(ge=1)
+    contest_link: str = Field(max_length=500)
     deadline: datetime.datetime
+
+    @field_validator("deadline")
+    @classmethod
+    def utc_deadline(cls, v):
+        return v.astimezone(datetime.timezone.utc).replace(tzinfo=None) if v.tzinfo else v
 
     @field_validator("contest_link")
     @classmethod
@@ -152,7 +167,7 @@ class CodeChefParticipationResponse(BaseModel):
 class ScanAdminCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
     college_email: EmailStr
-    roll_number: str
+    roll_number: str = Field(max_length=50)
     phone_number: str = Field(..., min_length=10, max_length=15)
     password: str = Field(..., min_length=6)
 
@@ -182,20 +197,20 @@ class ScanAdminResponse(BaseModel):
 
 class FeedbackCreate(BaseModel):
     q1_dsa_difficulty: int = Field(..., ge=1, le=5)
-    q2_dsa_clarity: str = Field(..., min_length=1)
-    q3_time_spent: str = Field(..., min_length=1)
-    q4_solving_mode: str = Field(..., min_length=1)
-    q5_prompting_used: str = Field(..., min_length=1)
+    q2_dsa_clarity: str = Field(..., min_length=1, max_length=100)
+    q3_time_spent: str = Field(..., min_length=1, max_length=100)
+    q4_solving_mode: str = Field(..., min_length=1, max_length=100)
+    q5_prompting_used: str = Field(..., min_length=1, max_length=100)
     q6_prompting_effectiveness: int = Field(..., ge=1, le=5)
-    q7_prompt_type: str = Field(..., min_length=1)
-    q8_prompt_challenge: str = Field(..., min_length=1)
+    q7_prompt_type: str = Field(..., min_length=1, max_length=100)
+    q8_prompt_challenge: str = Field(..., min_length=1, max_length=1000)
     q9_concept_understanding: int = Field(..., ge=1, le=5)
     q10_platform_rating: int = Field(..., ge=1, le=5)
-    q11_attendance_experience: str = Field(..., min_length=1)
+    q11_attendance_experience: str = Field(..., min_length=1, max_length=100)
     q12_codechef_interest: int = Field(..., ge=1, le=5)
-    q13_future_topics: str = Field(..., min_length=1)
-    q14_prompting_improvement: str = Field(..., min_length=1)
-    q15_general_feedback: str = Field(..., min_length=1)
+    q13_future_topics: str = Field(..., min_length=1, max_length=1000)
+    q14_prompting_improvement: str = Field(..., min_length=1, max_length=100)
+    q15_general_feedback: str = Field(..., min_length=1, max_length=1000)
 
 class FeedbackResponse(FeedbackCreate):
     id: int
@@ -219,8 +234,8 @@ class EventResponse(EventCreate):
 
 class SIHTeamMemberCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
-    college_email: str = Field(..., min_length=5, max_length=100)
-    personal_email: str = Field(..., min_length=5, max_length=100)
+    college_email: EmailStr = Field(max_length=100)
+    personal_email: EmailStr = Field(max_length=100)
     phone_number: str = Field(..., min_length=10, max_length=20)
     study_year: int = Field(..., ge=1, le=4)
     branch: str = Field(..., pattern="^(CSE|CSE-AI|CCE|ECE|Quantum|AIDS)$")
@@ -234,19 +249,31 @@ class SIHTeamRegistration(BaseModel):
     team_name: str = Field(..., min_length=2, max_length=100)
     leader: SIHTeamMemberCreate
     members: list[SIHTeamMemberCreate]
-    room_number: Optional[str] = None
+    room_number: Optional[str] = Field(None, max_length=20)
+
+    @field_validator("members")
+    @classmethod
+    def unique_members(cls, members, info):
+        people = members + ([info.data["leader"]] if "leader" in info.data else [])
+        seen = set()
+        for person in people:
+            addresses = {person.college_email.strip().lower(), person.personal_email.strip().lower()}
+            if addresses & seen:
+                raise ValueError("Each person must use distinct email addresses")
+            seen.update(addresses)
+        return members
 
     class Config:
         from_attributes = True
 
 
 class ForgotPasswordVerifyEmail(BaseModel):
-    email: str
+    email: EmailStr
 
 
 class ForgotPasswordReset(BaseModel):
     reset_token: str
-    new_password: str
+    new_password: str = Field(min_length=6, max_length=50)
 
 
 # ── PS Selection Schemas ──────────────────────────────────────────────────────

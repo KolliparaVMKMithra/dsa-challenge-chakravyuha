@@ -123,7 +123,7 @@ export default function QrScannerPage() {
       const data = await apiRequest('/api/dsa/events');
       setEvents(data || []);
     } catch (err) {
-      console.error('Failed to fetch events:', err);
+      setError(asError(err).message);
     }
   };
 
@@ -137,7 +137,7 @@ export default function QrScannerPage() {
         body: JSON.stringify({ username: adminUsername, password: adminPassword })
       });
 
-      if (data.user_type !== 'attendance_admin') {
+      if (!['attendance_admin', 'super_admin'].includes(data.user_type)) {
         throw new Error('Access forbidden: Only Scan Admins can access this page.');
       }
 
@@ -153,11 +153,14 @@ export default function QrScannerPage() {
     }
   };
 
+  const logRequest = useRef(0);
+  const [logError, setLogError] = useState<string | null>(null);
   const fetchTodayAttendance = useCallback(async (
     sessionVal = sessionRef.current,
     eventIdVal = selectedEventIdRef.current,
     typeVal = attendanceTypeRef.current
   ) => {
+    const sequence = ++logRequest.current;
     setRecordsLoading(true);
     try {
       let url = `/api/admin/attendance/today`;
@@ -174,17 +177,19 @@ export default function QrScannerPage() {
         url += `?session=${sessionVal}`;
       }
       const data = await apiRequest(url);
+      if (sequence !== logRequest.current) return;
+      setLogError(null);
       setAttendanceRecords(data);
     } catch (cause) {
       const err = asError(cause);
-      console.error(err);
+      if (sequence === logRequest.current) setLogError(err.message);
     } finally {
-      setRecordsLoading(false);
+      if (sequence === logRequest.current) setRecordsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const allowed = !!getAuthToken() && getUserType() === 'attendance_admin';
+    const allowed = !!getAuthToken() && ['attendance_admin', 'super_admin'].includes(getUserType() || '');
     setShowLoginPrompt(!allowed);
     setLoading(false);
     if (allowed) {
@@ -648,7 +653,7 @@ export default function QrScannerPage() {
               </button>
             </div>
 
-            {recordsLoading && attendanceRecords.length === 0 ? (
+            {logError ? <p role="alert">{logError}</p> : recordsLoading && attendanceRecords.length === 0 ? (
               <div className="text-center py-10">
                 <RefreshCw className="mx-auto h-6 w-6 text-[#d4af37] animate-spin" />
               </div>
@@ -672,7 +677,7 @@ export default function QrScannerPage() {
                     {attendanceRecords.map((rec, idx) => (
                       <tr key={idx} className="hover:bg-zinc-900/10">
                         <td className="py-3 px-3 font-semibold text-emerald-400">
-                          {new Date(rec.timestamp).toLocaleString([], { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
+                          {new Date(rec.timestamp + 'Z').toLocaleString([], { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
                         </td>
                         <td className="py-3 px-3 font-semibold">{rec.roll_number}</td>
                         <td className="py-3 px-3 text-white">{rec.name}</td>

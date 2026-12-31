@@ -1,14 +1,20 @@
 'use client';
 
 import type { Ranking, Member, Team, Statement, TeamSelection, Participant, Score, Registrations, Admin, EventSummary, TeamStats, SelectionStats, MailResult, Feedback, SihFeedback } from '@/utils/contracts';
-import { useCallback, useState, useEffect } from 'react';
+import { useRef, useCallback, useState, useEffect } from 'react';
 import { ShieldCheck, BarChart3, Users, FolderKanban, Megaphone, Search, Download, Plus, Pencil, Trash2, Calendar, RefreshCw, Send, X, ShieldAlert, ArrowUpRight, Clock, Award, CheckCircle, Lock, User, AlertCircle, MessageSquare, Star, Terminal, Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
 import { asError, apiRequest, getAuthToken, getUserType, setAuthToken } from '@/utils/api';
+
+function csvField(value: string | null | undefined) {
+  const text = value || '';
+  const safe = /^\s*[=+@-]/.test(text) ? "'" + text : text;
+  return '"' + safe.replace(/"/g, '""') + '"';
+}
 
 interface StudentSummary {
   id: string;
   name: string;
-  roll_number: string;
+  roll_number: string | null;
   email: string;
   phone: string;
   branch: string;
@@ -184,7 +190,7 @@ export default function SuperAdminPage() {
         setSihPreviewMember((prev) => prev || data[0]);
       }
     } catch (err) {
-      console.error('Failed to fetch SIH participants:', err);
+      setActionError(asError(err).message);
     } finally {
       setSihParticipantsLoading(false);
     }
@@ -241,19 +247,22 @@ export default function SuperAdminPage() {
     if (!isAdmin) return;
     apiRequest('/api/admin/sih/ps-analytics')
       .then((d) => setPsAnalytics(d))
-      .catch((err) => console.error('Error fetching PS analytics:', err));
+      .catch((err) => setActionError(asError(err).message));
   }, [isAdmin]);
 
   useEffect(() => {
     if (!isAdmin) return;
+    let current = true;
     setPsTeamsLoading(true);
     apiRequest(`/api/admin/sih/teams-with-ps?ps_filter=${psFilter}&search=${encodeURIComponent(psTeamsSearch)}&page=${psTeamsPage}&limit=${PS_TEAMS_PAGE_SIZE}`)
       .then((d) => {
+        if (!current) return;
         setPsTeams(d.items || []);
         setPsTeamsTotal(d.total || 0);
       })
-      .catch((err) => console.error('Error fetching PS teams list:', err))
-      .finally(() => setPsTeamsLoading(false));
+      .catch((err) => setActionError(asError(err).message))
+      .finally(() => { if (current) setPsTeamsLoading(false); });
+    return () => { current = false; };
   }, [isAdmin, psFilter, psTeamsPage, psTeamsSearch]);
 
   useEffect(() => {
@@ -401,7 +410,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/admin/super-admins');
       setSuperAdmins(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     } finally {
       setSuperAdminsLoading(false);
     }
@@ -413,7 +422,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/admin/events');
       setEvents(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     } finally {
       setEventsLoading(false);
     }
@@ -526,7 +535,7 @@ export default function SuperAdminPage() {
       setEventRegistrations(data);
     } catch (cause) {
       const err = asError(cause);
-      console.error(err);
+      setActionError(asError(err).message);
     } finally {
       setRegsLoading(false);
     }
@@ -599,7 +608,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/dsa/leaderboard');
       setLeaderboard(data);
     } catch (err) {
-      console.error('Failed to fetch leaderboard:', err);
+      setActionError(asError(err).message);
     } finally {
       setLeaderboardLoading(false);
     }
@@ -616,7 +625,7 @@ export default function SuperAdminPage() {
       list = list.filter(s => 
         s.full_name.toLowerCase().includes(q) ||
         s.college_email.toLowerCase().includes(q) ||
-        (s.roll_number && s.roll_number.toLowerCase().includes(q))
+        (s.roll_number && s.roll_number?.toLowerCase().includes(q))
       );
     }
     
@@ -650,7 +659,9 @@ export default function SuperAdminPage() {
     return list;
   };
 
+  const directoryRequest = useRef(0);
   const fetchStudentsDirectory = useCallback(async () => {
+    const sequence = ++directoryRequest.current;
     try {
       let url = '/api/admin/students';
       const params = [];
@@ -660,15 +671,16 @@ export default function SuperAdminPage() {
 
       if (params.length > 0) url += `?${params.join('&')}`;
       const data = await apiRequest(url);
-      setStudents(data);
+      if (sequence === directoryRequest.current) setStudents(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     }
   }, [searchQuery, selectedBranch, selectedYear]);
 
   useEffect(() => {
     if (!isAdmin) return;
     
+    setActionError(null);
     if (activeTab === 'analytics') {
       fetchAnalytics();
     } else if (activeTab === 'directory') {
@@ -701,7 +713,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/admin/reports/dashboard');
       setAnalytics(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     }
   };
 
@@ -711,7 +723,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/admin/scan-admins');
       setScanAdmins(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     } finally {
       setAdminsLoading(false);
     }
@@ -722,6 +734,8 @@ export default function SuperAdminPage() {
     try {
       const data = await apiRequest('/api/admin/students');
       setBroadcasterStudents(data);
+    } catch (cause) {
+      setActionError(asError(cause).message);
     } finally {
       setBroadcasterLoading(false);
     }
@@ -733,7 +747,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/admin/feedback');
       setFeedbacks(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Failed to fetch feedbacks:', err);
+      setActionError(asError(err).message);
       setFeedbacks([]);
     } finally {
       setFeedbacksLoading(false);
@@ -807,7 +821,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest('/api/admin/problems');
       setProblems(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     }
   };
 
@@ -817,7 +831,7 @@ export default function SuperAdminPage() {
       const data = await apiRequest(`/api/admin/students/${studentId}/detail`);
       setSelectedStudentDetail(data);
     } catch (e) {
-      console.error(e);
+      setActionError(asError(e).message);
     } finally {
       setDetailLoading(false);
     }
@@ -1065,6 +1079,7 @@ export default function SuperAdminPage() {
     setActionSuccess(null);
 
     try {
+      if (!window.confirm('Send this email to the selected recipient group?')) return;
       const payload: { subject: string; body: string; filter_type: string; student_ids?: string[] } = {
         subject: emailForm.subject,
         body: emailForm.body,
@@ -1083,7 +1098,7 @@ export default function SuperAdminPage() {
         body: JSON.stringify(payload)
       });
       
-      setActionSuccess(`Bulk email broadcast complete! Simulated sending to ${res.recipient_count} student(s). Logs saved to debug outbox.`);
+      setActionSuccess(`Request accepted for ${res.recipient_count} student(s).`);
       setEmailForm({ subject: '', body: '', filter_type: 'all' });
       setSelectedStudentIds([]);
     } catch (cause) {
@@ -1308,7 +1323,7 @@ export default function SuperAdminPage() {
             {/* Registered Solvers */}
             <div className="rounded-lg border border-[#8c7030]/15 bg-zinc-950/40 p-5 glass-panel flex items-center justify-between">
               <div>
-                <span className="text-xs text-zinc-500 uppercase font-semibold">Active Solvers</span>
+                <span className="text-xs text-zinc-500 uppercase font-semibold">Registered students</span>
                 <h2 className="text-3xl font-extrabold text-white mt-1">{analytics.total_students}</h2>
                 <p className="text-xs text-zinc-500 mt-1">Registered members in directory</p>
               </div>
@@ -1842,7 +1857,7 @@ export default function SuperAdminPage() {
             <div className="rounded-lg border border-[#8c7030]/20 bg-zinc-950/80 p-6 shadow-md glass-panel">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#c5a059] mb-5 border-b border-zinc-900 pb-3 flex items-center gap-2">
                 <Megaphone className="h-4.5 w-4.5 text-[#d4af37]" />
-                Simulated Bulk Email Sender
+                Bulk Email Sender
               </h2>
               
               <form onSubmit={handleSendBulkEmail} className="space-y-4 text-xs">
@@ -1966,7 +1981,7 @@ export default function SuperAdminPage() {
                     {broadcasterStudents
                       .filter(s => 
                         s.name.toLowerCase().includes(broadcasterSearch.toLowerCase()) ||
-                        s.roll_number.toLowerCase().includes(broadcasterSearch.toLowerCase()) ||
+                        s.roll_number?.toLowerCase().includes(broadcasterSearch.toLowerCase()) ||
                         s.email.toLowerCase().includes(broadcasterSearch.toLowerCase())
                       )
                       .map((student, sIdx) => {
@@ -2802,7 +2817,7 @@ export default function SuperAdminPage() {
                                 setSihFeedbacksLoading(true);
                                 apiRequest('/api/admin/sih/feedback')
                                   .then((d) => setSihFeedbacks(d || []))
-                                  .catch(() => {})
+                                  .catch(cause => setActionError(asError(cause).message))
                                   .finally(() => setSihFeedbacksLoading(false));
                               }
                             }}
@@ -3901,14 +3916,14 @@ export default function SuperAdminPage() {
                           {sihEmailResult && (
                             <div className={`rounded-xl border p-4 text-xs space-y-2 ${sihEmailResult.success ? 'border-emerald-800/40 bg-emerald-950/20 text-emerald-300' : 'border-red-800/40 bg-red-950/20 text-red-300'}`}>
                               <p className="font-bold text-sm">{sihEmailResult.success ? '✅ Emails Processed Successfully!' : '❌ Error Sending Emails'}</p>
-                              {sihEmailResult.success && (
+                              {sihEmailResult.total_members !== undefined && (
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
                                     <span className="text-zinc-400 block text-xs uppercase">Recipients Target</span>
                                     <strong className="text-base text-white">{sihEmailResult.total_members}</strong>
                                   </div>
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
-                                    <span className="text-zinc-400 block text-xs uppercase">Sent Successfully</span>
+                                    <span className="text-zinc-400 block text-xs uppercase">Accepted by email service</span>
                                     <strong className="text-base text-emerald-300">{sihEmailResult.sent_count}</strong>
                                   </div>
                                   <div className="bg-emerald-950/40 border border-emerald-900/30 rounded-lg p-2 text-center">
@@ -4033,23 +4048,23 @@ export default function SuperAdminPage() {
                                       'Q13 General Feedback'
                                     ];
                                     const rows = sihFeedbacks.map((f) => [
-                                      `"${(f.student_name || '').replace(/"/g, '""')}"`,
-                                      `"${(f.roll_number || '').replace(/"/g, '""')}"`,
-                                      `"${(f.student_email || '').replace(/"/g, '""')}"`,
-                                      `"${(f.submitted_at || '').replace(/"/g, '""')}"`,
+                                      csvField(f.student_name),
+                                      csvField(f.roll_number),
+                                      csvField(f.student_email),
+                                      csvField(f.submitted_at),
                                       f.q1_overall_experience || '',
                                       f.q2_event_organisation || '',
                                       f.q3_judging_fairness || '',
-                                      `"${(f.q4_ps_relevance || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q5_team_collaboration || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q6_mentorship_quality || '').replace(/"/g, '""')}"`,
+                                      csvField(f.q4_ps_relevance),
+                                      csvField(f.q5_team_collaboration),
+                                      csvField(f.q6_mentorship_quality),
                                       f.q7_venue_facilities || '',
-                                      `"${(f.q8_time_management || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q9_best_part || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q10_improvement || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q11_future_interest || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q12_recommend || '').replace(/"/g, '""')}"`,
-                                      `"${(f.q13_general_feedback || '').replace(/"/g, '""')}"`
+                                      csvField(f.q8_time_management),
+                                      csvField(f.q9_best_part),
+                                      csvField(f.q10_improvement),
+                                      csvField(f.q11_future_interest),
+                                      csvField(f.q12_recommend),
+                                      csvField(f.q13_general_feedback)
                                     ]);
                                     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
                                     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -4071,7 +4086,7 @@ export default function SuperAdminPage() {
                                   setSihFeedbacksLoading(true);
                                   apiRequest('/api/admin/sih/feedback')
                                     .then((d) => setSihFeedbacks(d || []))
-                                    .catch(() => {})
+                                    .catch(cause => setActionError(asError(cause).message))
                                     .finally(() => setSihFeedbacksLoading(false));
                                 }}
                                 className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition"
@@ -5489,7 +5504,7 @@ export default function SuperAdminPage() {
                           members: addSihMembers
                         })
                       });
-                      setAddSihSuccess(`Team "${addSihTeamName}" registered successfully! Confirmation emails are being sent.`);
+                      setAddSihSuccess(`Team "${addSihTeamName}" registered successfully!`);
                       const [teamsData, analyticsData] = await Promise.all([
                         apiRequest('/api/admin/sih/teams'),
                         apiRequest('/api/admin/sih/analytics')

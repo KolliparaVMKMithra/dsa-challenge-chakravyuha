@@ -71,12 +71,11 @@ export default function DsaSheet() {
         apiRequest('/api/dsa/codechef')
       ]);
 
+      setError(null);
       setTopics(sheetData);
       setCodechef(ccData);
       
-      if (ccData?.participation?.submission_proof) {
-        setCodechefProof(ccData.participation.submission_proof);
-      }
+      setCodechefProof(ccData?.participation?.submission_proof || '');
     } catch (cause) {
       const err = asError(cause);
       console.error(err);
@@ -227,7 +226,7 @@ export default function DsaSheet() {
                 </a>
                 <span className="text-zinc-500">|</span>
                 <span className="text-zinc-400">
-                  Deadline: <span className="text-rose-400 font-semibold">{new Date(codechef.contest.deadline).toLocaleString()}</span>
+                  Deadline: <span className="text-rose-400 font-semibold">{new Date(codechef.contest.deadline + 'Z').toLocaleString()}</span>
                 </span>
                 <span className="text-zinc-500">|</span>
                 <span className={`font-bold px-2 py-0.5 rounded text-xs uppercase tracking-wider ${
@@ -243,13 +242,14 @@ export default function DsaSheet() {
             {/* Proof Submission Form */}
             <div className="flex-shrink-0 w-full md:w-80">
               <form onSubmit={handleCodeChefSubmit} className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#c5a059]">
+                <label htmlFor="codechef-proof" className="block text-xs font-bold uppercase tracking-wider text-[#c5a059]">
                   Submit Solution Link / Proof URL
                 </label>
                 <div className="flex gap-2">
                   <input
                     type="url"
                     required
+                    id="codechef-proof"
                     disabled={codechef.is_expired}
                     value={codechefProof}
                     onChange={(e) => setCodechefProof(e.target.value)}
@@ -258,6 +258,7 @@ export default function DsaSheet() {
                   />
                   <button
                     type="submit"
+                    aria-label="Submit CodeChef proof"
                     disabled={ccSubmitLoading || codechef.is_expired}
                     className="rounded border border-[#d4af37] bg-[#d4af37] hover:bg-[#f6e05e] px-3 py-2 text-black font-bold uppercase tracking-wider text-xs transition-colors disabled:opacity-50 flex items-center justify-center"
                   >
@@ -292,7 +293,7 @@ export default function DsaSheet() {
             DSA <em>Challenge Sheet</em>
           </h1>
           <p className="text-xs text-zinc-500">
-             {topics.length > 0 && topics.every(topic => topic.total_count === 6 &&
+             {error ? "Sheet data unavailable" : topics.length > 0 && topics.every(topic => topic.total_count === 6 &&
               ['Easy', 'Medium', 'Hard'].every((level, i) =>
                 topic.problems.filter(p => p.difficulty === level).length === 3 - i))
               ? 'Exactly 6 problems per topic: 3 Easy, 2 Medium, 1 Hard.'
@@ -318,7 +319,7 @@ export default function DsaSheet() {
           Unsolved only
         </label>
       </div>
-      {visibleTopics.length === 0 && <p role="status">No matching problems.</p>}
+      {!error && visibleTopics.length === 0 && <p role="status">No matching problems.</p>}
       {/* Topic Sheets List */}
       <div className="problem-layout">
         {visibleTopics.length > 0 && (
