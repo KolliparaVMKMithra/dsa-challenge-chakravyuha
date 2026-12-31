@@ -1,5 +1,7 @@
 # Repository Audit
 
+Historical snapshot. Paths for relocated files follow the current [repository guide](../../README.md#repository-guide).
+
 Baseline 38d702d on main. Organization fork of KolliparaVMKMithra/dsa-challenge-chakravyuha, only origin configured. Recent changes added a team lead, main-only EC2 deployment, SIH feedback, email and judging exports. Preserve all. No app middleware or test runner found. scratch is operational code and was not run.
 
 Next 14 App Router, React 18 client hooks, Tailwind 3, Lucide. Root layout provides Header and footer. Home owns separate navigation, auth and team state. API base NEXT_PUBLIC_API_URL defaults to localhost port 8000. Local storage token, user_type, name and theme, auth-change event, role redirects. Frontend route guards supplement server dependencies. No standalone editor or execution service.
@@ -13,9 +15,9 @@ Environment keys read by Python: DATABASE_URL, JWT_SECRET_KEY, POWER_AUTOMATE_EV
 ## Tracked source and configuration
 
 - .github/workflows/deploy.yml
-- AWS_PRODUCTION_DEPLOYMENT_GUIDE.md
+- docs/deployment/archive/aws-production-deployment-guide.md
 - README.md
-- aws_deployment_manual.md
+- docs/deployment/archive/aws-deployment-manual.md
 - backend/Dockerfile
 - backend/auth.py
 - backend/database.py
@@ -29,7 +31,7 @@ Environment keys read by Python: DATABASE_URL, JWT_SECRET_KEY, POWER_AUTOMATE_EV
 - backend/seed_ps.py
 - backend/seed_room_allocation.py
 - backend/verify_api.py
-- chakravyuha_nginx.conf
+- infrastructure/nginx/chakravyuha_nginx.conf
 - docker-compose.yml
 - frontend/.eslintrc.json
 - frontend/Dockerfile
@@ -56,4 +58,4 @@ Environment keys read by Python: DATABASE_URL, JWT_SECRET_KEY, POWER_AUTOMATE_EV
 - frontend/src/utils/api.ts
 - frontend/tailwind.config.ts
 - frontend/tsconfig.json
-- scratch/check_students_prod.py
+- scripts/check_students.py (replacement utility)

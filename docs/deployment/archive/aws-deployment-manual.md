@@ -1,5 +1,7 @@
 # Chakravyuha DSA Challenge — Complete AWS Production Deployment Manual
 
+> Historical reference only. Use the [current deployment guide](../README.md) for release steps and configuration.
+
 This guide covers step-by-step instructions to configure, deploy, and scale the Chakravyuha DSA Challenge platform on AWS to handle thousands of concurrent students without server errors, database corruption, or service interruption.
 
 ---
