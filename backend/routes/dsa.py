@@ -483,7 +483,9 @@ def get_certificate(request: Request, current_user: Student = Depends(get_curren
     project_root = os.path.dirname(backend_dir)
 
     # Logo
-    logo_path = os.path.join(project_root, "club_logo.jpg")
+    logo_path = os.path.join(backend_dir, "assets", "brand", "club_logo.jpg")
+    if not os.path.exists(logo_path):
+        logo_path = os.path.join(project_root, "club_logo.jpg")
     if not os.path.exists(logo_path):
         logo_path = os.path.join(backend_dir, "club_logo.jpg")
         

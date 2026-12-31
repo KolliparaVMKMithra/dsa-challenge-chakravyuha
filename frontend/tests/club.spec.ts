@@ -1,6 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, string[]>();
+
+test('SIH downloads match the files served at the original URLs', async ({ request }) => {
+  for (const file of [
+    'SIH%202026%20Guidelines.pdf',
+    'SIH2026_Internal_Hackathon_Instructions.pdf',
+    'SIH2026-IDEA-Presentation-Format.pptx',
+  ]) {
+    const canonical = await request.get('/events/sih-2026/' + file);
+    const original = await request.get('/' + file);
+    expect(canonical.status()).toBe(200);
+    expect(original.status()).toBe(200);
+    const data = await canonical.body();
+    expect(data.subarray(0, 2).toString()).toBe(file.endsWith('.pdf') ? '%P' : 'PK');
+    expect(data.equals(await original.body())).toBe(true);
+  }
+});
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   failures.set(page, errors);

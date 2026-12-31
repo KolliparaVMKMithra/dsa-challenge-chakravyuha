@@ -1,5 +1,5 @@
 """
-Seeder: Populates sih_problem_statements table from ps sih 2026.xlsx.
+Populate sih_problem_statements from the packaged SIH problem workbook.
 Run once (idempotent): python -m backend.seed_ps
 """
 import sys
@@ -12,7 +12,7 @@ import openpyxl
 from backend.database import SessionLocal
 from backend.models import SIHProblemStatement
 
-EXCEL_PATH = os.path.join(os.path.dirname(__file__), 'ps sih 2026.xlsx')
+EXCEL_PATH = os.path.join(os.path.dirname(__file__), "data", "sih-2026", "problem-statements.xlsx")
 
 def seed(db):
     wb = openpyxl.load_workbook(EXCEL_PATH)
