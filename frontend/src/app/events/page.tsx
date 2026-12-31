@@ -12,6 +12,7 @@ interface EventData {
   description: string;
   status: string;
   is_registered: boolean;
+  is_admin?: boolean;
   year_restricted: number | null;
 }
 
@@ -130,7 +131,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
           study_year: data.year || 1
         }));
       })
-      .catch(err => console.error('Failed to pre-fill leader data', err))
+      .catch(err => setErrorMsg(err.message || 'Unable to load leader details.'))
       .finally(() => setLoadingDetails(false));
 
     // Persisted 3-minute Countdown Timer
@@ -765,7 +766,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
             <div className="flex flex-col items-center gap-3 py-6 text-center">
               <CheckCircle2 className="h-12 w-12 text-emerald-400" />
               <p className="text-base font-bold text-white">Registration Confirmed!</p>
-              <p className="text-xs text-zinc-400">A confirmation email with your QR code has been sent to your college email.</p>
+              <p className="text-xs text-zinc-400">Your registration is saved. Your QR code is available on the dashboard.</p>
             </div>
           ) : details ? (
             <div className="space-y-4">
@@ -793,7 +794,7 @@ function OrientationModal({ open, onClose, event, onSuccess }: {
                 </div>
               </div>
 
-              <p className="text-[11px] text-zinc-500 text-center">After confirming, a registration email with your QR code will be sent to your college email.</p>
+              <p className="text-[11px] text-zinc-500 text-center">Use your dashboard QR code for attendance.</p>
 
               {/* Actions */}
               <div className="flex gap-3">
@@ -844,18 +845,12 @@ export default function Events() {
       // Identify orientation event (year restricted to 1st year)
       const orient = data.find((e: EventData) => e.year_restricted === 1);
       if (orient) setOrientationEvent(orient);
-      // Fetch student year & SIH leader status
-      try {
-        const details = await apiRequest('/api/dsa/events/my-details');
-        setStudentYear(details.year);
-      } catch {
-        console.warn('Could not fetch student details for year');
-      }
-      try {
-        const sihTeam = await apiRequest('/api/dsa/events/sih/my-team');
-        setIsSihLeader(sihTeam.is_leader === true);
-      } catch {
-        setIsSihLeader(false);
+      if (!data.length || data[0].is_admin) return;
+      const details = await apiRequest('/api/dsa/events/my-details');
+      setStudentYear(details.year);
+      if (data.some((e: EventData) => e.is_registered && /smart india hackathon/i.test(e.name))) {
+        const team = await apiRequest('/api/dsa/events/sih/my-team');
+        setIsSihLeader(team.is_leader === true);
       }
     } catch (cause) {
       const err = asError(cause);
@@ -937,7 +932,8 @@ export default function Events() {
 
         {/* Events Grid */}
         <div className="event-ledger">
-          {events.map((event, index) => {
+          {!error && events.length === 0 && <p role="status">No events available.</p>}
+        {events.map((event, index) => {
             const isYukti = event.name.toUpperCase().includes('YUKTI');
             const isSih = event.name.toUpperCase().includes('SMART INDIA HACKATHON');
             const isOrientation = event.year_restricted === 1;
@@ -947,7 +943,7 @@ export default function Events() {
             return (
               <div
                 key={event.id}
-                onClick={isSih ? (event.is_registered ? () => router.push('/events/sih-dashboard') : (!registrationClosed ? () => openSihModal() : undefined)) : undefined}
+                onClick={isSih && !event.is_admin ? (event.is_registered ? () => router.push('/events/sih-dashboard') : (!registrationClosed ? () => openSihModal() : undefined)) : undefined}
                 className="event-entry"
                 style={{ cursor: isSih && (event.is_registered || !registrationClosed) ? 'pointer' : 'default' }}
               >
@@ -1001,10 +997,14 @@ export default function Events() {
                 <div className="event-tools">
                   <div className="flex items-center gap-2 text-xs text-zinc-500 font-medium">
                     <Calendar className="h-4 w-4 text-[#d4af37]" />
-                    {isYukti ? 'Live Active Session' : isSih ? '29 Aug 2026 — Internal Hackathon' : 'Orientation / TBD'}
+                    {isSih ? '29 Aug 2026 — Internal Hackathon' : event.status}
                   </div>
 
-                  {isSih ? (
+                  {event.is_admin ? (
+                    <button onClick={() => router.push('/admin/super')} className="text-sm font-bold">Administration</button>
+                  ) : event.status === 'completed'  && !(isSih && event.is_registered) ? (
+                    <span>Event completed</span>
+                  ) : isSih ? (
                     event.is_registered ? (
                       <div className="flex items-center gap-2">
                         <button

@@ -1,16 +1,12 @@
 import datetime
-import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from backend.database import engine, Base
-from backend.models import Student, Problem, CodeChefContest, Feedback, Event, EventRegistration, SIHTeam, SIHTeamMember, SIHProblemStatement, SIHPSSelection, SIHJudgingScore
-from backend.auth import get_password_hash
+from backend.models import Problem, Event
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from backend.routes import auth, dsa, admin
-
-# Setup logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 # Initialize FastAPI application
 app = FastAPI(
@@ -23,10 +19,15 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # Adjust for production
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(IntegrityError)
+async def conflicting_write(request, exc):
+    return JSONResponse(status_code=409, content={"detail": "Record conflict. Refresh and try again."})
+
 
 # Register routers
 app.include_router(auth.router)
@@ -116,282 +117,73 @@ SEED_PROBLEMS = [
     {"topic": "Greedy", "title": "Candy", "difficulty": "Hard", "leetcode_link": "https://leetcode.com/problems/candy/"}
 ]
 
+def check_existing_schema(connection):
+    """Check compatibility without changing schema or records on an existing installation."""
+    expected = Base.metadata.tables
+    if connection.dialect.name == "postgresql":
+        rows = connection.execute(text("""
+            SELECT table_name, column_name, is_nullable, data_type
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+        """))
+        columns = {(t, c): (nullable == "YES", kind) for t, c, nullable, kind in rows}
+    else:
+        inspector = inspect(connection)
+        columns = {(t, c["name"]): (c["nullable"], str(c["type"]).lower())
+                   for t in inspector.get_table_names() if t in expected
+                   for c in inspector.get_columns(t)}
+    existing = {t for t, _ in columns}
+    if not existing.intersection(expected):
+        return False
+    issues = [f"missing {t}.{c.name}" for t, table in expected.items() for c in table.c
+              if (t, c.name) not in columns]
+    if not columns.get(("students", "roll_number"), (True, None))[0]:
+        issues.append("students.roll_number must allow NULL")
+    if columns.get(("sih_problem_statements", "description"), (None, "text"))[1] != "text":
+        issues.append("sih_problem_statements.description must be TEXT")
+    if issues:
+        raise RuntimeError("Schema review required before startup. " + ", ".join(issues))
+    return True
+
+
 @app.on_event("startup")
 def startup_db_init():
-    """Initializes tables, seeds problems, admin credentials, and default CodeChef contest."""
-    logger.info("Initializing database tables...")
-    Base.metadata.create_all(bind=engine)
-    
-    # Run migration: drop NOT NULL on roll_number
-    if engine.name == 'postgresql':
-        try:
-            with engine.connect() as conn:
-                conn.execute(text("ALTER TABLE students ALTER COLUMN roll_number DROP NOT NULL;"))
-                conn.commit()
-                logger.info("Successfully dropped NOT NULL constraint on students.roll_number.")
-        except Exception as e:
-            logger.warning(f"Failed to drop NOT NULL constraint on roll_number (this is normal if already dropped): {e}")
-
-        # Run migration: alter description column to TEXT in sih_problem_statements
-        try:
-            with engine.connect() as conn:
-                conn.execute(text("ALTER TABLE sih_problem_statements ALTER COLUMN description TYPE TEXT;"))
-                conn.commit()
-                logger.info("Successfully altered sih_problem_statements.description column type to TEXT.")
-        except Exception as e:
-            logger.warning(f"Failed to alter sih_problem_statements.description (this is normal if already TEXT): {e}")
-            
-    if engine.name == 'sqlite':
-        try:
-            from sqlalchemy import inspect
-            inspector = inspect(engine)
-            columns = inspector.get_columns('students')
-            roll_col = next((c for c in columns if c['name'] == 'roll_number'), None)
-            if roll_col and not roll_col.get('nullable', True):
-                logger.info("sqlite: roll_number is NOT NULL. Performing SQLite schema migration to allow NULL values...")
-                with engine.begin() as conn:
-                    conn.execute(text("PRAGMA foreign_keys=OFF;"))
-                    conn.execute(text("ALTER TABLE students RENAME TO students_old;"))
-                    
-                    # Create new table using metadata
-                    Base.metadata.tables['students'].create(bind=conn)
-                    
-                    # Copy old records
-                    columns_names = [c['name'] for c in columns]
-                    columns_str = ", ".join(columns_names)
-                    conn.execute(text(f"INSERT INTO students ({columns_str}) SELECT {columns_str} FROM students_old;"))
-                    
-                    conn.execute(text("DROP TABLE students_old;"))
-                    conn.execute(text("PRAGMA foreign_keys=ON;"))
-                logger.info("sqlite: Successfully migrated students table to allow NULL roll_number.")
-        except Exception as e:
-            logger.warning(f"Failed to migrate SQLite schema for roll_number: {e}")
-
-    # Run migration: add attended columns to event_registrations
-    try:
-        from sqlalchemy import inspect
-        inspector = inspect(engine)
-        columns = [c['name'] for c in inspector.get_columns('event_registrations')]
-        if 'attended' not in columns:
-            logger.info("Adding 'attended' columns to event_registrations table...")
-            with engine.begin() as conn:
-                if engine.name == 'sqlite':
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended BOOLEAN NOT NULL DEFAULT 0;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended_at DATETIME;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attendance_marked_by VARCHAR(100);"))
-                else:  # postgresql
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended BOOLEAN NOT NULL DEFAULT FALSE;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attended_at TIMESTAMP;"))
-                    conn.execute(text("ALTER TABLE event_registrations ADD COLUMN attendance_marked_by VARCHAR(100);"))
-            logger.info("Successfully added 'attended' columns to event_registrations.")
-    except Exception as e:
-        logger.warning(f"Failed to check or apply event_registrations migration: {e}")
-
-    # Run migration: add room_number column to sih_teams
-    try:
-        from sqlalchemy import inspect
-        inspector = inspect(engine)
-        sih_cols = [c['name'] for c in inspector.get_columns('sih_teams')]
-        if 'room_number' not in sih_cols:
-            logger.info("Adding 'room_number' column to sih_teams table...")
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE sih_teams ADD COLUMN room_number VARCHAR(20);"))
-            logger.info("Successfully added 'room_number' column to sih_teams.")
-    except Exception as e:
-        logger.warning(f"Failed to add room_number to sih_teams (may already exist): {e}")
-
-    # Run migration: create sih_judging_scores and sih_feedback tables
-    try:
-        with engine.begin() as conn:
-            Base.metadata.tables['sih_judging_scores'].create(bind=conn, checkfirst=True)
-        logger.info("sih_judging_scores table ensured.")
-    except Exception as e:
-        logger.warning(f"Failed to create sih_judging_scores table: {e}")
-
-    try:
-        with engine.begin() as conn:
-            Base.metadata.tables['sih_feedback'].create(bind=conn, checkfirst=True)
-        logger.info("sih_feedback table ensured.")
-    except Exception as e:
-        logger.warning(f"Failed to create sih_feedback table: {e}")
-
+    """Only a blank database is initialized. Existing installations are read-only here."""
     from backend.database import SessionLocal
-    db = SessionLocal()
-    try:
-        # 1. Seed Admins
-        scan_admin_usernames = ["satya_shivani", "rithvik", "pranavi", "akhila", "lalith_aditya", "gayatri", "karthik"]
-        super_admin_usernames = ["mithra", "rudrabhishek", "hari_kiran", "krishna", "maneesh", "sindhuja", "ganesh"]
-
-        for u in scan_admin_usernames:
-            email = f"{u}@chakravyuha.edu"
-            existing = db.query(Student).filter(Student.college_email == email).first()
-            if not existing:
-                import uuid
-                secret_suffix = uuid.uuid4().hex[:8].upper()
-                admin = Student(
-                    full_name=u.replace("_", " ").title(),
-                    college_email=email,
-                    roll_number=u,
-                    phone_number="9999999900",
-                    branch="CSE",
-                    year=4,
-                    password_hash=get_password_hash("scan@admin321"),
-                    qr_key=f"CHAKRA-{u}-{secret_suffix}",
-                    is_admin=True,
-                    admin_role="attendance"
-                )
-                db.add(admin)
-        db.commit()
-        logger.info("Scan Admins seeded successfully.")
-
-        for u in super_admin_usernames:
-            email = f"{u}@chakravyuha.edu"
-            existing = db.query(Student).filter(Student.college_email == email).first()
-            if not existing:
-                import uuid
-                secret_suffix = uuid.uuid4().hex[:8].upper()
-                admin = Student(
-                    full_name=u.replace("_", " ").title(),
-                    college_email=email,
-                    roll_number=u,
-                    phone_number="9999999900",
-                    branch="CSE",
-                    year=4,
-                    password_hash=get_password_hash("super@admin321"),
-                    qr_key=f"CHAKRA-{u}-{secret_suffix}",
-                    is_admin=True,
-                    admin_role="super"
-                )
-                db.add(admin)
-        db.commit()
-        logger.info("Super Admins seeded successfully.")
-            
-        # 2. Seed Problems (Sync dynamically using leetcode_link to preserve student submissions)
-        logger.info("Syncing DSA sheet problems...")
-        existing_problems = db.query(Problem).all()
-        existing_by_link = {p.leetcode_link: p for p in existing_problems}
-        seed_links = set()
-        
-        for p_data in SEED_PROBLEMS:
-            link = p_data["leetcode_link"]
-            seed_links.add(link)
-            if link in existing_by_link:
-                # Update problem in place to preserve id and avoid cascade-deleting submissions
-                db_prob = existing_by_link[link]
-                db_prob.title = p_data["title"]
-                db_prob.difficulty = p_data["difficulty"]
-                db_prob.topic = p_data["topic"]
-                db_prob.is_active = True
-            else:
-                # Insert new problem
-                db_prob = Problem(**p_data)
-                db.add(db_prob)
-                
-        # De-activate any problems that are not in the seed list (don't delete, to save history)
-        for link, db_prob in existing_by_link.items():
-            if link not in seed_links:
-                db_prob.is_active = False
-                
-        db.commit()
-        logger.info("DSA sheet problems synced successfully.")
-            
-        # 3. Clean up default CodeChef contest (Admin will add manually via super-admin page)
-        logger.info("Syncing CodeChef contests...")
-        db.query(CodeChefContest).filter(CodeChefContest.contest_link == "https://www.codechef.com/START999").delete()
-        db.commit()
-
-        # 4. Seed default events
-        logger.info("Syncing default events...")
-        
-        # Deduplicate any duplicate YUKTI and SIH events
-        yukti_dups = db.query(Event).filter(Event.name.like("%YUKTI%")).all()
-        if len(yukti_dups) > 1:
-            logger.info(f"Deduplicating YUKTI: keeping ID {yukti_dups[0].id}, deleting others...")
-            for dup in yukti_dups[1:]:
-                db.query(EventRegistration).filter(EventRegistration.event_id == dup.id).delete()
-                db.delete(dup)
-            db.commit()
-
-        sih_dups = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).all()
-        if len(sih_dups) > 1:
-            logger.info(f"Deduplicating SIH: keeping ID {sih_dups[0].id}, deleting others...")
-            for dup in sih_dups[1:]:
-                db.query(EventRegistration).filter(EventRegistration.event_id == dup.id).delete()
-                db.delete(dup)
-            db.commit()
-
-        yukti_event = db.query(Event).filter(Event.name.like("%YUKTI%")).first()
-        if not yukti_event:
+    with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            # Serialize concurrent first starts until both schema and seeds are committed.
+            conn.execute(text("SELECT pg_advisory_xact_lock(425829111)"))
+        if check_existing_schema(conn):
+            return
+        Base.metadata.create_all(bind=conn, checkfirst=False)
+        with SessionLocal(bind=conn) as db:
+            db.add_all(Problem(**row) for row in SEED_PROBLEMS)
             yukti_event = Event(
                 name="YUKTI - DSA & Prompt Engineering Challenge",
                 description="The ultimate battlefield to master Data Structures & Algorithms with generative AI prompting assistance.",
                 status="active"
             )
             db.add(yukti_event)
-            db.commit()
-            db.refresh(yukti_event)
-        else:
-            yukti_event.status = "active"
-            db.commit()
 
-        sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
-        if not sih_event:
             sih_event = Event(
                 name="Smart India Hackathon 2026 Internal Hackathon",
                 description="Chakravyuha Club's internal hackathon to select and nominate teams for SIH 2026.",
                 status="active"
             )
             db.add(sih_event)
-            db.commit()
-            db.refresh(sih_event)
-        else:
-            sih_event.status = "active"
-            db.commit()
 
-        orientation_event = db.query(Event).filter(Event.name.like("%SIH 2026 Orientation%")).first()
-        if not orientation_event:
             orientation_event = Event(
                 name="SIH 2026 Orientation for 1st Years",
                 description="Exclusive orientation session for 1st year students — learn about Smart India Hackathon 2026, team building, problem statement selection, and Chakravyuha's mentorship programme. Only open to 1st year students.|year_restricted:1",
                 status="upcoming"
             )
             db.add(orientation_event)
-            db.commit()
-            db.refresh(orientation_event)
 
-        # 5. Auto-register all existing students to YUKTI event
-        logger.info("Ensuring all existing students are registered for YUKTI event...")
-        all_students = db.query(Student).filter(Student.is_admin == False).all()
-        registered_student_ids = set(
-            r.student_id for r in db.query(EventRegistration).filter(EventRegistration.event_id == yukti_event.id).all()
-        )
-        
-        new_registrations = []
-        for student in all_students:
-            if student.id not in registered_student_ids:
-                new_registrations.append(
-                    EventRegistration(
-                        student_id=student.id,
-                        event_id=yukti_event.id
-                    )
-                )
-        if new_registrations:
-            db.bulk_save_objects(new_registrations)
+            from backend.seed_ps import seed
+            seed(db)
             db.commit()
-            logger.info(f"Registered {len(new_registrations)} existing students for YUKTI event.")
 
-        # Seed SIH Problem Statements on startup automatically
-        try:
-            logger.info("Automatically seeding SIH 2026 Problem Statements on startup...")
-            from backend.seed_ps import seed as seed_sih_problem_statements
-            seed_sih_problem_statements()
-        except Exception as ps_err:
-            logger.error(f"Error automatically seeding SIH problem statements: {ps_err}")
-            
-    except Exception as e:
-        logger.error(f"Error seeding database: {e}")
-    finally:
-        db.close()
 
 @app.get("/api/health")
 def health_check():

@@ -1,3 +1,5 @@
+from backend.progress import active_solve, current_streak, rankings
+from backend.routes.auth import generate_qr_base64
 import datetime
 import os
 import io
@@ -18,7 +20,17 @@ from backend.auth import get_current_attendance_admin, get_current_super_admin, 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 logger = logging.getLogger(__name__)
 
-DEBUG_EMAILS_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_emails.log")
+
+
+def save_export(workbook, stream):
+    """Treat user-supplied spreadsheet values as text, including leading '='."""
+    for sheet in workbook:
+        for row in sheet:
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
+    workbook.save(stream)
+
 
 @router.post("/scan")
 def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_current_attendance_admin), db: Session = Depends(get_db)):
@@ -27,10 +39,10 @@ def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_curren
     session = payload.get("session", "forenoon")
     event_id = payload.get("event_id")
     
-    if not qr_key:
+    if not isinstance(qr_key, str) or not qr_key:
         raise HTTPException(status_code=400, detail="qr_key is required")
         
-    student = db.query(Student).filter(Student.qr_key == qr_key).first()
+    student = db.query(Student).filter(Student.qr_key == qr_key, Student.is_admin.is_(False)).with_for_update().first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found with this QR code")
         
@@ -41,7 +53,12 @@ def scan_qr(payload: Dict[str, Any], current_admin: Student = Depends(get_curren
         except ValueError:
             pass
 
+    if event_id is None and session not in ("forenoon", "afternoon"):
+        raise HTTPException(400, "Invalid attendance session.")
     if event_id is not None:
+        if not str(event_id).isascii() or not str(event_id).isdigit() or len(str(event_id)) > 9:
+            raise HTTPException(400, "Invalid event identifier.")
+        event_id = int(event_id)
         event = db.query(Event).filter(Event.id == event_id).first()
         if not event:
             raise HTTPException(status_code=404, detail="Event not found.")
@@ -158,6 +175,8 @@ def get_today_attendance(session: str = "forenoon", event_id: Optional[str] = No
         result.sort(key=lambda x: x["timestamp"], reverse=True)
         return result
 
+    if session not in ("forenoon", "afternoon"):
+        raise HTTPException(400, "Invalid attendance session.")
     today = datetime.date.today()
     records = db.query(
         Attendance.timestamp,
@@ -218,6 +237,8 @@ def export_attendance(
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid end_date format, use YYYY-MM-DD")
             
+    if start_date and end_date and s_date > e_date:
+        raise HTTPException(400, "Start date must precede end date.")
     records = query.order_by(Attendance.date.desc(), Attendance.timestamp.desc()).all()
     
     # Generate Excel using openpyxl
@@ -293,7 +314,7 @@ def export_attendance(
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     filename = f"attendance_report_{start_date or 'all'}_to_{end_date or 'all'}.xlsx"
@@ -326,19 +347,21 @@ def get_students_directory(
     if year:
         query = query.filter(Student.year == year)
         
-    students = query.order_by(Student.roll_number).all()
+    students = query.order_by(Student.roll_number, Student.id).all()
+    solved_by_id = dict(db.query(Submission.student_id, func.count(Submission.id))
+                        .filter(active_solve()).group_by(Submission.student_id).all())
+    streaks = dict(db.query(Student.id, current_streak()).all())
     
+    attendance_by_id = dict(db.query(Attendance.student_id, func.count(Attendance.id))
+                            .group_by(Attendance.student_id).all())
     result = []
     # Fetch problem count for percentage calculations
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
     
     for s in students:
-        solved_count = db.query(func.count(Submission.id)).filter(
-            Submission.student_id == s.id,
-            Submission.solved == True
-        ).scalar() or 0
+        solved_count = solved_by_id.get(s.id, 0)
         
-        attendance_count = db.query(func.count(Attendance.id)).filter(Attendance.student_id == s.id).scalar() or 0
+        attendance_count = attendance_by_id.get(s.id, 0)
         
         result.append({
             "id": s.id,
@@ -348,7 +371,7 @@ def get_students_directory(
             "phone": s.phone_number,
             "branch": s.branch,
             "year": s.year,
-            "streak": s.streak_count,
+            "streak": streaks[s.id],
             "solved": solved_count,
             "total_problems": total_problems,
             "percentage": round(solved_count / total_problems * 100, 1) if total_problems > 0 else 0,
@@ -379,7 +402,10 @@ def export_students_directory(
     if year:
         query = query.filter(Student.year == year)
         
-    students = query.order_by(Student.roll_number).all()
+    students = query.order_by(Student.roll_number, Student.id).all()
+    solved_by_id = dict(db.query(Submission.student_id, func.count(Submission.id))
+                        .filter(active_solve()).group_by(Submission.student_id).all())
+    streaks = dict(db.query(Student.id, current_streak()).all())
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
     
     wb = openpyxl.Workbook()
@@ -414,22 +440,13 @@ def export_students_directory(
         cell.alignment = Alignment(horizontal="center")
         cell.border = thin_border
         
+    sessions = {(sid, period): count for sid, period, count in db.query(
+        Attendance.student_id, Attendance.session, func.count(Attendance.id)
+    ).group_by(Attendance.student_id, Attendance.session)}
     for s in students:
-        solved_count = db.query(func.count(Submission.id)).filter(
-            Submission.student_id == s.id,
-            Submission.solved == True
-        ).scalar() or 0
-        
-        forenoon_count = db.query(func.count(Attendance.id)).filter(
-            Attendance.student_id == s.id,
-            Attendance.session == "forenoon"
-        ).scalar() or 0
-        
-        afternoon_count = db.query(func.count(Attendance.id)).filter(
-            Attendance.student_id == s.id,
-            Attendance.session == "afternoon"
-        ).scalar() or 0
-        
+        solved_count = solved_by_id.get(s.id, 0)
+        forenoon_count = sessions.get((s.id, "forenoon"), 0)
+        afternoon_count = sessions.get((s.id, "afternoon"), 0)
         pct = round(solved_count / total_problems * 100, 1) if total_problems > 0 else 0
         
         row_data = [
@@ -439,7 +456,7 @@ def export_students_directory(
             s.phone_number,
             s.branch,
             s.year,
-            s.streak_count,
+            streaks[s.id],
             forenoon_count,
             afternoon_count,
             solved_count,
@@ -469,7 +486,7 @@ def export_students_directory(
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     return StreamingResponse(
@@ -481,7 +498,7 @@ def export_students_directory(
 @router.get("/students/{student_id}/detail")
 def get_student_detail(student_id: str, current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
     """Fetches full progress details, submissions, and logs for a specific student."""
-    student = db.query(Student).filter(Student.id == student_id).first()
+    student = db.query(Student).filter(Student.id == student_id, Student.is_admin.is_(False)).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
         
@@ -493,7 +510,7 @@ def get_student_detail(student_id: str, current_admin: Student = Depends(get_cur
         Problem.topic,
         Problem.difficulty
     ).join(Problem, Submission.problem_id == Problem.id)\
-     .filter(Submission.student_id == student_id).order_by(Submission.completed_at.desc()).all()
+     .filter(Submission.student_id == student_id, active_solve()).order_by(Submission.completed_at.desc()).all()
      
     # Attendance
     attendance = db.query(Attendance).filter(Attendance.student_id == student_id).order_by(Attendance.date.desc()).all()
@@ -516,7 +533,7 @@ def get_student_detail(student_id: str, current_admin: Student = Depends(get_cur
             "phone": student.phone_number,
             "branch": student.branch,
             "year": student.year,
-            "streak": student.streak_count,
+            "streak": db.query(current_streak()).filter(Student.id == student.id).scalar(),
             "qr_key": student.qr_key
         },
         "submissions": [
@@ -531,7 +548,7 @@ def get_student_detail(student_id: str, current_admin: Student = Depends(get_cur
         "attendance": [
             {
                 "date": f"{d_str} ({', '.join(['FN' if s == 'forenoon' else 'AN' for s in sorted(list(set(d_data['sessions'])))])})",
-                "timestamp": d_data["timestamp"],
+                "timestamp": d_data["timestamp"].isoformat() + "Z",
                 "marked_by": ", ".join(list(set(d_data["marked_by_list"])))
             } for d_str, d_data in (lambda atts: (
                 lambda grouped: (
@@ -590,7 +607,7 @@ def delete_problem(problem_id: int, current_admin: Student = Depends(get_current
     if not db_prob:
         raise HTTPException(status_code=404, detail="Problem not found")
     
-    # Hard or soft delete? Let's delete
+    # Explicit administrative removal
     db.delete(db_prob)
     db.commit()
     return {"detail": "Problem deleted successfully"}
@@ -623,16 +640,22 @@ def create_codechef_contest(
 
 @router.post("/bulk-email")
 def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(get_current_super_admin), db: Session = Depends(get_db)):
-    """Simulates broadcasting emails to filtered or specific students via Office 365 / Power Automate integration."""
+    """Requests delivery of emails to filtered or specific students via Office 365 / Power Automate integration."""
     subject = payload.get("subject")
     body = payload.get("body")
     filter_type = payload.get("filter_type", "all") # all, missed_codechef, inactive, or custom
     student_ids = payload.get("student_ids") # list of UUID strings
     
-    if not subject or not body:
+    if not all(isinstance(v, str) and v.strip() for v in (subject, body)):
         raise HTTPException(status_code=400, detail="subject and body are required")
         
+    if filter_type not in ("all", "missed_codechef", "inactive", "custom"):
+        raise HTTPException(400, "Invalid recipient group")
+    if filter_type == "custom" and not student_ids:
+        raise HTTPException(400, "Select at least one recipient")
     if student_ids is not None:
+        if not isinstance(student_ids, list) or not all(isinstance(i, str) for i in student_ids):
+            raise HTTPException(422, "Invalid recipient list")
         recipients = db.query(Student).filter(Student.is_admin == False, Student.id.in_(student_ids)).all()
     else:
         # Get filtered students
@@ -641,47 +664,38 @@ def send_bulk_email(payload: Dict[str, Any], current_admin: Student = Depends(ge
         if filter_type == "missed_codechef":
             # Find latest CodeChef contest
             latest_contest = db.query(CodeChefContest).order_by(CodeChefContest.week_number.desc()).first()
+            if not latest_contest or latest_contest.deadline >= datetime.datetime.utcnow():
+                raise HTTPException(400, "No closed current contest")
             if latest_contest:
                 # Subquery of students who attended
                 attended_sub = db.query(CodeChefParticipation.student_id).filter(
                     CodeChefParticipation.contest_id == latest_contest.id,
                     CodeChefParticipation.status == "attended"
                 )
-                query = query.filter(~Student.id.in_(attended_sub))
+                query = query.filter(Student.created_at <= latest_contest.deadline, ~Student.id.in_(attended_sub))
                 
         elif filter_type == "inactive":
             # Students with 0 solved problems
-            active_sub = db.query(Submission.student_id).filter(Submission.solved == True).distinct()
+            active_sub = db.query(Submission.student_id).filter(active_solve()).distinct()
             query = query.filter(~Student.id.in_(active_sub))
             
         recipients = query.all()
     
-    # Format and save debug email log
-    log_content = (
-        f"========================================\n"
-        f"BULK EMAIL BROADCAST: {subject}\n"
-        f"Timestamp: {datetime.datetime.utcnow()}\n"
-        f"Sender: {current_admin.college_email} (Admin)\n"
-        f"Filter Group: {filter_type}\n"
-        f"Recipient Count: {len(recipients)}\n"
-        f"Recipients: {', '.join([s.college_email for s in recipients])}\n"
-        f"----------------------------------------\n"
-        f"Body:\n{body}\n"
-        f"========================================\n\n"
-    )
-    
+    import requests
+    url = os.getenv("POWER_AUTOMATE_WEBHOOK_URL", "")
+    if not url.startswith("https://"):
+        raise HTTPException(503, "Broadcast email is unavailable.")
+    if not recipients:
+        raise HTTPException(400, "No matching recipients.")
     try:
-        with open(DEBUG_EMAILS_PATH, "a", encoding="utf-8") as f:
-            f.write(log_content)
-    except Exception as e:
-        logger.error(f"Failed to log bulk email: {e}")
-        
-    logger.info(f"Broadcasted bulk email to {len(recipients)} users (filter: {filter_type})")
-    
-    # Power Automate Webhook Stub
-    # If POWER_AUTOMATE_WEBHOOK_URL env is set:
-    # requests.post(WEBHOOK_URL, json={"subject": subject, "body": body, "emails": [s.college_email for s in recipients]})
-    
+        response = requests.post(url, json={"subject": subject, "body": body,
+                                 "emails": [s.college_email for s in recipients]},
+                                 timeout=10, allow_redirects=False)
+        if not 200 <= response.status_code < 300:
+            raise HTTPException(502, "Broadcast rejected by email service.")
+    except requests.RequestException:
+        raise HTTPException(502, "Cannot confirm broadcast. Check delivery before retrying.")
+
     return {
         "success": True,
         "recipient_count": len(recipients),
@@ -698,37 +712,19 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     total_problems = db.query(func.count(Problem.id)).filter(Problem.is_active == True).scalar() or 0
     
     # 2. Leaderboard (Top 10 solvers)
-    leaderboard_query = db.query(
-        Student.full_name,
-        Student.roll_number,
-        Student.branch,
-        Student.year,
-        Student.streak_count,
-        func.count(Submission.id).label("solved_count")
-    ).join(Submission, Student.id == Submission.student_id)\
-     .filter(Student.is_admin == False, Submission.solved == True)\
-     .group_by(Student.id)\
-     .order_by(func.count(Submission.id).desc(), Student.streak_count.desc())\
-     .limit(10).all()
-     
     leaderboard = [
-        {
-            "name": r[0],
-            "roll_number": r[1],
-            "branch": r[2],
-            "year": r[3],
-            "streak": r[4],
-            "solved": r[5]
-        } for r in leaderboard_query
+        {"name": r[1], "roll_number": r[2], "branch": r[3], "year": r[4],
+         "streak": r[5], "solved": r[6]}
+        for r in rankings(db).filter(Submission.id.isnot(None)).limit(10)
     ]
-    
+
     # 3. Topic-wise solve rates across the club
     # Number of students solved each topic
     topic_rates = db.query(
         Problem.topic,
         func.count(Submission.id).label("total_solved")
     ).join(Submission, Problem.id == Submission.problem_id)\
-     .filter(Submission.solved == True)\
+     .join(Student, Student.id == Submission.student_id).filter(active_solve(), Student.is_admin.is_(False))\
      .group_by(Problem.topic).all()
      
     # Active problems count per topic
@@ -741,8 +737,9 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     prob_counts = {t[0]: t[1] for t in topic_problems_count}
     
     topic_solve_stats = []
-    for topic, solved in topic_rates:
-        prob_count = prob_counts.get(topic, 0)
+    by_topic = dict(topic_rates)
+    for topic, prob_count in prob_counts.items():
+        solved = by_topic.get(topic, 0)
         max_possible_solved = total_students * prob_count if total_students > 0 else 0
         solve_rate = (solved / max_possible_solved * 100) if max_possible_solved > 0 else 0
         topic_solve_stats.append({
@@ -761,17 +758,19 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     compliance = {"week": None, "attended": 0, "missed": 0, "rate": 0}
     
     if latest_contest:
-        attended = db.query(func.count(CodeChefParticipation.id)).filter(
+        eligible = db.query(Student).filter(Student.is_admin.is_(False), Student.created_at <= latest_contest.deadline).count()
+        attended = db.query(func.count(CodeChefParticipation.id)).join(Student).filter(Student.is_admin.is_(False),
+            Student.created_at <= latest_contest.deadline,
             CodeChefParticipation.contest_id == latest_contest.id,
             CodeChefParticipation.status == "attended"
         ).scalar() or 0
         
-        missed = total_students - attended
+        missed = eligible - attended if latest_contest.deadline < datetime.datetime.utcnow() else 0
         compliance = {
             "week": latest_contest.week_number,
             "attended": attended,
             "missed": max(0, missed),
-            "rate": round(attended / total_students * 100, 1) if total_students > 0 else 0
+            "rate": round(attended / eligible * 100, 1) if eligible > 0 else 0
         }
         
     # 5. Weekly attendance trend (Last 7 days)
@@ -779,11 +778,15 @@ def get_reports_dashboard(current_admin: Student = Depends(get_current_super_adm
     attendance_trend = []
     for i in range(6, -1, -1):
         day = today - datetime.timedelta(days=i)
-        att_count = db.query(func.count(Attendance.id)).filter(Attendance.date == day).scalar() or 0
+        enrolled = db.query(Student).filter(
+            Student.is_admin.is_(False), Student.created_at < datetime.datetime.combine(
+                day + datetime.timedelta(days=1), datetime.time.min)
+        ).count()
+        att_count = db.query(func.count(Attendance.student_id.distinct())).join(Student).filter(Student.is_admin.is_(False), Attendance.date == day).scalar() or 0
         attendance_trend.append({
             "date": day.strftime("%b %d"),
             "present": att_count,
-            "absent": max(0, total_students - att_count)
+            "absent": max(0, enrolled - att_count)
         })
         
     return {
@@ -811,6 +814,10 @@ def create_scan_admin(admin_data: ScanAdminCreate, current_admin: Student = Depe
     ).first()
 
     if existing:
+        if (existing.college_email.lower() != admin_data.college_email.lower()
+                or (existing.roll_number or "").lower() != admin_data.roll_number.lower()
+                or existing.id == current_admin.id):
+            raise HTTPException(409, "Account identifiers conflict or refer to your own account.")
         # Promote or update existing user
         existing.is_admin = True
         existing.admin_role = "attendance"
@@ -870,6 +877,10 @@ def create_super_admin(admin_data: ScanAdminCreate, current_admin: Student = Dep
     ).first()
 
     if existing:
+        if (existing.college_email.lower() != admin_data.college_email.lower()
+                or (existing.roll_number or "").lower() != admin_data.roll_number.lower()
+                or existing.id == current_admin.id):
+            raise HTTPException(409, "Account identifiers conflict or refer to your own account.")
         # Promote or update existing user
         existing.is_admin = True
         existing.admin_role = "super"
@@ -925,6 +936,8 @@ def delete_student(student_id: str, current_admin: Student = Depends(get_current
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
+    if db.query(SIHTeamMember).filter(func.lower(SIHTeamMember.college_email) == student.college_email.lower()).first():
+        raise HTTPException(409, "Remove the SIH team membership before deleting this account.")
     db.delete(student)
     db.commit()
     return {"detail": "Student and all their associated records deleted successfully."}
@@ -1055,7 +1068,7 @@ def export_feedback(current_admin: Student = Depends(get_current_super_admin), d
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     return StreamingResponse(
@@ -1121,10 +1134,11 @@ def get_event_registrations(event_id: str, current_admin: Student = Depends(get_
         
     regs = db.query(EventRegistration).filter(EventRegistration.event_id == parsed_id).all()
     
+    streaks = dict(db.query(Student.id, current_streak()).all())
     # Pre-fetch solved counts and attendance counts to avoid N+1 database queries
     solved_counts = dict(
         db.query(Submission.student_id, func.count(Submission.id))
-        .filter(Submission.solved == True)
+        .filter(active_solve())
         .group_by(Submission.student_id).all()
     )
     
@@ -1144,7 +1158,7 @@ def get_event_registrations(event_id: str, current_admin: Student = Depends(get_
             "phone_number": r.student.phone_number,
             "branch": r.student.branch,
             "year": r.student.year,
-            "streak_count": r.student.streak_count,
+            "streak_count": streaks[student_id],
             "problems_solved": solved_counts.get(student_id, 0),
             "attendance_count": attendance_counts.get(student_id, 0),
             "registered_at": r.registered_at.isoformat() + "Z",
@@ -1237,7 +1251,7 @@ def export_event_registrations(event_id: str, current_admin: Student = Depends(g
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
         
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     filename = f"Registrations_{event.name.replace(' ', '_')}.xlsx"
@@ -1299,8 +1313,8 @@ def create_sih_team_admin(
     # 5. Check all members are registered on the website
     all_college_emails = [m.college_email.lower().strip() for m in all_members]
     registered_students = db.query(Student).filter(
-        func.lower(Student.college_email).in_(all_college_emails)
-    ).all()
+        Student.is_admin.is_(False), func.lower(Student.college_email).in_(all_college_emails)
+    ).order_by(Student.id).with_for_update().all()
     registered_emails = {s.college_email.lower().strip() for s in registered_students}
 
     for m in all_members:
@@ -1341,8 +1355,7 @@ def create_sih_team_admin(
         room_number=team_data.room_number.strip() if team_data.room_number and team_data.room_number.strip() else None
     )
     db.add(team)
-    db.commit()
-    db.refresh(team)
+    db.flush()
 
     # 9. Save leader member
     leader_member = SIHTeamMember(
@@ -1375,7 +1388,7 @@ def create_sih_team_admin(
         )
         db.add(teammate)
 
-    db.commit()
+    db.flush()
 
     # 11. Auto-register all 6 members to the SIH event
     sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
@@ -1391,11 +1404,11 @@ def create_sih_team_admin(
                     event_id=sih_event.id
                 )
                 db.add(reg)
-        db.commit()
+    db.commit()
 
     # 12. Send confirmation email to every team member (same as student registration)
     webhook_url = os.environ.get("POWER_AUTOMATE_SIGNUP_WEBHOOK_URL") or os.environ.get("POWER_AUTOMATE_EVENT_WEBHOOK_URL")
-    if webhook_url:
+    if webhook_url and webhook_url.startswith("https://"):
         import requests
 
         roster_rows = ""
@@ -1410,7 +1423,7 @@ def create_sih_team_admin(
             """
 
         for s in registered_students:
-            qr_image_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data={s.qr_key}"
+            qr_image_url = generate_qr_base64(s.qr_key)
             roll = s.roll_number or "N/A"
 
             html_body = f"""
@@ -1475,7 +1488,7 @@ def create_sih_team_admin(
                 "html_body": html_body
             }
             try:
-                requests.post(webhook_url, json=payload, timeout=10)
+                requests.post(webhook_url, json=payload, timeout=10, allow_redirects=False)
             except Exception:
                 pass
 
@@ -1561,8 +1574,8 @@ def update_sih_team_admin(
 
     all_college_emails = [m.college_email.lower().strip() for m in all_members]
     registered_students = db.query(Student).filter(
-        func.lower(Student.college_email).in_(all_college_emails)
-    ).all()
+        Student.is_admin.is_(False), func.lower(Student.college_email).in_(all_college_emails)
+    ).order_by(Student.id).with_for_update().all()
     registered_emails = {s.college_email.lower().strip() for s in registered_students}
 
     for m in all_members:
@@ -1592,6 +1605,10 @@ def update_sih_team_admin(
         )
 
     team.team_name = team_data.team_name.strip()
+    team.leader_student_id = next(
+        student.id for student in registered_students
+        if student.college_email.lower() == team_data.leader.college_email.strip().lower()
+    )
     team.room_number = team_data.room_number.strip() if team_data.room_number and team_data.room_number.strip() else None
 
     # Re-fetch previous members to update event registration
@@ -1627,7 +1644,7 @@ def update_sih_team_admin(
         )
         db.add(teammate)
 
-    db.commit()
+    db.flush()
 
     sih_event = db.query(Event).filter(Event.name.like("%Smart India Hackathon%")).first()
     if sih_event:
@@ -1657,7 +1674,7 @@ def update_sih_team_admin(
                     event_id=sih_event.id
                 )
                 db.add(reg)
-        db.commit()
+    db.commit()
 
     return {"detail": "Team details updated successfully!"}
 
@@ -1860,7 +1877,7 @@ def export_sih_registrations(
         ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
 
     return StreamingResponse(
@@ -1909,8 +1926,8 @@ def get_sih_ps_analytics(
 def get_sih_teams_with_ps(
     ps_filter: str = "all",   # "all" | "confirmed" | "not_confirmed"
     search: str = "",
-    page: int = 1,
-    limit: int = 20,
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=200),
     current_admin: Student = Depends(get_current_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -1921,6 +1938,8 @@ def get_sih_teams_with_ps(
 
     confirmed_team_ids_set = {row[0] for row in db.query(SIHPSSelection.team_id).all()}
 
+    if ps_filter not in ("all", "confirmed", "not_confirmed"):
+        raise HTTPException(422, "Invalid selection filter.")
     if ps_filter == "confirmed":
         query = query.filter(SIHTeam.id.in_(confirmed_team_ids_set))
     elif ps_filter == "not_confirmed":
@@ -2017,8 +2036,8 @@ def delete_team_ps(
 @router.get("/sih/ps-list")
 def admin_get_ps_list(
     search: str = "",
-    page: int = 1,
-    limit: int = 50,
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=200),
     current_admin: Student = Depends(get_current_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -2146,7 +2165,7 @@ def upsert_sih_marks(
 ):
     """Create or update judging scores for a team. Payload: team_id + 10 score fields (0-10 each)."""
     team_id = payload.get("team_id")
-    if not team_id:
+    if type(team_id) is not int or team_id < 1:
         raise HTTPException(status_code=400, detail="team_id is required.")
     team = db.query(SIHTeam).filter(SIHTeam.id == team_id).first()
     if not team:
@@ -2159,8 +2178,8 @@ def upsert_sih_marks(
         "j2_scalability_impact", "j2_presentation_qa",
     ]
     for f in fields:
-        val = payload.get(f, 0)
-        if not isinstance(val, int) or val < 0 or val > 10:
+        val = payload.get(f)
+        if type(val) is not int or val < 0 or val > 10:
             raise HTTPException(status_code=400, detail=f"'{f}' must be an integer 0–10.")
 
     score = db.query(SIHJudgingScore).filter(SIHJudgingScore.team_id == team_id).first()
@@ -2199,6 +2218,9 @@ def delete_sih_marks(
     db: Session = Depends(get_db)
 ):
     """Delete judging scores for a team."""
+    score = db.query(SIHJudgingScore).filter_by(team_id=team_id).with_for_update().first()
+    if not score:
+        raise HTTPException(404, "No marks found for this team.")
     db.delete(score)
     db.commit()
     return {"detail": "Marks deleted successfully."}
@@ -2392,7 +2414,7 @@ def export_sih_judging(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     
     filename = f"SIH_Judging_Sheet_{room.upper() if room else 'All'}.xlsx"
@@ -2519,7 +2541,7 @@ def export_sih_rooms(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
 
     filename = f"SIH_Room_Allocations_{room.upper() if room else 'All'}.xlsx"
@@ -2683,7 +2705,7 @@ def export_sih_leaderboard(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     return StreamingResponse(
         stream,
@@ -2803,7 +2825,7 @@ def export_sih_shortlist(
             ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
 
     stream = io.BytesIO()
-    wb.save(stream)
+    save_export(wb, stream)
     stream.seek(0)
     return StreamingResponse(
         stream,
@@ -2866,6 +2888,8 @@ def send_sih_participation_email(
 
     query = db.query(SIHTeamMember)
     if payload:
+        if payload.member_ids == [] or (payload.emails is not None and not any(e.strip() for e in payload.emails)):
+            raise HTTPException(400, "Empty recipient selection.")
         if payload.member_ids and len(payload.member_ids) > 0:
             query = query.filter(SIHTeamMember.id.in_(payload.member_ids))
         elif payload.emails and len(payload.emails) > 0:
@@ -2949,27 +2973,19 @@ def send_sih_participation_email(
             "html_body": html_body
         }
 
+        if not webhook_url or not webhook_url.startswith("https://"):
+            raise HTTPException(503, "Participation email is unavailable.")
         try:
-            log_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "debug_emails.log")
-            with open(log_path, "a", encoding="utf-8") as lf:
-                lf.write(
-                    f"[SIH PARTICIPATION] To: {m.college_email} ({m.full_name}) | "
-                    f"{datetime.datetime.utcnow()}\n"
-                )
-        except Exception:
-            pass
-
-        if webhook_url:
-            try:
-                _req.post(webhook_url, json=payload_data, timeout=10)
+            response = _req.post(webhook_url, json=payload_data, timeout=10, allow_redirects=False)
+            if 200 <= response.status_code < 300:
                 sent_to.append(m.college_email)
-            except Exception as exc:
-                errors.append(f"{m.college_email}: {exc}")
-        else:
-            sent_to.append(f"[NO_WEBHOOK] {m.college_email}")
+            else:
+                errors.append(f"{m.college_email}: delivery rejected")
+        except _req.RequestException:
+            errors.append(f"{m.college_email}: delivery unconfirmed")
 
     return {
-        "success": True,
+        "success": not errors,
         "total_members": len(members),
         "sent_count": len([e for e in sent_to if not e.startswith("[NO_WEBHOOK]")]),
         "sent_to": sent_to,

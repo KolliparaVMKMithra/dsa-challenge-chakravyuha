@@ -45,11 +45,16 @@ RESET_TOKEN_SECRET | API | Recovery signing secret
 POWER_AUTOMATE_WEBHOOK_URL | API | General notification flow
 POWER_AUTOMATE_SIGNUP_WEBHOOK_URL | API | Registration flow
 POWER_AUTOMATE_EVENT_WEBHOOK_URL | API | Event notifications
+POWER_AUTOMATE_RESET_WEBHOOK_URL | API | Dedicated HTTPS recovery email delivery, otherwise recovery returns 503
 POWER_AUTOMATE_SIH_WEBHOOK_URL | API | SIH communications
 
 Keep webhook URLs and signing material in the server environment. Review existing fallback configuration before connecting any service. Avoid running operational scripts in `scratch` against shared data.
 
 ## Verification
+
+See the [reliability audit](docs/modernization/COMPLETE_APPLICATION_AUDIT.md) before rollout. Startup no longer provisions privileged accounts or overwrites existing problem and event records. Provision the first super administrator through a controlled operator process. Existing sessions must sign in again. PostgreSQL and Docker require JWT_SECRET_KEY.
+
+Install backend/requirements-test.txt and run python -m backend.audit_checks for disposable API tests. See [testing instructions](docs/modernization/TESTING_REPORT.md) for isolated browser and PostgreSQL modes.
 
 From the root run `python -m unittest backend.test_schemas` in the activated environment. From `frontend` run the following checks separately because the existing build configuration skips its internal type and lint stages.
 

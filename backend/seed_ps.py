@@ -9,16 +9,12 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import openpyxl
-from backend.database import SessionLocal, engine, Base
-from backend.models import SIHProblemStatement, SIHPSSelection
-
-# Auto-create tables (safe: uses CREATE TABLE IF NOT EXISTS via SQLAlchemy)
-Base.metadata.create_all(bind=engine)
+from backend.database import SessionLocal
+from backend.models import SIHProblemStatement
 
 EXCEL_PATH = os.path.join(os.path.dirname(__file__), 'ps sih 2026.xlsx')
 
-def seed():
-    db = SessionLocal()
+def seed(db):
     wb = openpyxl.load_workbook(EXCEL_PATH)
     ws = wb.active
 
@@ -26,6 +22,7 @@ def seed():
     skipped  = 0
     errors   = 0
 
+    existing_ids = {row[0] for row in db.query(SIHProblemStatement.ps_id)}
     for row in ws.iter_rows(min_row=2, values_only=True):
         try:
             sno, ps_id_raw, ps_number, title, organization, category, theme, submitted_ideas, deadline, description = row[:10]
@@ -40,11 +37,10 @@ def seed():
             description = str(description).strip() if description else None
 
             # Idempotent: skip if already exists
-            existing = db.query(SIHProblemStatement).filter(SIHProblemStatement.ps_id == ps_id).first()
-            if existing:
+            if ps_id in existing_ids:
                 skipped += 1
                 continue
-
+            existing_ids.add(ps_id)
             stmt = SIHProblemStatement(
                 ps_id=ps_id,
                 ps_number=ps_number,
@@ -56,13 +52,13 @@ def seed():
             )
             db.add(stmt)
             inserted += 1
-        except Exception as e:
-            print(f"  ERROR on row (ps_number={ps_number}): {e}")
-            errors += 1
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid SIH problem statement row") from exc
 
-    db.commit()
-    db.close()
+    wb.close()
     print(f"Seeding complete: {inserted} inserted, {skipped} skipped, {errors} errors.")
 
+
 if __name__ == "__main__":
-    seed()
+    with SessionLocal.begin() as session:
+        seed(session)

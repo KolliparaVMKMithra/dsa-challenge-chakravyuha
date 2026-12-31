@@ -58,11 +58,16 @@ export async function apiRequest(endpoint: string, options: RequestInit = {}) {
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    cache: 'no-store',
     ...options,
     headers,
   });
 
   if (!response.ok) {
+    if (response.status === 401 && token && token === getAuthToken() && endpoint !== '/api/auth/login') {
+      clearAuth();
+      window.location.replace('/');
+    }
     const errorData = await response.json().catch(() => ({}));
     let errMsg = '';
     if (errorData.detail) {
