@@ -1,3 +1,5 @@
+from html import escape
+from backend.limits import MinuteQuota
 from backend.progress import active_solve, current_streak, rankings
 from backend.routes.auth import generate_qr_base64
 import os
@@ -16,6 +18,8 @@ from backend.schemas import StudentBase, SubmissionCreate, SubmissionResponse, C
 from backend.auth import get_current_active_student, get_current_user
 
 router = APIRouter(prefix="/api/dsa", tags=["dsa"])
+
+submit_quota = MinuteQuota("SUBMIT_PER_MINUTE", 60)
 
 @router.get("/club-stats")
 def club_stats(db: Session = Depends(get_db)):
@@ -85,6 +89,7 @@ def submit_solution(
 ):
     """Submits a solution for a problem, updating the user's streak."""
     # Check if problem exists
+    submit_quota.check(current_user.id)
     problem = db.query(Problem).filter(Problem.id == sub_data.problem_id, Problem.is_active == True).first()
     if not problem:
         raise HTTPException(
@@ -187,6 +192,7 @@ def submit_codechef_participation(
     db: Session = Depends(get_db)
 ):
     """Submits proof of CodeChef participation to mark as attended."""
+    submit_quota.check(current_user.id)
     contest_id = proof_data.get("contest_id")
     submission_proof = proof_data.get("submission_proof")
     
@@ -301,12 +307,20 @@ def get_dashboard_stats(current_user: Student = Depends(get_current_user), db: S
     }
 
 @router.get("/leaderboard")
-def get_leaderboard(db: Session = Depends(get_db)):
-    """Fetches public leaderboard showing students only, ranked by solved count and streak."""
+def get_leaderboard(request: Request, db: Session = Depends(get_db)):
+    """Return anonymous standings to visitors and the member view after authentication."""
+    viewer = None
+    if "authorization" in request.headers:
+        from fastapi.security.utils import get_authorization_scheme_param
+        scheme, token = get_authorization_scheme_param(request.headers["authorization"])
+        viewer = get_current_user(request, token if scheme.lower() == "bearer" else None, db)
     leaderboard_query = rankings(db).all()
     CUTOFF_TIME = datetime.datetime(2026, 7, 10, 15, 0, 0)
     leaderboard = []
     for rank, r in enumerate(leaderboard_query, start=1):
+        privileged = viewer is not None and (
+            viewer.id == r[0] or (viewer.is_admin and viewer.admin_role == "super")
+        )
         last_sub_time = r[7]
         formatted_time = None
         if last_sub_time and last_sub_time >= CUTOFF_TIME:
@@ -314,14 +328,14 @@ def get_leaderboard(db: Session = Depends(get_db)):
             
         leaderboard.append({
             "rank": rank,
-            "id": r[0],
-            "full_name": r[1],
-            "roll_number": r[2],
-            "branch": r[3],
-            "year": r[4],
+            "id": r[0] if viewer else None,
+            "full_name": r[1] if viewer else None,
+            "roll_number": r[2] if privileged else None,
+            "branch": r[3] if viewer else None,
+            "year": r[4] if viewer else None,
             "streak": r[5],
             "solved_count": r[6],
-            "last_submission_time": formatted_time
+            "last_submission_time": formatted_time if privileged else None
         })
     return leaderboard
 
@@ -332,6 +346,7 @@ def get_public_student_detail(student_id: str, current_user: Student = Depends(g
     if not student:
         raise HTTPException(status_code=404, detail="Student not found")
         
+    privileged = current_user.id == student.id or (current_user.is_admin and current_user.admin_role == "super")
     submissions = db.query(
         Submission.completed_at,
         Problem.title,
@@ -346,7 +361,7 @@ def get_public_student_detail(student_id: str, current_user: Student = Depends(g
         "student": {
             "id": student.id,
             "name": student.full_name,
-            "roll_number": student.roll_number,
+            "roll_number": student.roll_number if privileged else None,
             "branch": student.branch,
             "year": student.year,
             "streak": db.query(current_streak()).filter(Student.id == student.id).scalar(),
@@ -356,7 +371,7 @@ def get_public_student_detail(student_id: str, current_user: Student = Depends(g
                 "title": s[1],
                 "topic": s[2],
                 "difficulty": s[3],
-                "date": f"{s[0].isoformat()}Z" if (s[0] and s[0] >= CUTOFF_TIME) else None
+                "date": f"{s[0].isoformat()}Z" if privileged and s[0] and s[0] >= CUTOFF_TIME else None
             } for s in submissions
         ]
     }
@@ -364,6 +379,7 @@ def get_public_student_detail(student_id: str, current_user: Student = Depends(g
 @router.post("/feedback")
 def submit_feedback(fb_data: FeedbackCreate, current_user: Student = Depends(get_current_user), db: Session = Depends(get_db)):
     """Allows logged-in students to submit their 15-question feedback."""
+    submit_quota.check(current_user.id)
     if current_user.is_admin:
         raise HTTPException(status_code=403, detail="Only students can submit feedback.")
         
@@ -467,7 +483,9 @@ def get_certificate(request: Request, current_user: Student = Depends(get_curren
     project_root = os.path.dirname(backend_dir)
 
     # Logo
-    logo_path = os.path.join(project_root, "club_logo.jpg")
+    logo_path = os.path.join(backend_dir, "assets", "brand", "club_logo.jpg")
+    if not os.path.exists(logo_path):
+        logo_path = os.path.join(project_root, "club_logo.jpg")
     if not os.path.exists(logo_path):
         logo_path = os.path.join(backend_dir, "club_logo.jpg")
         
@@ -604,7 +622,7 @@ def verify_student_certificate(student_id: str, db: Session = Depends(get_db)):
     return {
         "verified": True,
         "student_name": student.full_name,
-        "student_roll": student.roll_number,
+        "student_roll": ("…" + student.roll_number[-4:]) if student.roll_number and len(student.roll_number) > 4 else None,
         "student_branch": student.branch,
         "student_year": student.year,
         "event_name": "YUKTI - DSA & Prompt Engineering Challenge",
@@ -1052,8 +1070,8 @@ def register_sih_team(
             roster_rows += f"""
             <tr>
               <td style="padding:6px 0;font-weight:700;color:#c5a059;">{role}</td>
-              <td style="padding:6px 0;color:#ffffff;">{m.full_name} ({m.roll_number})</td>
-              <td style="padding:6px 0;font-size:12px;color:#a1a1aa;">{m.college_email}</td>
+              <td style="padding:6px 0;color:#ffffff;">{escape(str(m.full_name))} ({escape(str(m.roll_number))})</td>
+              <td style="padding:6px 0;font-size:12px;color:#a1a1aa;">{escape(str(m.college_email))}</td>
             </tr>
             """
 
@@ -1073,7 +1091,7 @@ def register_sih_team(
   <div style="padding:35px 30px 10px;">
     <p style="font-size:13px;color:#d4af37;text-transform:uppercase;letter-spacing:3px;font-weight:bold;margin:0 0 12px;">🏆 Team Registration Confirmed</p>
     <h2 style="font-size:20px;color:#ffffff;margin:0 0 16px;font-weight:700;line-height:1.3;">
-      Congratulations, Team <span style="color:#d4af37;">{team_data.team_name}</span>!
+      Congratulations, Team <span style="color:#d4af37;">{escape(str(team_data.team_name))}</span>!
     </h2>
     <p style="font-size:14px;color:#d4d4d8;line-height:1.8;margin:0 0 8px;">
       Your team has been successfully registered for the **Smart India Hackathon 2026 Internal Hackathon**.
@@ -1215,10 +1233,10 @@ def register_event(
   <div style="padding:35px 30px 10px;">
     <p style="font-size:13px;color:#d4af37;text-transform:uppercase;letter-spacing:3px;font-weight:bold;margin:0 0 12px;">✅ Event Registration Confirmed</p>
     <h2 style="font-size:22px;color:#ffffff;margin:0 0 16px;font-weight:700;line-height:1.3;">
-      You're registered, <span style="color:#d4af37;">{current_user.full_name}</span>!
+      You're registered, <span style="color:#d4af37;">{escape(str(current_user.full_name))}</span>!
     </h2>
     <p style="font-size:14px;color:#d4d4d8;line-height:1.8;margin:0 0 8px;">
-      Successfully registered for the event: <strong style="color:#f6e05e;">{event.name}</strong>. Present this QR code for marking attendance.
+      Successfully registered for the event: <strong style="color:#f6e05e;">{escape(str(event.name))}</strong>. Present this QR code for marking attendance.
     </p>
     <p style="font-size:13px;color:#a1a1aa;line-height:1.7;margin:0 0 25px;">
       {event_notes}
@@ -1234,27 +1252,27 @@ def register_event(
       <table style="width:100%;font-size:14px;color:#e4e4e7;border-collapse:collapse;">
         <tr>
           <td style="padding:8px 0;font-weight:700;width:140px;color:#c5a059;">Full Name</td>
-          <td style="padding:8px 0;color:#ffffff;font-weight:600;">{current_user.full_name}</td>
+          <td style="padding:8px 0;color:#ffffff;font-weight:600;">{escape(str(current_user.full_name))}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;">Roll Number</td>
-          <td style="padding:8px 0;font-family:'Courier New',monospace;letter-spacing:1px;">{roll}</td>
+          <td style="padding:8px 0;font-family:'Courier New',monospace;letter-spacing:1px;">{escape(str(roll))}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;">Email</td>
-          <td style="padding:8px 0;">{current_user.college_email}</td>
+          <td style="padding:8px 0;">{escape(str(current_user.college_email))}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;">Branch / Year</td>
-          <td style="padding:8px 0;">{current_user.branch} — Year {current_user.year}</td>
+          <td style="padding:8px 0;">{escape(str(current_user.branch))} — Year {current_user.year}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;">Warrior Key</td>
-          <td style="padding:8px 0;font-family:'Courier New',monospace;color:#38bdf8;font-weight:700;">{current_user.qr_key}</td>
+          <td style="padding:8px 0;font-family:'Courier New',monospace;color:#38bdf8;font-weight:700;">{escape(str(current_user.qr_key))}</td>
         </tr>
       </table>
     </div>
@@ -1538,6 +1556,7 @@ def submit_sih_feedback(
     current_student: Student = Depends(get_current_active_student),
     db: Session = Depends(get_db)
 ):
+    submit_quota.check(current_student.id)
     if not db.query(SIHTeamMember).filter(
         func.lower(SIHTeamMember.college_email) == current_student.college_email.lower()
     ).first():

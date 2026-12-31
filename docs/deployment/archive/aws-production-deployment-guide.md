@@ -1,5 +1,7 @@
 # Chakravyuha DSA Challenge — AWS Production Deployment & Maintenance Guide
 
+> Historical reference only. Use the [current deployment guide](../README.md) for release steps and configuration.
+
 This document is the official, complete reference manual for the Chakravyuha DSA Challenge platform in production on AWS. It covers server architecture, deployment details, security guidelines, routine maintenance, and step-by-step procedures for pushing future updates.
 
 ---

@@ -314,7 +314,7 @@ function SihRegistrationModal({ open, onClose, onSuccess, isEdit = false }: {
                   <p className="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">You must read the official SIH 2026 Internal Hackathon Instructions document before you begin filling the registration form. The 2-minute timer below will unlock the form after you have had time to go through it.</p>
                 </div>
                 <a
-                  href="/SIH2026_Internal_Hackathon_Instructions.pdf"
+                  href="/events/sih-2026/SIH2026_Internal_Hackathon_Instructions.pdf"
                   download="SIH2026_Internal_Hackathon_Instructions.pdf"
                   onClick={(e) => e.stopPropagation()}
                   className="flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg font-extrabold text-xs uppercase tracking-wider text-black transition hover:opacity-90"

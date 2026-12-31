@@ -1,4 +1,7 @@
 import datetime
+import os
+from fastapi.exceptions import RequestValidationError
+from backend.http_policy import RequestPolicy
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect, text
@@ -15,14 +18,40 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# CORS configurations
+origins = [item.strip() for item in os.getenv(
+    "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+).split(",") if item.strip()]
+if any("*" in origin or not origin.startswith(("https://", "http://localhost:", "http://127.0.0.1:"))
+       for origin in origins):
+    raise RuntimeError("Use explicit HTTPS or local development origins")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Adjust for production
+    allow_origins=origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+app.add_middleware(RequestPolicy)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    # Preserve FastAPI's field-error list without echoing input, context or custom messages.
+    hints = {
+        "missing": "Field required",
+        "json_invalid": "Invalid JSON",
+        "string_too_short": "Value is too short",
+        "string_too_long": "Value is too long",
+        "int_parsing": "Enter a whole number",
+        "greater_than_equal": "Value is below the minimum",
+        "less_than_equal": "Value exceeds the maximum",
+    }
+    detail = [
+        {"loc": error["loc"], "type": error["type"],
+         "msg": hints.get(error["type"], "Check this value.")}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 @app.exception_handler(IntegrityError)
 async def conflicting_write(request, exc):

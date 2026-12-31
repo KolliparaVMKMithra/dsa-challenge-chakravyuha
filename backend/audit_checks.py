@@ -12,38 +12,19 @@ from pathlib import Path
 import re
 import secrets
 import sys
-import tempfile
 import runpy
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
+
+from backend.fixture_guard import create_fixture, require_fixture
 
 import openpyxl
 from fastapi.testclient import TestClient
 
 
 def run():
-    if not __debug__:
-        raise RuntimeError("Run audit checks without Python optimization")
-    pg = "--postgres" in sys.argv
-    root = Path(tempfile.mkdtemp(prefix="chakra-"))
-    url = "sqlite:///" + (root / "audit.sqlite").as_posix()
-    if pg:
-        from sqlalchemy import URL, create_engine
-        target = URL.create("postgresql", username="audit", password=os.environ["TEST_PG_PASSWORD"],
-                            host="127.0.0.1", port=55497, database="audit_" + secrets.token_hex(6))
-        provisioner = create_engine(target.set(database="postgres"), isolation_level="AUTOCOMMIT")
-        try:
-            with provisioner.connect() as conn:
-                conn.exec_driver_sql("CREATE DATABASE " + target.database)
-        finally:
-            provisioner.dispose()
-        url = target.render_as_string(hide_password=False)
-    for key in list(os.environ):
-        if "WEBHOOK" in key or key == "RESET_TOKEN_SECRET":
-            del os.environ[key]
-    os.environ.update(DATABASE_URL=url, JWT_SECRET_KEY=secrets.token_hex(32))
+    root = create_fixture(pg="--postgres" in sys.argv)
     if "--compat" in sys.argv:
-        os.environ["RESET_TOKEN_SECRET"] = secrets.token_hex(32)
         from backend.compat_checks import check_compatibility
         check_compatibility()
         return
@@ -53,13 +34,50 @@ def run():
 
 
 def check(client, app, root, password_seed):
+    require_fixture()
     from backend.main import startup_db_init
     from backend.database import SessionLocal
-    from backend.models import Student, Problem, Submission, SIHFeedback
+    from backend.models import Student, Problem, Submission, SIHFeedback, Event, SIHProblemStatement
     from backend.auth import get_password_hash, create_access_token, session_version
     from backend.routes import auth
     from backend.schemas import FeedbackCreate
     ops = app.openapi()["paths"]
+    from backend import http_policy
+    preflight = {"Origin": "https://untrusted.invalid", "Access-Control-Request-Method": "POST"}
+    pre = client.options("/api/auth/login", headers=preflight)
+    assert pre.status_code == 400 and "access-control-allow-origin" not in pre.headers
+    marker = secrets.token_hex(16)
+    with patch.object(http_policy.logger, "info") as log:
+        malformed = client.post("/api/auth/login", json={"password": marker})
+        assert malformed.status_code == 422 and marker not in malformed.text
+        assert malformed.json()["detail"] == [
+            {"loc": ["body", "username"], "type": "missing", "msg": "Field required"}
+        ]
+        invalid = client.post("/api/auth/login", json={"username": marker, "password": [marker]})
+        assert invalid.status_code == 422 and marker not in invalid.text
+        assert invalid.json()["detail"][0]["loc"] == ["body", "password"]
+        assert malformed.headers["cache-control"] == "no-store"
+        assert malformed.headers["x-content-type-options"] == "nosniff"
+        assert marker not in str(log.call_args_list)
+        assert malformed.headers["x-request-id"] in str(log.call_args_list)
+    with patch.object(http_policy, "MAX_BODY", 16):
+        assert client.post("/api/auth/login", json={"password": marker}).status_code == 413
+    with patch.dict(os.environ, POWER_AUTOMATE_SIGNUP_WEBHOOK_URL="https://example.invalid"), patch(
+        "requests.post"
+    ) as mail:
+        fixture = Student(full_name="Alex & <Sam>", college_email="fixture@example.com",
+                          qr_key=secrets.token_hex(16))
+        auth.trigger_power_automate_signup_webhook(fixture)
+        sent = mail.call_args.kwargs
+        assert sent["allow_redirects"] is False
+        assert "Alex &amp; &lt;Sam&gt;" in sent["json"]["html_body"]
+        assert sent["json"]["qr_image_url"].startswith("data:image/png;base64,")
+    with patch.object(auth.login_quota, "limit", 1):
+        body = {"username": "quota@example.com", "password": marker}
+        assert client.post("/api/auth/login", json=body).status_code == 401
+        body["username"] = body["username"].upper()
+        limited = client.post("/api/auth/login", json=body)
+        assert limited.status_code == 429 and int(limited.headers["retry-after"]) > 0
     results = {}
     tokens = {}
     def call(method, path, body=None, role="student", status=200):
@@ -68,7 +86,7 @@ def check(client, app, root, password_seed):
         key = next(k for k in ops if re.fullmatch(re.sub(r"{[^}]+}", "[^/]+", k), r.url.path))
         assert method.lower() in ops[key]
         results.setdefault(method+" "+key, set()).add(str(r.status_code))
-        assert r.status_code == status, (method, path, r.status_code, r.text[:180])
+        assert r.status_code == status, (method, key, r.status_code, status)
         if r.content.startswith(b"PK"):
             book = openpyxl.load_workbook(io.BytesIO(r.content))
             assert book.active.max_row > 0
@@ -78,6 +96,10 @@ def check(client, app, root, password_seed):
         return r.json()
 
     assert call("GET", "dsa/club-stats", role=None)["students"] == 0
+    with SessionLocal() as db:
+        assert db.query(Student).count() == 0
+        assert db.query(Problem).count() > 0 and db.query(Event).count() > 0
+        assert db.query(SIHProblemStatement).count() > 0
     password = password_seed
     hashed = get_password_hash(password)
     with SessionLocal() as db:
@@ -89,6 +111,10 @@ def check(client, app, root, password_seed):
                            qr_key=secrets.token_hex(16), is_admin=bool(role), admin_role=role))
         db.commit()
         student = db.query(Student).filter_by(full_name="Fixture 0").one()
+        version = session_version(student)
+        student.is_admin, student.admin_role = True, "super"
+        assert session_version(student) != version
+        student.is_admin, student.admin_role = False, None
         uid = student.id
         qr = student.qr_key
         ids = [p.id for p in db.query(Problem).order_by(Problem.id).limit(3)]
@@ -108,7 +134,7 @@ def check(client, app, root, password_seed):
         tokens[role] = res["access_token"]
     assert call("GET", "auth/me", role="peer")["streak_count"] == 0
     call("GET", "auth/me", role="expired", status=401)
-    call("POST", "auth/login", {"username": "missing", "password": "invalid"}, None, 401)
+    call("POST", "auth/login", {"username": "missing", "password": marker}, None, 401)
     for key, methods in ops.items():
         path = re.sub(r"{[^}]+}", "1", key[5:])
         for method, meta in methods.items():
@@ -140,7 +166,10 @@ def check(client, app, root, password_seed):
     call("POST", recover+"reset", dict(reset, reset_token=expired), None, 400)
     tokens["recovery"] = sent[0]
     call("GET", "auth/me", role="recovery", status=401)
-    call("POST", recover+"reset", reset, None)
+    with ThreadPoolExecutor(2) as pool:
+        outcomes = list(pool.map(lambda _: client.post("/api/"+recover+"reset", json=reset).status_code, range(2)))
+    assert sorted(outcomes) == [200, 400]
+    results["POST /api/"+recover+"reset"].update(map(str, outcomes))
     call("POST", recover+"reset", reset, None, 400)
     call("GET", "auth/me", role="new", status=401)
     call("POST", "auth/login", {"username":data["email"], "password":reset["new_password"]}, None)
@@ -175,7 +204,19 @@ def check(client, app, root, password_seed):
         writes = list(pool.map(lambda _: call("POST","dsa/submit",payload), range(2)))
     assert writes[0]["id"] == writes[1]["id"]
     assert call("GET", "dsa/dashboard-stats")["solved_count"] == 1
-    assert call("GET", "dsa/leaderboard", role=None)[0]["solved_count"] == 1
+    public = call("GET", "dsa/leaderboard", role=None)
+    assert public[0]["solved_count"] == 1
+    scores = {"rank", "solved_count", "streak"}
+    private = {"id", "full_name", "roll_number", "branch", "year", "last_submission_time"}
+    assert all(set(row) == scores | private and all(row[key] is None for key in private)
+               for row in public)
+    call("GET", "dsa/leaderboard", role="expired", status=401)
+    peer_board = call("GET", "dsa/leaderboard", role="peer")
+    assert set(peer_board[0]) == set(public[0]) and peer_board[0]["id"] == uid
+    assert [row["roll_number"] for row in peer_board if row["roll_number"]] == ["AV1"]
+    assert call("GET", "dsa/leaderboard", role="super")[1]["roll_number"]
+    detail = call("GET", f"dsa/students/{uid}/detail", role="peer")
+    assert detail["student"]["roll_number"] is None and detail["submissions"][0]["date"] is None
     assert call("GET", "dsa/club-stats", role=None)["solves"] == 1
     assert admin("GET", "students?search=s0%40example.com")[0]["solved"] == 1
     call("PUT", "dsa/profile", dict(user, college_email="s0@example.com", year=3))
@@ -189,8 +230,17 @@ def check(client, app, root, password_seed):
     call("POST","dsa/"+ep+"/register")
     call("POST","dsa/"+ep+"/register", status=400)
     for session in ["forenoon", "afternoon", "event_"+str(event["id"])]:
-        for status in [200, 400]:
-            call("POST","admin/scan", {"qr_key":qr, "session":session}, "attendance", status)
+        badge = {"qr_key":qr, "session":session}
+        if "--postgres" in sys.argv:
+            def scan(_):
+                return client.post("/api/admin/scan", json=badge, headers={
+                    "Authorization": "Bearer " + tokens["attendance"]}).status_code
+            with ThreadPoolExecutor(2) as pool:
+                assert sorted(pool.map(scan, range(2))) == [200, 400]
+            results["POST /api/admin/scan"].add("200")
+        else:
+            call("POST","admin/scan", badge, "attendance")
+        call("POST","admin/scan", badge, "attendance", 400)
         assert len(call("GET","admin/attendance/today?session="+session, role="attendance")) == 1
     report = admin("GET","reports/dashboard")
     assert report["total_students"] == 106 and report["attendance_trend"][-1]["present"] == 1
@@ -292,7 +342,7 @@ def check(client, app, root, password_seed):
         import uvicorn
         Path(".qa").mkdir(exist_ok=True)
         admin("POST", "sih/teams", team)
-        Path(".qa/browser.json").write_text(json.dumps(dict(tokens, uid=uid)))
+        Path(os.environ.get("AUDIT_BROWSER_FILE", ".qa/browser.json")).write_text(json.dumps(dict(tokens, uid=uid)))
         uvicorn.run(app, host="127.0.0.1", port=4812)
 
 

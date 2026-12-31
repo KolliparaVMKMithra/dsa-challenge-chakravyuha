@@ -103,3 +103,8 @@ scratch/
 /.base-*
 /frontend/test-results/
 /frontend/playwright-report/
+
+# Local operator inputs
+/private/
+/SIH_Room_Allocation_Final.xlsx
+/sih_room_allocation_final.xlsx

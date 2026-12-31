@@ -9,3 +9,14 @@ __pycache__
 .gitignore
 *.db
 *.log
+.env*
+*.sqlite*
+*.pem
+*.key
+*.db-*
+audit_checks.py
+compat_checks.py
+fixture_guard.py
+verify_api.py
+test_*.py
+requirements-test.txt

@@ -1,5 +1,7 @@
+from html import escape
 from urllib.parse import urlsplit
 import uuid
+from backend.limits import MinuteQuota
 import base64
 import io
 import os
@@ -21,6 +23,10 @@ from backend.auth import get_password_hash, verify_password, create_access_token
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
+login_quota = MinuteQuota("LOGIN_PER_MINUTE", 12)
+signup_quota = MinuteQuota("SIGNUP_PER_MINUTE", 5)
+reset_quota = MinuteQuota("RESET_PER_MINUTE", 240)
+missing_account_hash = get_password_hash(uuid.uuid4().hex)
 
 def generate_qr_base64(data: str) -> str:
     """Generates a QR code image as a base64 encoded string."""
@@ -65,7 +71,7 @@ def trigger_power_automate_signup_webhook(student: Student):
   <div style="padding:35px 30px 10px;">
     <p style="font-size:13px;color:#d4af37;text-transform:uppercase;letter-spacing:3px;font-weight:bold;margin:0 0 12px;">⚔️ Warrior Inducted</p>
     <h2 style="font-size:24px;color:#ffffff;margin:0 0 20px;font-weight:700;line-height:1.3;">
-      Welcome to the Arena, <span style="color:#d4af37;">{student.full_name}</span>!
+      Welcome to the Arena, <span style="color:#d4af37;">{escape(str(student.full_name))}</span>!
     </h2>
     <p style="font-size:15px;color:#d4d4d8;line-height:1.8;margin:0 0 8px;">
       You have just entered <strong style="color:#f6e05e;">Amrita's leading tech club</strong>. Your winning era starts <em>right now</em>.
@@ -84,22 +90,22 @@ def trigger_power_automate_signup_webhook(student: Student):
       <table style="width:100%;font-size:14px;color:#e4e4e7;border-collapse:collapse;">
         <tr>
           <td style="padding:8px 0;font-weight:700;width:140px;color:#c5a059;vertical-align:top;">Full Name</td>
-          <td style="padding:8px 0;color:#ffffff;font-weight:600;">{student.full_name}</td>
+          <td style="padding:8px 0;color:#ffffff;font-weight:600;">{escape(str(student.full_name))}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;vertical-align:top;">Roll Number</td>
-          <td style="padding:8px 0;font-family:'Courier New',monospace;letter-spacing:1px;">{roll}</td>
+          <td style="padding:8px 0;font-family:'Courier New',monospace;letter-spacing:1px;">{escape(str(roll))}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;vertical-align:top;">Email</td>
-          <td style="padding:8px 0;">{student.college_email}</td>
+          <td style="padding:8px 0;">{escape(str(student.college_email))}</td>
         </tr>
         <tr><td colspan="2" style="border-bottom:1px solid rgba(212,175,55,0.08);"></td></tr>
         <tr>
           <td style="padding:8px 0;font-weight:700;color:#c5a059;vertical-align:top;">Warrior Key</td>
-          <td style="padding:8px 0;font-family:'Courier New',monospace;color:#38bdf8;font-weight:700;letter-spacing:0.5px;">{student.qr_key}</td>
+          <td style="padding:8px 0;font-family:'Courier New',monospace;color:#38bdf8;font-weight:700;letter-spacing:0.5px;">{escape(str(student.qr_key))}</td>
         </tr>
       </table>
     </div>
@@ -169,6 +175,7 @@ def trigger_power_automate_signup_webhook(student: Student):
 
 @router.post("/signup", response_model=Token)
 def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    signup_quota.check(student_data.college_email)
     # Check if email or roll number already exists
     existing_email = db.query(Student).filter(func.lower(Student.college_email) == func.lower(student_data.college_email)).first()
     if existing_email:
@@ -220,13 +227,15 @@ def signup(student_data: StudentSignUp, background_tasks: BackgroundTasks, db: S
 
 @router.post("/login", response_model=Token)
 def login(login_data: StudentLogin, db: Session = Depends(get_db)):
+    login_quota.check(login_data.username)
     # Check email or roll number
     student = db.query(Student).filter(
         (func.lower(Student.college_email) == func.lower(login_data.username)) | 
         (func.lower(Student.roll_number) == func.lower(login_data.username))
     ).first()
     
-    if not student or not verify_password(login_data.password, student.password_hash):
+    valid = verify_password(login_data.password, student.password_hash if student else missing_account_hash)
+    if not student or not valid:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials. Verify your email/roll number and password."
@@ -253,7 +262,9 @@ def get_me(user: Student = Depends(get_current_user), db: Session = Depends(get_
 
 # Bind recovery to both the current credential and address. The audience
 # isolates these messages from bearer sessions even with a shared secret.
-_RESET_KEY = os.getenv("RESET_TOKEN_SECRET") or SECRET_KEY
+_RESET_KEY = os.getenv("RESET_TOKEN_SECRET")
+if _RESET_KEY and (len(_RESET_KEY.strip().encode()) < 32 or _RESET_KEY == SECRET_KEY):
+    raise RuntimeError("Configure an independent RESET_TOKEN_SECRET of at least 32 bytes")
 _recent = {}
 _lock = Lock()
 
@@ -281,7 +292,7 @@ def forgot_password_verify_email(req: ForgotPasswordVerifyEmail, background_task
                  and not parsed.fragment and parsed.port != 0 and not any(c.isspace() for c in url))
     except ValueError:
         valid = False
-    if not valid:
+    if not valid or not _RESET_KEY:
         raise HTTPException(503, "Password recovery is unavailable. Contact the club administrator.")
     email = req.email.strip().lower()
     result = {"message": "If the account exists, check your inbox for a reset code."}
@@ -306,6 +317,9 @@ def forgot_password_verify_email(req: ForgotPasswordVerifyEmail, background_task
 
 @router.post("/forgot-password/reset")
 def forgot_password_reset(req: ForgotPasswordReset, db: Session = Depends(get_db)):
+    reset_quota.check("reset")
+    if not _RESET_KEY:
+        raise HTTPException(503, "Password recovery is unavailable. Contact the club administrator.")
     invalid = HTTPException(400, "Invalid or expired reset code.")
     try:
         claims = jwt.decode(req.reset_token.strip(), _RESET_KEY, algorithms=[ALGORITHM],

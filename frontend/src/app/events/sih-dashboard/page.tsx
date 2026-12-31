@@ -1138,15 +1138,15 @@ export default function SihDashboard() {
                 </div>
                 <p className="text-sm text-zinc-400">Access official documentation and templates:</p>
                 <div className="space-y-3">
-                  <a href="/SIH%202026%20Guidelines.pdf" download="SIH_2026_Guidelines.pdf" className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-xl text-sm font-bold text-white hover:bg-white/5 transition group" style={{ border: '1px solid rgba(212,175,55,0.2)', background: 'rgba(212,175,55,0.04)' }}>
+                  <a href="/events/sih-2026/SIH%202026%20Guidelines.pdf" download="SIH_2026_Guidelines.pdf" className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-xl text-sm font-bold text-white hover:bg-white/5 transition group" style={{ border: '1px solid rgba(212,175,55,0.2)', background: 'rgba(212,175,55,0.04)' }}>
                     <div className="flex items-center gap-3"><FileText className="h-4 w-4 text-[#d4af37] flex-shrink-0" /><span className="text-left text-xs">Download Official SIH 2026 Guidelines (PDF)</span></div>
                     <Download className="h-3.5 w-3.5 text-zinc-500 group-hover:text-[#d4af37] transition flex-shrink-0" />
                   </a>
-                  <a href="/SIH2026_Internal_Hackathon_Instructions.pdf" download="SIH2026_Internal_Hackathon_Instructions.pdf" className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-xl text-sm font-bold text-white hover:bg-white/5 transition group" style={{ border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
+                  <a href="/events/sih-2026/SIH2026_Internal_Hackathon_Instructions.pdf" download="SIH2026_Internal_Hackathon_Instructions.pdf" className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-xl text-sm font-bold text-white hover:bg-white/5 transition group" style={{ border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
                     <div className="flex items-center gap-3"><FileText className="h-4 w-4 text-emerald-400 flex-shrink-0" /><span className="text-left text-xs">Download Internal Hackathon Instructions (PDF)</span></div>
                     <Download className="h-3.5 w-3.5 text-zinc-500 group-hover:text-emerald-400 transition flex-shrink-0" />
                   </a>
-                  <a href="/SIH2026-IDEA-Presentation-Format.pptx" download="SIH2026-IDEA-Presentation-Format.pptx" className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-xl text-sm font-bold text-white hover:bg-white/5 transition group" style={{ border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
+                  <a href="/events/sih-2026/SIH2026-IDEA-Presentation-Format.pptx" download="SIH2026-IDEA-Presentation-Format.pptx" className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-xl text-sm font-bold text-white hover:bg-white/5 transition group" style={{ border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
                     <div className="flex items-center gap-3"><FileText className="h-4 w-4 text-purple-400 flex-shrink-0" /><span className="text-left text-xs">Download Official Idea PPT Format (.pptx)</span></div>
                     <Download className="h-3.5 w-3.5 text-zinc-500 group-hover:text-purple-400 transition flex-shrink-0" />
                   </a>

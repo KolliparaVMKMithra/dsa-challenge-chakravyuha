@@ -1,11 +1,6 @@
 """
-Seed room allocations from sih_room_allocation_final.xlsx into sih_teams.room_number.
-
-Run from project root inside the Docker container:
-    docker exec dsa-challenge-chakravyuha-backend-1 python -m backend.seed_room_allocation
-
-Or directly on EC2 after activating venv:
-    python -m backend.seed_room_allocation
+Run python -m backend.seed_room_allocation with an approved SIH_ROOMS_WORKBOOK.
+Inside containers, mount the workbook read-only and supply its container path.
 """
 import os
 import sys
@@ -17,9 +12,13 @@ from backend.models import SIHTeam
 
 # ── Locate the Excel file ────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXCEL_PATH = os.getenv("SIH_ROOMS_WORKBOOK") or os.path.join(BASE_DIR, "SIH_Room_Allocation_Final.xlsx")
-if not os.path.exists(EXCEL_PATH) and not os.getenv("SIH_ROOMS_WORKBOOK"):
-    EXCEL_PATH = os.path.join(BASE_DIR, "sih_room_allocation_final.xlsx")
+EXCEL_PATH = os.getenv("SIH_ROOMS_WORKBOOK")
+if not EXCEL_PATH:
+    for relative in ("private/imports/SIH_Room_Allocation_Final.xlsx",
+                     "SIH_Room_Allocation_Final.xlsx", "sih_room_allocation_final.xlsx"):
+        EXCEL_PATH = os.path.join(BASE_DIR, relative)
+        if os.path.isfile(EXCEL_PATH):
+            break
 
 if not os.path.exists(EXCEL_PATH):
     print(f"[ERROR] Excel file not found at: {EXCEL_PATH}")

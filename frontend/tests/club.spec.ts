@@ -1,6 +1,23 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 const failures = new WeakMap<Page, string[]>();
+
+test('SIH downloads match the files served at the original URLs', async ({ request }) => {
+  for (const file of [
+    'SIH%202026%20Guidelines.pdf',
+    'SIH2026_Internal_Hackathon_Instructions.pdf',
+    'SIH2026-IDEA-Presentation-Format.pptx',
+  ]) {
+    const canonical = await request.get('/events/sih-2026/' + file);
+    const original = await request.get('/' + file);
+    expect(canonical.status()).toBe(200);
+    expect(original.status()).toBe(200);
+    const data = await canonical.body();
+    expect(data.subarray(0, 2).toString()).toBe(file.endsWith('.pdf') ? '%P' : 'PK');
+    expect(data.equals(await original.body())).toBe(true);
+  }
+});
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   failures.set(page, errors);
@@ -210,7 +227,7 @@ test('theme remains available between the public and protected workspaces', asyn
 test('isolated signup, submission, profile and login persist across refresh', async ({ page }) => {
   test.skip(process.env.TEST_ISOLATED !== '1', 'Only run against the disposable audit API');
   const email = 'browser' + Date.now() + '@example.com';
-  const password = 'Local-' + Date.now();
+  const password = randomBytes(16).toString('hex');
   await page.goto('/signup');
   await page.locator('#full-name').fill('Browser Student');
   await page.locator('#register-email').fill(email);

@@ -1,10 +1,15 @@
 services:
   db:
     image: postgres:15-alpine
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "dsa_challenge"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: always
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: chakravyuha_secure_pass_123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the existing database password}
       POSTGRES_DB: dsa_challenge
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -14,12 +19,35 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      - POWER_AUTOMATE_SIGNUP_WEBHOOK_URL=${POWER_AUTOMATE_SIGNUP_WEBHOOK_URL:-}
-      - DATABASE_URL=${DATABASE_URL:-postgresql://postgres:chakravyuha_secure_pass_123@db:5432/dsa_challenge}
+      - DATABASE_URL=${DATABASE_URL:?Set the runtime database connection}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set a random signing key}
+      - RESET_TOKEN_SECRET=${RESET_TOKEN_SECRET:?Set an independent recovery key}
+      - POWER_AUTOMATE_RESET_WEBHOOK_URL=${POWER_AUTOMATE_RESET_WEBHOOK_URL:?Set the HTTPS recovery webhook}
+      - POWER_AUTOMATE_SIGNUP_WEBHOOK_URL
+      - POWER_AUTOMATE_EVENT_WEBHOOK_URL
+      - POWER_AUTOMATE_SIH_WEBHOOK_URL
+      - POWER_AUTOMATE_WEBHOOK_URL
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://chakravyuha-avv.tech,https://www.chakravyuha-avv.tech}
+      - LOGIN_PER_MINUTE
+      - SIGNUP_PER_MINUTE
+      - RESET_PER_MINUTE
+      - EXPORT_PER_MINUTE
+      - EMAIL_PER_MINUTE
+      - SUBMIT_PER_MINUTE
+      - API_MAX_BODY_BYTES
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
     restart: always
 
   frontend:
@@ -27,13 +55,17 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:?Set the public API origin}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:?Set the public API origin}
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     restart: always
 
 volumes:
