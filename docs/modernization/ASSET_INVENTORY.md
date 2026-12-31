@@ -71,7 +71,7 @@ assets/photos/DSC07187.JPG.jpeg | 6422528
 assets/photos/intro_reveal.mp4 | 96750028
 assets/photos/logo1.png | 1386159
 assets/photos/logo2.png | 1835420
-assets/certificates/sample_certificate.png | 139254
+Certificate reference (local only) | 139254
 assets/team/community and engagement leads/mohitha.jpg | 179320
 assets/team/community and engagement leads/reshma.jpg | 146141
 assets/team/content leads/lasya.jpg | 149985

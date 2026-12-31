@@ -74,7 +74,7 @@ The [deployment guide](docs/deployment/README.md) covers environment settings, s
 | --- | --- |
 | [frontend](frontend/README.md) | Pages, components, browser client, public files and Playwright tests |
 | [backend](backend) | API routes, permissions, models, certificate assets, seed data and isolated checks |
-| [assets](assets/README.md) | Source media, certificate example and original event materials |
+| [assets](assets/README.md) | Source media and original event materials |
 | [scripts](scripts/README.md) | Maintainer utilities and operator entry points |
 | [infrastructure/nginx](infrastructure/nginx) | Reverse proxy configuration |
 | [docs](docs/README.md) | API, testing, operations and historical modernization reports |
