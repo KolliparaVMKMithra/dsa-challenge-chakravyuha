@@ -9,7 +9,7 @@ The [Compose file](../../docker-compose.yml) defines PostgreSQL 15 and separate 
 | `POSTGRES_PASSWORD` | Database container credential. An existing volume retains its original database credentials. |
 | `DATABASE_URL` | SQLAlchemy runtime connection for a restricted role. In Compose, the database service name is `db`. |
 | `JWT_SECRET_KEY` and `RESET_TOKEN_SECRET` | Independent, randomly generated secrets of at least 32 bytes each. Coordinate key changes with sign-in and recovery. |
-| `POWER_AUTOMATE_RESET_WEBHOOK_URL` | Approved HTTPS delivery endpoint. Recovery mail uses `email`, `subject` and `html_body`. |
+| `POWER_AUTOMATE_RESET_WEBHOOK_URL` | Optional approved HTTPS delivery endpoint. Password recovery requests return HTTP 503 when unconfigured. Recovery mail uses `email`, `subject` and `html_body`. |
 | `NEXT_PUBLIC_API_URL` | Public API origin without a trailing slash or `/api`. Next embeds it at build time. |
 | `CORS_ORIGINS` | Comma-separated list of approved frontend origins. |
 | `API_MAX_BODY_BYTES` | Backend body limit. Keep it aligned with the ingress. |

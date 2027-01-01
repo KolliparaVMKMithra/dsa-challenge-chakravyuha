@@ -1,0 +1,152 @@
+name: Production Database Preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: production
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Verified SSH database preflight
+        shell: bash
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EXPECTED_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
+
+        run: |
+          set -euo pipefail
+          umask 077
+
+          SSH_DIR=$(mktemp -d)
+          trap 'rm -rf "$SSH_DIR"' EXIT
+
+          test -n "$EC2_HOST"
+          test -n "$EC2_USER"
+          test -n "$EC2_SSH_KEY"
+          test -n "$EXPECTED_FINGERPRINT"
+
+          printf '%s\n' "$EC2_SSH_KEY" > "$SSH_DIR/key"
+          chmod 600 "$SSH_DIR/key"
+
+          echo "=== VERIFYING SERVER IDENTITY ==="
+
+          ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" \
+            > "$SSH_DIR/known_hosts" 2>/dev/null
+
+          test -s "$SSH_DIR/known_hosts"
+
+          ACTUAL_FINGERPRINT=$(ssh-keygen \
+            -lf "$SSH_DIR/known_hosts" -E sha256 \
+            | awk '{print $2}' | sort -u)
+
+          if [ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]; then
+            echo "ERROR: ED25519 fingerprint mismatch."
+            exit 1
+          fi
+
+          echo "Trusted ED25519 fingerprint verified."
+
+          ssh \
+            -i "$SSH_DIR/key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$SSH_DIR/known_hosts" \
+            -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UpdateHostKeys=no \
+            "$EC2_USER@$EC2_HOST" 'bash -s' <<'REMOTE'
+
+          set -eu
+          cd ~/dsa-challenge-chakravyuha
+
+          DB=dsa-challenge-chakravyuha-db-1
+          BACKEND=dsa-challenge-chakravyuha-backend-1
+          FRONTEND=dsa-challenge-chakravyuha-frontend-1
+
+          echo "=== DEPLOYED COMMIT ==="
+          git rev-parse --short HEAD
+
+          echo "=== DATABASE CONTAINER ==="
+          docker inspect --format '{{.State.Status}}' "$DB"
+
+          echo "=== DATABASE VOLUME ==="
+          docker inspect --format '{{range .Mounts}}{{println .Type .Name .Destination}}{{end}}' "$DB"
+
+          echo "=== DATABASE READINESS ==="
+          docker exec "$DB" pg_isready -U postgres -d dsa_challenge
+
+          echo "=== POSTGRESQL VERSION ==="
+          docker exec "$DB" psql -X -U postgres -d dsa_challenge \
+            -v ON_ERROR_STOP=1 -Atc 'SHOW server_version;'
+
+          echo "=== DATABASE IDENTITY AND SCHEMA ==="
+          docker exec "$DB" psql -X -U postgres -d dsa_challenge \
+            -v ON_ERROR_STOP=1 -Atc \
+            "BEGIN READ ONLY; SELECT current_database(), current_schema(); SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE'; COMMIT;"
+
+          echo "=== REQUIRED TABLE PRESENCE ==="
+          docker exec "$DB" psql -X -U postgres -d dsa_challenge \
+            -v ON_ERROR_STOP=1 -Atc \
+            "SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY table_name;"
+
+          echo "=== STUDENT RECORDS PRESENT ==="
+          docker exec "$DB" psql -X -U postgres -d dsa_challenge \
+            -v ON_ERROR_STOP=1 -Atc \
+            "BEGIN READ ONLY; SELECT EXISTS (SELECT 1 FROM students); COMMIT;"
+
+          echo "=== DATABASE SIZE ==="
+          docker exec "$DB" psql -X -U postgres -d dsa_challenge \
+            -v ON_ERROR_STOP=1 -Atc \
+            "SELECT pg_size_pretty(pg_database_size(current_database()));"
+
+          echo "=== BACKUP UTILITIES ==="
+          docker exec "$DB" pg_dump --version
+          docker exec "$DB" pg_restore --version
+
+          echo "=== AVAILABLE DISK SPACE ==="
+          df -h .
+
+          echo "=== ENVIRONMENT FILE ==="
+          if [ -f .env ]; then
+            echo "Production .env exists"
+            stat -c 'Permissions: %a' .env
+          else
+            echo "Production .env missing"
+          fi
+
+          echo "=== DATABASE CREDENTIAL PRESENCE ==="
+          if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$DB" | grep -q '^POSTGRES_PASSWORD=.'; then
+            echo "POSTGRES_PASSWORD: configured"
+          else
+            echo "POSTGRES_PASSWORD: missing"
+          fi
+
+          echo "=== BACKEND CONNECTION PRESENCE ==="
+          if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$BACKEND" | grep -q '^DATABASE_URL=.'; then
+            echo "DATABASE_URL: configured"
+          else
+            echo "DATABASE_URL: missing"
+          fi
+
+          echo "=== FRONTEND CONFIGURATION ==="
+          if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$FRONTEND" | grep -qx 'NEXT_PUBLIC_API_URL=https://chakravyuha-avv.tech'; then
+            echo "Public API origin matches production"
+          else
+            echo "Public API origin requires review"
+          fi
+
+          echo "=== DATABASE PREFLIGHT COMPLETE ==="
+
+          REMOTE
