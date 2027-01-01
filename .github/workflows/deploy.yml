@@ -11,43 +11,114 @@ concurrency: production
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
-    environment: production
-    timeout-minutes: 20
-    name: Deploy to Production
     runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
 
     steps:
-      - name: Require a trusted host fingerprint
+      - name: Verified SSH production deployment
+        shell: bash
         env:
-          HOST_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
-        run: test -n "$HOST_FINGERPRINT"
-      - name: Deploy to EC2 via SSH
-        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
-        with:
-          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script_stop: true
-          script: |
-            set -eu
-            echo "🚀 [1/4] Connected to EC2. Navigating to project directory..."
-            cd ~/dsa-challenge-chakravyuha
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EXPECTED_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
 
-            echo "📥 [2/4] Pulling latest changes from GitHub main..."
-            test -z "$(git status --porcelain --untracked-files=no)"
-            git fetch origin main
-            test "$(git rev-parse origin/main)" = "${{ github.sha }}"
-            git switch main
-            git merge --ff-only origin/main
-            test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-            test -z "$(git status --porcelain --untracked-files=no)"
-            docker compose config --quiet
+        run: |
+          set -euo pipefail
+          umask 077
 
-            echo "🐳 [3/4] Rebuilding and restarting application containers..."
-            docker compose up -d --build --wait --wait-timeout 180
+          SSH_DIR=$(mktemp -d)
+          trap 'rm -rf "$SSH_DIR"' EXIT
 
-            echo "Checking container status"
-            docker compose ps --services --status running
+          test -n "$EC2_HOST"
+          test -n "$EC2_USER"
+          test -n "$EC2_SSH_KEY"
+          test -n "$EXPECTED_FINGERPRINT"
 
-            echo "✅ [SUCCESS] Deployment complete! Site live at https://chakravyuha-avv.tech"
+          printf '%s\n' "$EC2_SSH_KEY" > "$SSH_DIR/key"
+          chmod 600 "$SSH_DIR/key"
+
+          echo "=== VERIFYING SERVER IDENTITY ==="
+
+          ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" \
+            > "$SSH_DIR/known_hosts" 2>/dev/null
+
+          test -s "$SSH_DIR/known_hosts"
+
+          ACTUAL_FINGERPRINT=$(ssh-keygen \
+            -lf "$SSH_DIR/known_hosts" -E sha256 \
+            | awk '{print $2}' | sort -u)
+
+          if [ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]; then
+            echo "ERROR: ED25519 fingerprint mismatch."
+            exit 1
+          fi
+
+          echo "Trusted ED25519 fingerprint verified."
+
+          ssh \
+            -i "$SSH_DIR/key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$SSH_DIR/known_hosts" \
+            -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UpdateHostKeys=no \
+            "$EC2_USER@$EC2_HOST" 'bash -s' <<'REMOTE'
+
+          set -eu
+          cd ~/dsa-challenge-chakravyuha
+
+          echo "=== PRODUCTION PREFLIGHT ==="
+
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test -s .env
+
+          echo "=== FETCHING LATEST RELEASE ==="
+
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "${{ github.sha }}"
+
+          git switch main
+          git merge --ff-only origin/main
+
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          test -z "$(git status --porcelain --untracked-files=no)"
+
+          echo "=== VALIDATING CONFIGURATION ==="
+
+          docker compose config --quiet
+
+          echo "=== BUILDING APPLICATION ==="
+
+          docker compose build backend frontend
+
+          echo "=== STARTING APPLICATION ==="
+
+          docker compose up -d --no-deps --wait --wait-timeout 180 backend
+          docker compose up -d --no-deps --wait --wait-timeout 180 frontend
+
+          echo "=== VERIFYING CONTAINER STATUS ==="
+
+          docker compose ps
+
+          echo "=== VERIFYING BACKEND ==="
+
+          curl -fsS --max-time 15 \
+            http://127.0.0.1:8000/api/health >/dev/null
+
+          echo "=== VERIFYING PUBLIC API ==="
+
+          curl -fsS --max-time 15 \
+            https://chakravyuha-avv.tech/api/health >/dev/null
+
+          echo "=== VERIFYING FRONTEND ==="
+
+          curl -fsS --max-time 15 \
+            https://chakravyuha-avv.tech >/dev/null
+
+          echo "=== DEPLOYMENT HEALTH CHECKS PASSED ==="
+
+          REMOTE
