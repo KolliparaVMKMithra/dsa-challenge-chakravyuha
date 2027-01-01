@@ -17,76 +17,117 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Check trusted host fingerprint
+      - name: Verified SSH production diagnostics
+        shell: bash
         env:
-          HOST_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
-        run: test -n "$HOST_FINGERPRINT"
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EXPECTED_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
 
-      - name: Read-only production diagnostics
-        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
-          script: |
-            set -eu
-            cd ~/dsa-challenge-chakravyuha
+        run: |
+          set -euo pipefail
+          umask 077
 
-            echo "=== DEPLOYED COMMIT ==="
-            git rev-parse --short HEAD
+          SSH_DIR=$(mktemp -d)
+          trap 'rm -rf "$SSH_DIR"' EXIT
 
-            echo "=== DOCKER VERSION ==="
-            docker --version
+          test -n "$EC2_HOST"
+          test -n "$EC2_USER"
+          test -n "$EC2_SSH_KEY"
+          test -n "$EXPECTED_FINGERPRINT"
 
-            echo "=== CONTAINER STATUS ==="
-            docker ps -a \
-              --filter "name=dsa-challenge-chakravyuha" \
-              --format "{{.Names}} | {{.Status}}"
+          printf '%s\n' "$EC2_SSH_KEY" > "$SSH_DIR/key"
+          chmod 600 "$SSH_DIR/key"
 
-            echo "=== BACKEND STATE ==="
-            docker inspect \
-              --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} RestartCount={{.RestartCount}} OOMKilled={{.State.OOMKilled}}' \
-              dsa-challenge-chakravyuha-backend-1 \
-              2>/dev/null || echo "Backend container unavailable"
+          echo "=== VERIFYING SERVER IDENTITY ==="
 
-            echo "=== ENVIRONMENT VARIABLE PRESENCE ==="
-            if docker inspect dsa-challenge-chakravyuha-backend-1 >/dev/null 2>&1; then
-              for var in DATABASE_URL JWT_SECRET_KEY RESET_TOKEN_SECRET POWER_AUTOMATE_RESET_WEBHOOK_URL; do
-                if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' dsa-challenge-chakravyuha-backend-1 2>/dev/null | grep -q "^${var}=."; then
-                  echo "$var: configured"
-                else
-                  echo "$var: missing or empty"
-                fi
-              done
-            fi
+          ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" \
+            > "$SSH_DIR/known_hosts" 2>/dev/null
 
-            echo "=== BACKEND ERROR CATEGORIES ==="
-            docker logs --tail 200 dsa-challenge-chakravyuha-backend-1 2>&1 | awk '
-              {
-                line=tolower($0)
-                if (line ~ /operationalerror|connection refused/) db++
-                if (line ~ /undefinedtable|undefinedcolumn|schema/) schema++
-                if (line ~ /jwt_secret|reset_token_secret/) secret++
-                if (line ~ /modulenotfounderror|importerror/) imports++
-                if (line ~ /application startup failed/) startup++
-              }
-              END {
-                print "Connection error matches:", db+0
-                print "Schema error matches:", schema+0
-                print "Secret configuration matches:", secret+0
-                print "Import error matches:", imports+0
-                print "Startup failure matches:", startup+0
-              }'
+          test -s "$SSH_DIR/known_hosts"
 
-            echo "=== LOCAL BACKEND HTTP STATUS ==="
-            curl --max-time 10 -s -o /dev/null \
-              -w 'HTTP %{http_code}\n' \
-              http://127.0.0.1:8000/api/health || true
+          ACTUAL_FINGERPRINT=$(ssh-keygen \
+            -lf "$SSH_DIR/known_hosts" -E sha256 \
+            | awk '{print $2}' | sort -u)
 
-            echo "=== PUBLIC API HTTP STATUS ==="
-            curl --max-time 10 -s -o /dev/null \
-              -w 'HTTP %{http_code}\n' \
-              https://chakravyuha-avv.tech/api/health || true
+          if [ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]; then
+            echo "ERROR: ED25519 fingerprint mismatch."
+            exit 1
+          fi
 
-            echo "=== DIAGNOSTICS COMPLETE ==="
+          echo "Trusted ED25519 fingerprint verified."
+
+          ssh \
+            -i "$SSH_DIR/key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$SSH_DIR/known_hosts" \
+            -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UpdateHostKeys=no \
+            "$EC2_USER@$EC2_HOST" 'bash -s' <<'REMOTE'
+
+          set -eu
+          cd ~/dsa-challenge-chakravyuha
+
+          echo "=== DEPLOYED COMMIT ==="
+          git rev-parse --short HEAD
+
+          echo "=== DOCKER VERSION ==="
+          docker --version
+
+          echo "=== CONTAINER STATUS ==="
+          docker ps -a \
+            --filter "name=dsa-challenge-chakravyuha" \
+            --format "{{.Names}} | {{.Status}}"
+
+          echo "=== BACKEND STATE ==="
+          docker inspect \
+            --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} RestartCount={{.RestartCount}} OOMKilled={{.State.OOMKilled}}' \
+            dsa-challenge-chakravyuha-backend-1 \
+            2>/dev/null || echo "Backend unavailable"
+
+          echo "=== ENVIRONMENT PRESENCE ==="
+          if docker inspect dsa-challenge-chakravyuha-backend-1 >/dev/null 2>&1; then
+            for var in DATABASE_URL JWT_SECRET_KEY RESET_TOKEN_SECRET POWER_AUTOMATE_RESET_WEBHOOK_URL; do
+              if docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' dsa-challenge-chakravyuha-backend-1 2>/dev/null | grep -q "^${var}=."; then
+                echo "$var: configured"
+              else
+                echo "$var: missing or empty"
+              fi
+            done
+          fi
+
+          echo "=== BACKEND ERROR CATEGORIES ==="
+          docker logs --tail 200 dsa-challenge-chakravyuha-backend-1 2>&1 | awk '
+            {
+              line=tolower($0)
+              if (line ~ /operationalerror|connection refused/) db++
+              if (line ~ /undefinedtable|undefinedcolumn|schema/) schema++
+              if (line ~ /jwt_secret|reset_token_secret/) secret++
+              if (line ~ /modulenotfounderror|importerror/) imports++
+              if (line ~ /application startup failed/) startup++
+            }
+            END {
+              print "Connection error matches:", db+0
+              print "Schema error matches:", schema+0
+              print "Secret configuration matches:", secret+0
+              print "Import error matches:", imports+0
+              print "Startup failure matches:", startup+0
+            }'
+
+          echo "=== LOCAL BACKEND HTTP STATUS ==="
+          curl --max-time 10 -s -o /dev/null \
+            -w 'HTTP %{http_code}\n' \
+            http://127.0.0.1:8000/api/health || true
+
+          echo "=== PUBLIC API HTTP STATUS ==="
+          curl --max-time 10 -s -o /dev/null \
+            -w 'HTTP %{http_code}\n' \
+            https://chakravyuha-avv.tech/api/health || true
+
+          echo "=== DIAGNOSTICS COMPLETE ==="
+
+          REMOTE
