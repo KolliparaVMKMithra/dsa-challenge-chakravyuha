@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir -r backend/requirements.txt -c backend/constraint
 
 # Copy backend source code
 COPY . ./backend/
-RUN useradd --system --no-create-home --shell /usr/sbin/nologin club
+RUN chmod -R a+rX ./backend && useradd --system --no-create-home --shell /usr/sbin/nologin club
 USER club
 
 # Expose backend port
